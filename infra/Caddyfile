@@ -1,0 +1,31 @@
+# Age — proxy com HTTPS (ARQUITETURA.md §11.1.1)
+#
+# Dois modos, escolhidos pelo .env, sem editar este arquivo:
+#
+#   local     AGE_DOMAIN=age.localhost      AGE_TLS=internal
+#             Certificado da CA interna do Caddy. Para o navegador
+#             confiar: .\age.ps1 trust-cert
+#
+#   servidor  AGE_DOMAIN=age.seudominio.com AGE_TLS=voce@email.com
+#             Let's Encrypt automático. O DNS precisa apontar para a
+#             máquina e as portas 80/443 precisam estar abertas.
+#
+# HTTP vira HTTPS sozinho (redirecionamento automático do Caddy).
+
+{$AGE_DOMAIN:age.localhost} {
+	tls {$AGE_TLS:internal}
+
+	encode zstd gzip
+
+	# Não anuncia o servidor. Os demais cabeçalhos de segurança (CSP,
+	# HSTS, X-Frame-Options...) já saem do next.config.ts.
+	header -Server
+
+	# Tudo passa pelo Next (páginas + BFF). Não há rota direta para o
+	# core-api: ele não tem webhook, e o navegador nunca fala com ele.
+	reverse_proxy web:3000 {
+		# Sem isto o SSE do chat é bufferizado e a resposta chega
+		# inteira no fim, sem erro nenhum (§7.1).
+		flush_interval -1
+	}
+}

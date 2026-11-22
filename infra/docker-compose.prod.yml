@@ -1,0 +1,227 @@
+# Age — produção (local com HTTPS ou servidor com domínio)
+#
+# Uso:  .\age.ps1 prod
+#
+# Arquivo INDEPENDENTE, nunca combinado com `-f docker-compose.yml`. O
+# Compose mescla listas entre arquivos (`ports`, `volumes`), então um
+# override não consegue tirar a porta 5432 nem o bind do código-fonte
+# que o dev publica. Aqui nada é herdado, e o que está escrito é o que
+# roda.
+#
+# Diferenças em relação ao dev, e por quê:
+#
+# - Só o Caddy publica porta (80/443). Postgres, Redis e core-api ficam
+#   inalcançáveis da máquina. O core-api confia no primeiro
+#   `X-Forwarded-For` (`deps.client_ip`), o que só é seguro porque
+#   ninguém além do BFF fala com ele.
+# - `ENVIRONMENT: production`: fecha `/docs` e `/openapi.json` e liga o
+#   `Secure` do cookie de refresh. O modo prod anterior rodava com
+#   `development` e deixava os dois abertos.
+# - Postgres e Redis só na rede `data`, que é `internal`: sem rota para
+#   fora, nem de saída.
+# - Containers sem capabilities, sem escalada (`no-new-privileges`) e,
+#   onde o processo não precisa escrever, com raiz somente leitura.
+#
+# Mesmo `name` e mesmos volumes do dev: os dados (e a conta demo)
+# continuam os mesmos ao alternar entre `up` e `prod`.
+name: age
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+# Teto de log por container: sem isso o json-file cresce até encher o
+# disco, e o primeiro sintoma é o Postgres parando por falta de espaço.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Endurecimento comum aos serviços da aplicação.
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  read_only: true
+  tmpfs: ["/tmp"]
+  restart: unless-stopped
+  logging: *logging
+
+x-py-env: &py-env
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD obrigatório}@redis:6379/0
+  MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+  SERVICE_JWT_SECRET: ${SERVICE_JWT_SECRET:?SERVICE_JWT_SECRET obrigatório}
+  ENVIRONMENT: production
+  INSTANCE_LLM_API_KEY: ${INSTANCE_LLM_API_KEY:-}
+  INSTANCE_LLM_PROVIDER: ${INSTANCE_LLM_PROVIDER:-deepseek}
+  INSTANCE_LLM_MODEL: ${INSTANCE_LLM_MODEL:-}
+  INSTANCE_LLM_BASE_URL: ${INSTANCE_LLM_BASE_URL:-}
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    environment:
+      AGE_DOMAIN: ${AGE_DOMAIN:-age.localhost}
+      AGE_TLS: ${AGE_TLS:-internal}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      web: { condition: service_started }
+    networks: [public]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    # Escutar em 80/443 dentro do container é porta privilegiada.
+    cap_add: ["NET_BIND_SERVICE"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    restart: unless-stopped
+    logging: *logging
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: age
+      POSTGRES_USER: age_super
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatório}
+      AGE_OWNER_PASSWORD: ${AGE_OWNER_PASSWORD:?}
+      CORE_API_DB_PASSWORD: ${CORE_API_DB_PASSWORD:?}
+      AI_WORKER_DB_PASSWORD: ${AI_WORKER_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./init-db.sql:/age/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U age_super -d age"]
+      <<: *health
+    networks: [data]
+    # Sem `cap_drop`/`read_only`: o entrypoint troca de usuário e ajusta
+    # dono de diretório na primeira subida. Sem porta publicada.
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy noeviction
+      --requirepass ${REDIS_PASSWORD:?}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      <<: *health
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: *logging
+
+  core-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.core-api
+      target: prod
+    environment:
+      <<: *py-env
+      DATABASE_URL: postgresql+asyncpg://core_api:${CORE_API_DB_PASSWORD:?}@postgres:5432/age
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
+      AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
+      PUBLIC_BASE_URL: https://${AGE_DOMAIN:-age.localhost}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      DB_SCHEMA_OWN: core
+      DB_SCHEMA_READ: ai
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      <<: *health
+    networks: [public, data]
+    <<: *hardening
+
+  ai-worker:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.ai-worker
+      target: prod
+    environment:
+      <<: *py-env
+      DATABASE_URL: postgresql+asyncpg://ai_worker:${AI_WORKER_DB_PASSWORD:?}@postgres:5432/age
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: ai
+      DB_SCHEMA_READ: core
+      WORKER_CONCURRENCY: 4
+      TURN_TIMEOUT_SECONDS: 300
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    # `public` para a saída: chama o provedor de LLM e o `web_fetch`.
+    networks: [public, data]
+    <<: *hardening
+
+  ai-worker-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.ai-worker
+      target: prod
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *py-env
+      DATABASE_URL: postgresql+asyncpg://ai_worker:${AI_WORKER_DB_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: ai
+      DB_SCHEMA_READ: core
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      <<: *health
+    # `public` para a saída: a verificação de chave chama o provedor.
+    networks: [public, data]
+    <<: *hardening
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+      target: prod
+    environment:
+      CORE_API_URL: http://core-api:8000
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Um proxy nosso na frente: o Caddy. Errar para mais devolve ao
+      # atacante o controle do IP do rate limit de login.
+      AGE_TRUSTED_PROXY_HOPS: "1"
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    depends_on:
+      core-api: { condition: service_healthy }
+    networks: [public]
+    <<: *hardening
+    # Cache de imagem e de rota do Next: única escrita do processo.
+    tmpfs: ["/tmp", "/app/.next/cache"]
+
+networks:
+  public:
+  # Sem rota para fora: Postgres e Redis só falam com os serviços.
+  data:
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+  caddyconfig:

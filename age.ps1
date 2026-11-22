@@ -13,7 +13,11 @@ param(
     [string]$Command = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-    [string[]]$Rest
+    [string[]]$Rest,
+
+    # Usado pelo `prod` ao chamar `migrate`: aponta para o compose de
+    # produção em vez do de dev.
+    [switch]$Prod
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +28,23 @@ Set-Location $PSScriptRoot
 $Compose = @(
     "compose", "-f", "infra/docker-compose.yml", "--env-file", ".env"
 )
+
+# Produção: arquivo independente, nunca somado ao de dev (ver o
+# cabeçalho de infra/docker-compose.prod.yml).
+$ComposeProd = @(
+    "compose", "-f", "infra/docker-compose.prod.yml", "--env-file", ".env"
+)
+if ($Prod) { $Compose = $ComposeProd }
+
+function Get-EnvValue {
+    # Lê uma variável do .env sem carregar o arquivo inteiro no ambiente.
+    param([string]$Name, [string]$Default)
+    $linha = Get-Content ".env" -ErrorAction SilentlyContinue |
+        Where-Object { $_ -match "^\s*$Name=(.*)$" } |
+        Select-Object -Last 1
+    if ($linha -and $Matches[1].Trim()) { return $Matches[1].Trim() }
+    return $Default
+}
 
 function Invoke-Compose {
     # `$Args` é variável automática do PowerShell: usar esse nome como
@@ -128,7 +149,8 @@ switch ($Command.ToLower()) {
         $rows = @(
             @("env", "gera .env com segredos aleatórios"),
             @("up", "sobe os serviços e aplica as migrations"),
-            @("prod", "serve o front compilado (18x mais rápido) na 3000"),
+            @("prod", "produção com HTTPS (https://age.localhost)"),
+            @("trust-cert", "confia na CA local do Caddy (uma vez)"),
             @("rebuild", "reconstrói as imagens do zero e sobe"),
             @("down", "para os serviços (mantém os dados)"),
             @("ps", "estado dos containers"),
@@ -178,7 +200,9 @@ switch ($Command.ToLower()) {
         # mesmo com as imagens já construídas aqui. Nesse caso sobe com
         # o que existe: é dev, e a alternativa é não trabalhar.
         try {
-            Invoke-Compose -ComposeArgs @("up", "-d", "--build")
+            # `--remove-orphans`: ao voltar do `prod`, tira o Caddy,
+            # que ficaria segurando 80/443 sem ter para quem repassar.
+            Invoke-Compose -ComposeArgs @("up", "-d", "--build", "--remove-orphans")
         }
         catch {
             $locais = & docker images --format "{{.Repository}}" |
@@ -206,58 +230,52 @@ switch ($Command.ToLower()) {
     }
 
     "prod" {
-        # Serve o front compilado, que e 18x menor: 516 KB de
-        # JavaScript contra 9,3 MB do modo de desenvolvimento. Foi o que
-        # resolveu a lentidao de 3 a 4 segundos para abrir cada tela.
+        # Producao de verdade: front compilado, HTTPS pelo Caddy, nenhuma
+        # porta publicada alem de 80/443 e ENVIRONMENT=production (que
+        # fecha /docs e liga o Secure do cookie de refresh).
         #
-        # O `web` de desenvolvimento vai para a 3001 (variavel
-        # WEB_DEV_PORT) porque listas de `ports` sao mescladas entre
-        # arquivos de compose, nao substituidas.
+        # `infra/docker-compose.prod.yml` e independente do de dev: o
+        # compose mescla listas de `ports` entre arquivos, entao um
+        # override nao conseguiria tirar a 5432 nem a 8000.
         Assert-Env
-        $env:WEB_DEV_PORT = "3001"
-        # Reusa `Invoke-Compose` com o override: ela ja trata o stderr
-        # do compose, que o PowerShell promoveria a NativeCommandError
-        # mesmo com exit 0 (progresso normal de build vai em stderr).
-        $script:Compose = @(
-            "compose", "-f", "infra/docker-compose.yml",
-            "-f", "infra/docker-compose.prod-web.yml",
-            "--env-file", ".env"
-        )
-        Write-Host "construindo o front para producao (leva ~1 min)..."
-        # `ai-worker` e `ai-worker-api` entram explicitamente.
-
-        #
-
-        # Subir so `web-prod` traz as dependencias DELE (core-api,
-
-        # postgres, redis) e deixa o worker de fora: a conversa nao
-
-        # responde, e a tela de Configuracoes recebe 503 em
-
-        # /api/llm/providers, que consulta o registry do worker.
-
-        #
-
-        # So aparece em `prod` logo depois de um `down`: quem vinha de um
-
-        # `up` ja tinha o worker no ar e nao via o problema.
-
-        Invoke-Compose -ComposeArgs @(
-
-            "up", "-d", "--build", "web-prod", "ai-worker", "ai-worker-api"
-
-        )
+        $script:Compose = $ComposeProd
+        Write-Host "construindo as imagens de producao (leva ~1 min)..."
+        # `--remove-orphans`: tira o `web-prod` do modo antigo (antes do
+        # Caddy), que seguraria a porta 3000 sem motivo.
+        Invoke-Compose -ComposeArgs @("up", "-d", "--build", "--remove-orphans")
         Wait-CoreApi
+        & $PSCommandPath migrate -Prod
+        $dominio = Get-EnvValue "AGE_DOMAIN" "age.localhost"
         Write-Host ""
-        Write-Host "  aplicacao   http://localhost:3000   (rapida)"
-        Write-Host "  dev         http://localhost:3001   (hot-reload)"
+        Write-Host "  aplicacao   https://$dominio" -ForegroundColor Green
+        if ($dominio -like "*.localhost") {
+            Write-Host "  certificado da CA local: rode .\age.ps1 trust-cert uma vez" -ForegroundColor Yellow
+        }
         Write-Host ""
+    }
+
+    "trust-cert" {
+        # A CA interna do Caddy (AGE_TLS=internal) e criada no primeiro
+        # `prod`. Importar a raiz no repositorio do USUARIO, nao da
+        # maquina: nao pede administrador, e afeta so esta conta.
+        Assert-Env
+        $script:Compose = $ComposeProd
+        $destino = Join-Path $env:TEMP "age-caddy-root.crt"
+        & docker @Compose cp "caddy:/data/caddy/pki/authorities/local/root.crt" $destino
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "nao achei a CA. O Caddy esta de pe? Rode .\age.ps1 prod antes." -ForegroundColor Red
+            exit 1
+        }
+        Import-Certificate -FilePath $destino -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+        Remove-Item $destino
+        Write-Host "CA local do Age instalada. Feche e reabra o navegador." -ForegroundColor Green
+        Write-Host "(Firefox usa repositorio proprio: importe o root.crt nas configuracoes dele.)"
     }
 
     "down" {
         Assert-Env
-        # `--remove-orphans` tira o `web-prod` quando ele existe: sem
-        # isso ele ficaria de pe segurando a porta 3000 depois do down.
+        # `--remove-orphans` tira o Caddy do `prod`: sem isso ele
+        # ficaria de pe segurando 80/443 depois do down.
         Invoke-Compose -ComposeArgs @("down", "--remove-orphans")
     }
 

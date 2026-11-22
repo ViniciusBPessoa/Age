@@ -33,6 +33,9 @@ dependencies = [
     # trazem dependencia nativa ou licenca AGPL -- caro demais para o
     # que e, no fundo, ler strings de um formato.
     "pypdf>=5.1",
+    # Runtime, não só teste: `api/conversations.py` chama o ai-worker com
+    # ele. Estava só em `dev`, e a imagem de produção nem subia.
+    "httpx>=0.28",
     "age-contracts",
 ]
 
