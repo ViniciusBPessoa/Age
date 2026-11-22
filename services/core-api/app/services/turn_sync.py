@@ -52,12 +52,16 @@ async def drain_turn_outputs(
 
     # INSERT ... SELECT numa ida só: evita carregar as linhas para o
     # Python e torna a operação atômica.
+    #
+    # `content_enc`/`tool_calls_enc` atravessam CIFRADOS: o worker cifra
+    # com `conv:<user_id>`, o mesmo contexto de `core.messages`, então o
+    # blob vale igual nas duas tabelas e nada é decifrado aqui.
     result = await db.execute(
         text(
             f"""
             WITH pending AS (
-                SELECT o.id, o.conversation_id, o.role, o.content,
-                       o.tool_calls, o.tool_call_id, o.provider_key,
+                SELECT o.id, o.conversation_id, o.role, o.content_enc,
+                       o.tool_calls_enc, o.tool_call_id, o.provider_key,
                        o.model, o.latency_ms, o.created_at,
                        u.prompt_tokens, u.completion_tokens,
                        u.estimated_cost_usd
@@ -68,12 +72,12 @@ async def drain_turn_outputs(
                 FOR UPDATE OF o SKIP LOCKED
             ), inserted AS (
                 INSERT INTO core.messages
-                  (user_id, conversation_id, role, content, tool_calls,
+                  (user_id, conversation_id, role, content_enc, tool_calls_enc,
                    tool_call_id, prompt_tokens, completion_tokens,
                    estimated_cost_usd, provider_key, model, latency_ms,
                    created_at)
-                SELECT :uid, p.conversation_id, p.role, p.content,
-                       p.tool_calls, p.tool_call_id, p.prompt_tokens,
+                SELECT :uid, p.conversation_id, p.role, p.content_enc,
+                       p.tool_calls_enc, p.tool_call_id, p.prompt_tokens,
                        p.completion_tokens, p.estimated_cost_usd,
                        p.provider_key, p.model,
                        p.latency_ms, p.created_at

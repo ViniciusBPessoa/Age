@@ -51,6 +51,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.core.crypto import cifrar_bytes, cifrar_texto, decifrar_bytes
 from app.core.deps import CurrentUser, DbSession
 from app.models import MessageAttachment
 from app.services.imagem_recebida import (
@@ -138,8 +139,11 @@ async def upload_attachment(
             media_type=anexo.media_type,
             size_bytes=anexo.tamanho,
             sha256=anexo.sha256,
-            data=anexo.dados,
-            extracted_text=texto,
+            # Cifrados com o contexto da conta (migration 0016). O
+            # `sha256` acima é do arquivo em claro e continua servindo à
+            # deduplicação; ele não devolve o conteúdo.
+            data_enc=cifrar_bytes(user.id, anexo.dados),
+            extracted_text_enc=cifrar_texto(user.id, texto),
             page_count=paginas,
         )
     )
@@ -267,14 +271,18 @@ async def attachment_content(
         )
     ).scalar_one_or_none()
 
-    if linha is None or linha.data is None:
+    # Ilegível (MASTER_KEY trocada) cai no mesmo 404 que "não existe":
+    # para a tela o efeito é igual, uma imagem que não carrega, e o log
+    # do cofre registra o motivo.
+    dados = decifrar_bytes(user.id, linha.data_enc) if linha is not None else None
+    if dados is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "anexo_nao_encontrado", "message": "Anexo não existe."},
         )
 
     return Response(
-        content=bytes(linha.data),
+        content=dados,
         media_type=linha.media_type,
         headers={
             # `private`: a resposta depende do cookie de sessão, e um

@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app import tracing
 from app.adapters.llm.registry import build_llm
 from app.config import get_settings
-from app.crypto import SecretBox, llm_context
+from app.crypto import ILEGIVEL, SecretBox, decifrar_texto, llm_context
 from app.db import user_session
 from app.ports.llm import LLMError, Message
 from app.prompts import build_title_prompt
@@ -63,7 +63,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
             await db.execute(
                 text(
                     """
-                    SELECT content FROM core.messages
+                    SELECT content_enc FROM core.messages
                     WHERE conversation_id = :cid AND role = 'user'
                       AND deleted_at IS NULL
                     ORDER BY created_at ASC LIMIT 1
@@ -73,9 +73,11 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
             )
         ).first()
 
-        if first is None or not first[0]:
+        # Cifrada em repouso (migration 0016 do core-api). Ilegível não
+        # vira título: o modelo resumiria o aviso "[conteúdo ilegível]".
+        first_message = decifrar_texto(user_id, first[0]) if first else None
+        if not first_message or first_message == ILEGIVEL:
             return {"status": "skipped", "reason": "no_user_message"}
-        first_message = first[0]
 
         cred = (
             await db.execute(

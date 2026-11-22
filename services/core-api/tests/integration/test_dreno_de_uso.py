@@ -27,6 +27,8 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.core.crypto import cifrar_texto
+
 pytestmark = pytest.mark.skipif(
     not os.getenv("DATABASE_URL"),
     reason="precisa do Postgres do compose",
@@ -160,15 +162,16 @@ async def _turno_com_uso(
             await conn.execute(
                 text(
                     "INSERT INTO ai.turn_outputs (turn_id, user_id, "
-                    "conversation_id, role, content, sequence, "
+                    "conversation_id, role, content_enc, sequence, "
                     "provider_key, model, created_at) VALUES (:t, :u, :c, "
-                    "'assistant', 'ok', 0, 'deepseek', 'deepseek-flash', :w)"
+                    "'assistant', :ok, 0, 'deepseek', 'deepseek-flash', :w)"
                 ),
                 {
                     "t": str(turn_id),
                     "u": str(user_id),
                     "c": str(conversation_id),
                     "w": quando,
+                    "ok": cifrar_texto(user_id, "ok"),
                 },
             )
             await conn.execute(
@@ -213,9 +216,7 @@ async def test_o_custo_chega_a_mensagem(db) -> None:
     user_id = await _usuario()
     try:
         cid = await _conversa(db, user_id)
-        await _turno_com_uso(
-            db, user_id, cid, quando=datetime.now(UTC), custo=0.000354
-        )
+        await _turno_com_uso(db, user_id, cid, quando=datetime.now(UTC), custo=0.000354)
 
         async with db(user_id) as conn:
             copiadas = await drain_turn_outputs(conn, user_id, cid)
@@ -322,9 +323,7 @@ async def test_drenar_duas_vezes_nao_duplica(db) -> None:
     user_id = await _usuario()
     try:
         cid = await _conversa(db, user_id)
-        await _turno_com_uso(
-            db, user_id, cid, quando=datetime.now(UTC), custo=0.000354
-        )
+        await _turno_com_uso(db, user_id, cid, quando=datetime.now(UTC), custo=0.000354)
 
         async with db(user_id) as conn:
             await drain_turn_outputs(conn, user_id, cid)
@@ -332,10 +331,7 @@ async def test_drenar_duas_vezes_nao_duplica(db) -> None:
             await drain_turn_outputs(conn, user_id, cid)
             n = (
                 await conn.execute(
-                    text(
-                        "SELECT count(*) FROM core.usage_log "
-                        "WHERE user_id = :u"
-                    ),
+                    text("SELECT count(*) FROM core.usage_log WHERE user_id = :u"),
                     {"u": str(user_id)},
                 )
             ).scalar_one()
@@ -362,18 +358,13 @@ async def test_uso_e_copiado_mesmo_sem_mensagem_nova(db) -> None:
     user_id = await _usuario()
     try:
         cid = await _conversa(db, user_id)
-        await _turno_com_uso(
-            db, user_id, cid, quando=datetime.now(UTC), custo=0.000354
-        )
+        await _turno_com_uso(db, user_id, cid, quando=datetime.now(UTC), custo=0.000354)
 
         async with db(user_id) as conn:
             # Marca como consumido e esvazia a trilha: o estado de um
             # turno cuja mensagem foi drenada e cujo uso se perdeu.
             await conn.execute(
-                text(
-                    "UPDATE ai.turn_outputs SET consumed = true "
-                    "WHERE user_id = :u"
-                ),
+                text("UPDATE ai.turn_outputs SET consumed = true WHERE user_id = :u"),
                 {"u": str(user_id)},
             )
             await conn.execute(
@@ -384,10 +375,7 @@ async def test_uso_e_copiado_mesmo_sem_mensagem_nova(db) -> None:
             copiadas = await drain_turn_outputs(conn, user_id, cid)
             n = (
                 await conn.execute(
-                    text(
-                        "SELECT count(*) FROM core.usage_log "
-                        "WHERE user_id = :u"
-                    ),
+                    text("SELECT count(*) FROM core.usage_log WHERE user_id = :u"),
                     {"u": str(user_id)},
                 )
             ).scalar_one()
@@ -445,10 +433,7 @@ async def test_uso_sem_turno_nao_entra_na_trilha_do_core(db) -> None:
 
             n = (
                 await conn.execute(
-                    text(
-                        "SELECT count(*) FROM core.usage_log "
-                        "WHERE user_id = :u"
-                    ),
+                    text("SELECT count(*) FROM core.usage_log WHERE user_id = :u"),
                     {"u": str(user_id)},
                 )
             ).scalar_one()

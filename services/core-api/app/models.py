@@ -177,8 +177,11 @@ class Message(Base):
     # árbitro confiável para duplo-clique (migration 0005).
     client_turn_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     role: Mapped[str] = mapped_column(Text, nullable=False)
-    content: Mapped[str | None] = mapped_column(Text)
-    tool_calls: Mapped[dict | None] = mapped_column(JSON)
+    # Cifrados em repouso (migration 0016). Ler e gravar SEMPRE por
+    # `cifrar_texto`/`decifrar_texto` e `cifrar_json`/`decifrar_json`
+    # de `app.core.crypto`, com o `user_id` da linha.
+    content_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    tool_calls_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     tool_call_id: Mapped[str | None] = mapped_column(Text)
     prompt_tokens: Mapped[int | None] = mapped_column(Integer)
     completion_tokens: Mapped[int | None] = mapped_column(Integer)
@@ -280,11 +283,13 @@ class MessageAttachment(Base):
     media_type: Mapped[str] = mapped_column(Text, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(Text, nullable=False)
-    data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Cifrados em repouso (migration 0016), via `cifrar_bytes` e
+    # `cifrar_texto` de `app.core.crypto`.
+    data_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     # Texto do PDF, extraído no upload (migration 0014). `None` em
     # imagem — e é essa distinção que o worker usa para decidir se
     # manda como imagem ou como texto.
-    extracted_text: Mapped[str | None] = mapped_column(Text)
+    extracted_text_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     page_count: Mapped[int | None] = mapped_column(Integer)
     # Gancho para object storage futuro; `None` enquanto `data` manda.
     storage_key: Mapped[str | None] = mapped_column(Text)

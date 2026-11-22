@@ -35,6 +35,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.crypto import cifrar_texto
+
 pytestmark = pytest.mark.skipif(
     not os.getenv("DATABASE_URL"),
     reason="precisa do Postgres do compose",
@@ -236,8 +238,6 @@ async def _promovido(session_factory, user_id: uuid.UUID, turn_id: uuid.UUID):
             )
         ).first()
     return row
-
-
 
 
 async def test_promocao_nao_depende_do_navegador(db):
@@ -458,13 +458,18 @@ async def _saida_de_turno(user_id: uuid.UUID, conv_id: uuid.UUID) -> uuid.UUID:
                 text(
                     """
                     INSERT INTO ai.turn_outputs
-                      (turn_id, user_id, conversation_id, role, content,
+                      (turn_id, user_id, conversation_id, role, content_enc,
                        sequence, consumed)
-                    VALUES (:t, :u, :c, 'assistant', 'Preparei 7 blocos',
+                    VALUES (:t, :u, :c, 'assistant', :txt,
                             0, false)
                     """
                 ),
-                {"t": str(turn_id), "u": str(user_id), "c": str(conv_id)},
+                {
+                    "t": str(turn_id),
+                    "u": str(user_id),
+                    "c": str(conv_id),
+                    "txt": cifrar_texto(user_id, "Preparei 7 blocos"),
+                },
             )
     finally:
         await engine.dispose()
@@ -497,9 +502,7 @@ async def test_dois_drenos_simultaneos_nao_duplicam_mensagem(db):
             async with db(user_id) as s:
                 return await drain_turn_outputs(s, user_id, conv_id)
 
-        resultados = await asyncio.gather(
-            drenar(), drenar(), return_exceptions=True
-        )
+        resultados = await asyncio.gather(drenar(), drenar(), return_exceptions=True)
         for r in resultados:
             assert not isinstance(r, BaseException), f"dreno estourou: {r}"
 

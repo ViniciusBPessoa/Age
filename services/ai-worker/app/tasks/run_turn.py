@@ -13,7 +13,6 @@ Responsabilidades, em ordem:
 
 from __future__ import annotations
 
-import json
 import logging
 from uuid import UUID
 
@@ -36,6 +35,14 @@ from app.calendar_client import CalendarClient
 from app.config import get_settings
 from app.credential_resolver import NoCredential, QuotaExceeded
 from app.credential_resolver import resolve as resolve_credential
+from app.crypto import (
+    ILEGIVEL,
+    cifrar_json,
+    cifrar_texto,
+    decifrar_bytes,
+    decifrar_json,
+    decifrar_texto,
+)
 from app.db import user_session
 from app.domain.orchestrator import TurnCancelled, run_conversation_turn
 from app.domain.tools import (
@@ -187,7 +194,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             rows = await db.execute(
                 text(
                     """
-                    SELECT id, role, content, tool_calls, tool_call_id
+                    SELECT id, role, content_enc, tool_calls_enc, tool_call_id
                     FROM core.messages
                     WHERE conversation_id = :cid AND deleted_at IS NULL
                     ORDER BY created_at ASC
@@ -195,7 +202,12 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                 ),
                 {"cid": str(conversation_id)},
             )
-            linhas_do_historico = rows.all()
+            # Decifrado na entrada (migration 0016 do core-api): daqui
+            # para baixo o histórico é texto, como sempre foi.
+            linhas_do_historico = [
+                (mid, role, decifrar_texto(user_id, c), decifrar_json(user_id, t), tcid)
+                for mid, role, c, t, tcid in rows.all()
+            ]
 
             # Os anexos de TODAS as mensagens da conversa, numa consulta
             # so: uma por mensagem seria N+1 num laco que cresce com o
@@ -212,6 +224,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             ve_imagem = model_sees_images(provider_key, model)
             anexos_por_mensagem = await _carregar_anexos(
                 db,
+                user_id=user_id,
                 conversation_id=conversation_id,
                 incluir_imagens=ve_imagem,
             )
@@ -340,9 +353,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             # A busca usa a MESMA chave do chat, já decifrada pelo
             # resolver. Nenhuma credencial nova, nenhuma conta a mais
             # para o usuário administrar (§5.1.3).
-            search_web=(
-                WebClient(credencial.api_key) if tem_busca else None
-            ),
+            search_web=(WebClient(credencial.api_key) if tem_busca else None),
             deep_search=deep_search,
         )
 
@@ -352,11 +363,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
         fontes_do_turno: list[dict] = []
 
         caps = provider.capabilities
-        tools = (
-            build_tool_specs(include_web=tem_busca)
-            if caps.supports_tools
-            else None
-        )
+        tools = build_tool_specs(include_web=tem_busca) if caps.supports_tools else None
 
         async def _run_tool(name: str, arguments: dict) -> str:
             return await execute_tool(name, arguments, tool_ctx)
@@ -508,7 +515,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
 # Auxiliares
 # ---------------------------------------------------------------
 async def _carregar_anexos(
-    db, *, conversation_id, incluir_imagens: bool = True
+    db, *, user_id, conversation_id, incluir_imagens: bool = True
 ) -> dict[str, list]:
     """Os anexos da conversa, agrupados por mensagem e na ordem.
 
@@ -531,18 +538,24 @@ async def _carregar_anexos(
     rows = await db.execute(
         text(
             """
-            SELECT message_id, media_type, data, filename, extracted_text
+            SELECT message_id, media_type, data_enc, filename, extracted_text_enc
             FROM core.message_attachments
             WHERE conversation_id = :cid
               AND message_id IS NOT NULL
-              AND (data IS NOT NULL OR extracted_text IS NOT NULL)
+              AND (data_enc IS NOT NULL OR extracted_text_enc IS NOT NULL)
             ORDER BY message_id, position ASC
             """
         ),
         {"cid": str(conversation_id)},
     )
     por_mensagem: dict[str, list] = {}
-    for message_id, media_type, dados, filename, texto in rows.all():
+    for message_id, media_type, dados_enc, filename, texto_enc in rows.all():
+        # Cifrados em repouso (migration 0016 do core-api). Ilegível vira
+        # `None` e o anexo é pulado pelas checagens abaixo.
+        dados = decifrar_bytes(user_id, dados_enc)
+        texto = decifrar_texto(user_id, texto_enc)
+        if texto == ILEGIVEL:
+            texto = None
         if media_type == "application/pdf":
             if not texto:
                 # A constraint `ck_attachment_pdf_tem_texto` impede
@@ -664,10 +677,10 @@ async def _persist_assistant_message(
         text(
             """
             INSERT INTO ai.turn_outputs
-              (turn_id, user_id, conversation_id, role, content,
-               sequence, provider_key, model, tool_calls)
+              (turn_id, user_id, conversation_id, role, content_enc,
+               sequence, provider_key, model, tool_calls_enc)
             VALUES (:tid, :uid, :cid, 'assistant', :content, 0, :pk,
-                    :model, CAST(:fontes AS json))
+                    :model, :fontes)
             RETURNING id
             """
         ),
@@ -675,7 +688,9 @@ async def _persist_assistant_message(
             "tid": turn_id,
             "uid": str(user_id),
             "cid": str(conversation_id),
-            "content": text_content,
+            # Cifrado com `conv:<user_id>`, o contexto de `core.messages`:
+            # o dreno do core-api copia o blob sem decifrar.
+            "content": cifrar_texto(user_id, text_content),
             "pk": provider_key,
             "model": model,
             # As fontes da busca viajam na coluna `tool_calls`, que já
@@ -683,11 +698,7 @@ async def _persist_assistant_message(
             # evita migration para um dado que aparece em uma mensagem
             # a cada muitas — e o formato é discriminado por chave, então
             # quem lê sabe o que é.
-            "fontes": (
-                json.dumps({"fontes": fontes}, ensure_ascii=False)
-                if fontes
-                else None
-            ),
+            "fontes": cifrar_json(user_id, {"fontes": fontes}) if fontes else None,
         },
     )
     output_id = row.scalar_one()

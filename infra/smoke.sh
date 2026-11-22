@@ -116,7 +116,10 @@ fi
 
 # ---------------------------------------------------------------
 head_ "5. Caminho ponta a ponta (fila -> worker -> stream -> SSE)"
+# `Origin` como o navegador manda: o BFF recusa com 403 o POST que não
+# vem de uma página do Age (CSRF, `origemConfiavel`).
 RESP=$(curl -sf -X POST localhost:3000/api/echo \
+  -H 'Origin: http://localhost:3000' \
   -H 'Content-Type: application/json' \
   -d '{"message":"smoke test"}' || true)
 

@@ -16,6 +16,8 @@ import zlib
 
 import pytest
 
+from app.core.crypto import cifrar_texto
+
 pytestmark = pytest.mark.skipif(
     not os.getenv("DATABASE_URL"),
     reason="precisa do Postgres do compose",
@@ -186,7 +188,7 @@ class TestConstraintsDoBanco:
             await _como_core_api(
                 user_id,
                 "INSERT INTO core.message_attachments (user_id, filename, "
-                "media_type, size_bytes, sha256, data) VALUES "
+                "media_type, size_bytes, sha256, data_enc) VALUES "
                 "(:u, 'x.bmp', 'image/bmp', 10, 'h', :d)",
                 {"u": str(user_id), "d": b"\x00"},
             )
@@ -200,7 +202,7 @@ class TestConstraintsDoBanco:
             await _como_core_api(
                 user_id,
                 "INSERT INTO core.message_attachments (user_id, filename, "
-                "media_type, size_bytes, sha256, data) VALUES "
+                "media_type, size_bytes, sha256, data_enc) VALUES "
                 "(:u, 'g.png', 'image/png', 5242881, 'h', :d)",
                 {"u": str(user_id), "d": b"\x00"},
             )
@@ -239,7 +241,7 @@ class TestConstraintsDoBanco:
             await _como_core_api(
                 user_id,
                 "INSERT INTO core.message_attachments (user_id, filename, "
-                "media_type, size_bytes, sha256, data) VALUES "
+                "media_type, size_bytes, sha256, data_enc) VALUES "
                 "(:o, 'alheio.png', 'image/png', 10, 'h', :d)",
                 {"o": str(outra), "d": b"\x00"},
             )
@@ -267,7 +269,7 @@ class TestConstraintsDoBanco:
                 await conn.execute(
                     text(
                         "INSERT INTO core.message_attachments (id, user_id, "
-                        "filename, media_type, size_bytes, sha256, data) VALUES "
+                        "filename, media_type, size_bytes, sha256, data_enc) VALUES "
                         "(:i, :u, 'dono.png', 'image/png', 10, 'h', :d)"
                     ),
                     {"i": str(anexo_id), "u": str(dono), "d": b"\x00"},
@@ -304,7 +306,7 @@ class TestCicloDeVida:
         linhas = await _como_core_api(
             user_id,
             "INSERT INTO core.message_attachments (user_id, filename, "
-            "media_type, size_bytes, sha256, data) VALUES "
+            "media_type, size_bytes, sha256, data_enc) VALUES "
             "(:u, 'a.png', 'image/png', 10, 'h', :d) "
             "RETURNING message_id, position",
             {"u": str(user_id), "d": png_bytes()},
@@ -340,16 +342,21 @@ class TestCicloDeVida:
                 await conn.execute(
                     text(
                         "INSERT INTO core.messages (id, user_id, "
-                        "conversation_id, role, content) VALUES "
-                        "(:m, :u, :c, 'user', 'o que e isto?')"
+                        "conversation_id, role, content_enc) VALUES "
+                        "(:m, :u, :c, 'user', :txt)"
                     ),
-                    {"m": str(msg_id), "u": str(user_id), "c": str(conv_id)},
+                    {
+                        "m": str(msg_id),
+                        "u": str(user_id),
+                        "c": str(conv_id),
+                        "txt": cifrar_texto(user_id, "o que e isto?"),
+                    },
                 )
                 await conn.execute(
                     text(
                         "INSERT INTO core.message_attachments (user_id, "
                         "message_id, conversation_id, filename, media_type, "
-                        "size_bytes, sha256, data) VALUES "
+                        "size_bytes, sha256, data_enc) VALUES "
                         "(:u, :m, :c, 'f.png', 'image/png', 10, 'h', :d)"
                     ),
                     {

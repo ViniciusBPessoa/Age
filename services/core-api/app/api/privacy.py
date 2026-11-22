@@ -37,6 +37,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
+from app.core.crypto import decifrar_texto
 from app.core.deps import CurrentUser, DbSession
 
 log = logging.getLogger("core-api.privacy")
@@ -150,9 +151,7 @@ async def _counts(db, user_id) -> ExportCounts:
 async def deletion_preview(
     user: CurrentUser,
     db: DbSession,
-    scope: Annotated[
-        str, Query(pattern="^(history|account)$")
-    ] = "history",
+    scope: Annotated[str, Query(pattern="^(history|account)$")] = "history",
 ) -> DeletionPreviewOut:
     counts = await _counts(db, user.id)
 
@@ -249,35 +248,51 @@ async def export_data(user: CurrentUser, db: DbSession) -> dict:
             "created_at": account[4].isoformat(),
         }
 
-    conversations = await db.execute(
+    # Conversas e mensagens em duas consultas, montadas aqui: o conteúdo
+    # está cifrado (migration 0016), então o `json_agg` no banco, que era
+    # como isto se montava, exportaria os blobs em vez do texto.
+    conversations = (
+        await db.execute(
+            text(
+                """
+                SELECT id, title, created_at FROM core.conversations
+                WHERE user_id = :uid AND deleted_at IS NULL
+                ORDER BY created_at
+                """
+            ),
+            {"uid": str(user.id)},
+        )
+    ).all()
+    messages = await db.execute(
         text(
             """
-            SELECT c.id, c.title, c.created_at,
-                   COALESCE(json_agg(
-                     json_build_object(
-                       'role', m.role,
-                       'content', m.content,
-                       'created_at', m.created_at
-                     ) ORDER BY m.created_at
-                   ) FILTER (WHERE m.id IS NOT NULL), '[]'::json)
-            FROM core.conversations c
-            LEFT JOIN core.messages m
-                   ON m.conversation_id = c.id AND m.deleted_at IS NULL
-            WHERE c.user_id = :uid AND c.deleted_at IS NULL
-            GROUP BY c.id, c.title, c.created_at
-            ORDER BY c.created_at
+            SELECT m.conversation_id, m.role, m.content_enc, m.created_at
+            FROM core.messages m
+            JOIN core.conversations c ON c.id = m.conversation_id
+            WHERE m.user_id = :uid AND m.deleted_at IS NULL
+              AND c.deleted_at IS NULL
+            ORDER BY m.created_at
             """
         ),
         {"uid": str(user.id)},
     )
+    por_conversa: dict = {}
+    for cid, role, blob, created_at in messages.all():
+        por_conversa.setdefault(cid, []).append(
+            {
+                "role": role,
+                "content": decifrar_texto(user.id, blob),
+                "created_at": created_at.isoformat(),
+            }
+        )
     out["conversations"] = [
         {
             "id": str(r[0]),
             "title": r[1],
             "created_at": r[2].isoformat(),
-            "messages": r[3],
+            "messages": por_conversa.get(r[0], []),
         }
-        for r in conversations.all()
+        for r in conversations
     ]
 
     events = await db.execute(
@@ -485,9 +500,7 @@ async def delete_account(
         )
     ).scalar_one_or_none()
 
-    if not email or payload.confirm_email.strip().lower() != str(
-        email
-    ).strip().lower():
+    if not email or payload.confirm_email.strip().lower() != str(email).strip().lower():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
@@ -522,9 +535,7 @@ async def delete_account(
         )
 
     await db.execute(
-        text(
-            "UPDATE core.users SET deleted_at = now() WHERE id = :uid"
-        ),
+        text("UPDATE core.users SET deleted_at = now() WHERE id = :uid"),
         {"uid": str(user.id)},
     )
     # Revoga as sessões na hora: a conta está encerrada do ponto de

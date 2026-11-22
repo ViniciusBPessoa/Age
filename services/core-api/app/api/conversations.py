@@ -26,6 +26,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.api.attachments import vincular_anexos
 from app.core.config import get_settings
+from app.core.crypto import cifrar_texto, decifrar_json, decifrar_texto
 from app.core.deps import CurrentUser, DbSession
 from app.core.rate_limit import enforce
 from app.core.redis import get_arq, get_redis, turn_cancel_key, turn_stream_key
@@ -199,6 +200,41 @@ class TurnAccepted(BaseModel):
 # ---------------------------------------------------------------
 # CRUD de conversa
 # ---------------------------------------------------------------
+# Quantas mensagens recentes a busca decifra. O banco não busca em texto
+# cifrado, então a busca por conteúdo decifra na aplicação, e isto é o
+# teto do custo: medido em 15 µs por mensagem no container do core-api,
+# 5.000 ficam em ~80 ms. Mensagem mais antiga que isso só é achada pelo
+# título.
+_BUSCA_MAX_MENSAGENS = 5000
+
+
+async def _conversas_com_texto(db, user_id: UUID, q: str) -> set[UUID]:
+    """Conversas com alguma mensagem que contém TODAS as palavras de `q`.
+
+    Sem diferença de maiúscula. Equivale ao `plainto_tsquery('simple')`
+    de antes, exceto que casa pedaço de palavra ("calc" acha "cálculo"
+    não, "calc" acha "calculo" sim): a busca antiga, por token inteiro,
+    era mais estreita que o que as pessoas digitam.
+    """
+    termos = [t.casefold() for t in q.split() if t]
+    if not termos:
+        return set()
+    linhas = await db.execute(
+        select(Message.conversation_id, Message.content_enc)
+        .where(Message.user_id == user_id, Message.content_enc.is_not(None))
+        .order_by(Message.created_at.desc())
+        .limit(_BUSCA_MAX_MENSAGENS)
+    )
+    achadas: set[UUID] = set()
+    for conversation_id, blob in linhas:
+        if conversation_id in achadas:
+            continue
+        texto = (decifrar_texto(user_id, blob) or "").casefold()
+        if all(t in texto for t in termos):
+            achadas.add(conversation_id)
+    return achadas
+
+
 @router.get("/conversations")
 async def list_conversations(
     user: CurrentUser,
@@ -239,17 +275,12 @@ async def list_conversations(
             stmt = stmt.where(Conversation.deleted_at.is_not(None))
 
     if q:
-        # Busca por título OU conteúdo das mensagens (§8.1).
-        matching = select(Message.conversation_id).where(
-            Message.user_id == user.id,
-            text(
-                "to_tsvector('simple', coalesce(core.messages.content, '')) "
-                "@@ plainto_tsquery('simple', :q)"
-            ),
-        )
+        # Busca por título OU conteúdo das mensagens (§8.1). O conteúdo
+        # está cifrado (migration 0016), então essa metade roda aqui.
+        matching = await _conversas_com_texto(db, user.id, q)
         stmt = stmt.where(
             Conversation.title.ilike(f"%{q}%") | Conversation.id.in_(matching)
-        ).params(q=q)
+        )
 
     if cursor:
         try:
@@ -540,8 +571,10 @@ async def fork_conversation(
                 user_id=user.id,
                 conversation_id=new_id,
                 role=msg.role,
-                content=msg.content,
-                tool_calls=msg.tool_calls,
+                # Mesma conta, mesmo contexto de cifra: o blob vale como
+                # está no ramo novo, sem decifrar e cifrar de novo.
+                content_enc=msg.content_enc,
+                tool_calls_enc=msg.tool_calls_enc,
                 tool_call_id=msg.tool_call_id,
                 provider_key=msg.provider_key,
                 model=msg.model,
@@ -638,12 +671,23 @@ async def list_messages(
                 )
             )
 
-    itens = []
-    for m in page:
-        saida = MessageOut.model_validate(m, from_attributes=True)
-        saida.attachments = anexos_por_mensagem.get(m.id, [])
-        saida.fontes = _fontes_de(m.tool_calls)
-        itens.append(saida)
+    itens = [
+        MessageOut(
+            id=m.id,
+            role=m.role,
+            # Decifrado aqui, na saída: o resto da rota não vê texto.
+            content=decifrar_texto(m.user_id, m.content_enc),
+            provider_key=m.provider_key,
+            model=m.model,
+            prompt_tokens=m.prompt_tokens,
+            completion_tokens=m.completion_tokens,
+            estimated_cost_usd=m.estimated_cost_usd,
+            attachments=anexos_por_mensagem.get(m.id, []),
+            fontes=_fontes_de(decifrar_json(m.user_id, m.tool_calls_enc)),
+            created_at=m.created_at,
+        )
+        for m in page
+    ]
 
     return MessageList(
         items=itens,
@@ -733,7 +777,7 @@ async def send_message(
             user_id=user.id,
             conversation_id=conversation_id,
             role="user",
-            content=body.content,
+            content_enc=cifrar_texto(user.id, body.content),
             client_turn_id=body.client_turn_id,
         )
     )
