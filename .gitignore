@@ -4,6 +4,10 @@
 *.pem
 *.key
 
+# Backups do banco (.\age.ps1 backup): cifrados, mas ainda assim dados
+# de gente. Não vão para o repositório.
+backups/
+
 # Python
 __pycache__/
 *.py[cod]

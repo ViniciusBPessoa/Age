@@ -162,6 +162,8 @@ switch ($Command.ToLower()) {
             @("lint", "ruff nos dois serviços + tsc no web"),
             @("fmt", "formata o código"),
             @("gen-types", "OpenAPI -> tipos TypeScript"),
+            @("backup", "pg_dump cifrado em backups\"),
+            @("restore", 'restaura: .\age.ps1 restore <arquivo> [banco]'),
             @("shell-db", "abre psql"),
             @("shell-redis", "abre redis-cli"),
             @("reset", "APAGA os volumes e recomeça")
@@ -181,7 +183,7 @@ switch ($Command.ToLower()) {
         $keys = @(
             "POSTGRES_PASSWORD", "AGE_OWNER_PASSWORD", "CORE_API_DB_PASSWORD",
             "AI_WORKER_DB_PASSWORD", "REDIS_PASSWORD", "MASTER_KEY",
-            "JWT_SIGNING_KEY", "SERVICE_JWT_SECRET"
+            "JWT_SIGNING_KEY", "SERVICE_JWT_SECRET", "BACKUP_PASSPHRASE"
         )
         $content = Get-Content ".env" -Raw
         foreach ($key in $keys) {
@@ -380,6 +382,91 @@ switch ($Command.ToLower()) {
         Invoke-Compose -ComposeArgs @(
             "exec", "redis", "sh", "-c", 'redis-cli -a "$REDIS_PASSWORD"'
         )
+    }
+
+    "backup" {
+        # pg_dump do banco inteiro, cifrado com BACKUP_PASSPHRASE
+        # (AES-256-GCM, infra/cifra_backup.py). O dump em claro existe só
+        # entre o `cp` e a cifra, e é apagado no `finally`.
+        Assert-Env
+        $senha = Get-EnvValue "BACKUP_PASSPHRASE" ""
+        if ($senha.Length -lt 16) {
+            Write-Host "BACKUP_PASSPHRASE ausente no .env (minimo 16 caracteres)." -ForegroundColor Red
+            exit 1
+        }
+        New-Item -ItemType Directory -Force -Path "backups" | Out-Null
+        $nome = "age-$(Get-Date -Format 'yyyyMMdd-HHmmss').dump"
+        $plano = Join-Path "backups" $nome
+        Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "pg_dump", "-U", "age_super", "-Fc", "-f", "/tmp/backup.dump", "age")
+        try {
+            Invoke-Compose -ComposeArgs @("cp", "postgres:/tmp/backup.dump", $plano)
+            $env:BACKUP_PASSPHRASE = $senha
+            # `--network none`: quem cifra o backup não precisa de rede.
+            # A senha vai por variável (só o nome no comando), não por
+            # argumento, que apareceria na lista de processos.
+            & docker run --rm --network none -e BACKUP_PASSPHRASE `
+                -v "${PWD}\backups:/work" -v "${PWD}\infra\cifra_backup.py:/cifra.py:ro" `
+                age-core-api python /cifra.py cifrar "/work/$nome" "/work/$nome.enc"
+            if ($LASTEXITCODE -ne 0) { throw "a cifra do backup falhou" }
+        }
+        finally {
+            Remove-Item Env:\BACKUP_PASSPHRASE -ErrorAction SilentlyContinue
+            Remove-Item $plano -ErrorAction SilentlyContinue
+            Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "rm", "-f", "/tmp/backup.dump")
+        }
+        $tam = [math]::Round((Get-Item "$plano.enc").Length / 1KB)
+        Write-Host "backup cifrado: $plano.enc ($tam KB)" -ForegroundColor Green
+        Write-Host "Guarde a BACKUP_PASSPHRASE e a MASTER_KEY fora desta maquina:" -ForegroundColor Yellow
+        Write-Host "sem a primeira o arquivo nao abre; sem a segunda as conversas nao abrem." -ForegroundColor Yellow
+    }
+
+    "restore" {
+        # .\age.ps1 restore backups\age-....dump.enc [banco]
+        # Sem [banco], restaura por cima do `age` (pede confirmacao). Com
+        # um nome, cria esse banco do zero: e como se testa um backup sem
+        # arriscar os dados.
+        Assert-Env
+        $arquivo = if ($Rest) { $Rest[0] } else { $null }
+        $banco = if ($Rest -and $Rest.Count -gt 1) { $Rest[1] } else { "age" }
+        if (-not $arquivo -or -not (Test-Path $arquivo)) {
+            Write-Host 'uso: .\age.ps1 restore backups\<arquivo>.dump.enc [banco]' -ForegroundColor Red
+            exit 1
+        }
+        if ($banco -notmatch '^[a-z_][a-z0-9_]{0,40}$') {
+            Write-Host "nome de banco invalido: $banco" -ForegroundColor Red
+            exit 1
+        }
+        if ($banco -eq "age") {
+            Write-Host "Isto SUBSTITUI os dados atuais pelo backup. Pare a aplicacao antes (.\age.ps1 down e suba so o postgres)." -ForegroundColor Yellow
+            $ans = Read-Host "Confirma? [y/N]"
+            if ($ans -ne "y") { Write-Host "cancelado."; exit 0 }
+        }
+        $senha = Get-EnvValue "BACKUP_PASSPHRASE" ""
+        $pasta = Split-Path -Parent (Resolve-Path $arquivo)
+        $nome = Split-Path -Leaf $arquivo
+        $plano = Join-Path $pasta "restore-tmp.dump"
+        try {
+            $env:BACKUP_PASSPHRASE = $senha
+            & docker run --rm --network none -e BACKUP_PASSPHRASE `
+                -v "${pasta}:/work" -v "${PWD}\infra\cifra_backup.py:/cifra.py:ro" `
+                age-core-api python /cifra.py decifrar "/work/$nome" "/work/restore-tmp.dump"
+            if ($LASTEXITCODE -ne 0) { throw "nao foi possivel decifrar o backup" }
+            Invoke-Compose -ComposeArgs @("cp", $plano, "postgres:/tmp/restore.dump")
+            if ($banco -eq "age") {
+                Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "pg_restore", "-U", "age_super", "--clean", "--if-exists", "-d", "age", "/tmp/restore.dump")
+            }
+            else {
+                Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "dropdb", "-U", "age_super", "--if-exists", $banco)
+                Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "createdb", "-U", "age_super", $banco)
+                Invoke-Compose -ComposeArgs @("exec", "-T", "postgres", "pg_restore", "-U", "age_super", "-d", $banco, "/tmp/restore.dump")
+            }
+        }
+        finally {
+            Remove-Item Env:\BACKUP_PASSPHRASE -ErrorAction SilentlyContinue
+            Remove-Item $plano -ErrorAction SilentlyContinue
+            & docker @Compose exec -T postgres rm -f /tmp/restore.dump 2>$null | Out-Null
+        }
+        Write-Host "restaurado no banco '$banco'." -ForegroundColor Green
     }
 
     "reset" {
