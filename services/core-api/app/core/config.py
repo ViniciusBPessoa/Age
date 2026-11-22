@@ -81,6 +81,33 @@ class Settings(BaseSettings):
     cost_display_enabled: bool = True
     rate_limit_llm_verify_per_user: str = "10/300"
 
+    # --- Reset de senha ---
+    # Por e-mail, apertado: cada pedido manda um e-mail de verdade para
+    # a caixa de alguém, e sem teto a rota vira um jeito de inundar a
+    # caixa de terceiros. Por IP, mais folgado pelo mesmo motivo do login
+    # (NAT compartilhado).
+    rate_limit_reset_request_per_email: str = "3/3600"
+    rate_limit_reset_request_per_ip: str = "10/3600"
+    # Quem tem o link tenta poucas vezes; adivinhar o token (256 bits) é
+    # inviável, então o limite só existe para não virar laço gratuito.
+    rate_limit_reset_confirm_per_ip: str = "20/900"
+    # Curto: o link fica numa caixa de e-mail, que é lida em outros
+    # dispositivos e às vezes encaminhada.
+    password_reset_ttl_seconds: int = 30 * 60
+
+    # --- E-mail (SMTP) ---
+    # Vazio = nenhum envio. Em desenvolvimento o link vai para o log, para
+    # testar sem servidor de e-mail; em produção NUNCA, porque o link é
+    # uma credencial e o log é lido por mais gente.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Age <nao-responda@age.localhost>"
+    # STARTTLS ligado por padrão. Desligar só para o Mailpit local, que
+    # não fala TLS.
+    smtp_starttls: bool = True
+
     # --- Cota do modo de chave de instância (§3451) ---
     # Aplicada a contas NOVAS, em USD. A cota efetiva de cada conta vive
     # em `core.users.monthly_quota_usd` (migration 0010), e é ela que o

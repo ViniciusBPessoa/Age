@@ -107,4 +107,15 @@ export const auth = {
     timezone?: string;
   }) => send<{ ok: true }>("POST", "/auth/register", { body }),
   logout: () => send<{ ok: true }>("POST", "/auth/logout", {}),
+  // Estas duas vão pelo catch-all: não devolvem credencial, então não
+  // precisam de rota própria, e o catch-all já confere Origin, tamanho
+  // do corpo e IP.
+  forgotPassword: (email: string) =>
+    send<{ ok: true; message: string }>("POST", "/auth/password/forgot", {
+      body: { email },
+    }),
+  resetPassword: (token: string, newPassword: string) =>
+    send<void>("POST", "/auth/password/reset", {
+      body: { token, new_password: newPassword },
+    }),
 };

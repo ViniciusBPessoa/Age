@@ -80,6 +80,15 @@ export default function LoginPage() {
           />
         </Field>
 
+        <p className="-mt-1 text-right text-sm">
+          <Link
+            href="/esqueci-senha"
+            className="font-medium text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+          >
+            Esqueci a senha
+          </Link>
+        </p>
+
         <Button
           type="submit"
           variant="primary"

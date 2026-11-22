@@ -12,10 +12,11 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 
+from app.adapters.email import Email, send_email
 from app.core.config import get_settings
 from app.core.db import system_session
 from app.core.deps import CurrentUser, DbSession, client_ip
@@ -31,6 +32,12 @@ from app.services.auth import (
     refresh_lock_key,
     revoke_session,
     rotate_refresh_token,
+)
+from app.services.password_reset import (
+    ResetError,
+    ResetRequest,
+    create_reset_token,
+    reset_password,
 )
 
 log = logging.getLogger("core-api.auth")
@@ -359,6 +366,138 @@ async def refresh(request: Request, response: Response) -> TokenResponse:
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(user: CurrentUser, db: DbSession, response: Response) -> None:
     await revoke_session(db, user.session_id, reason="logout")
+    _clear_refresh_cookie(response)
+
+
+# ---------------------------------------------------------------
+# Reset de senha
+# ---------------------------------------------------------------
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    # A mesma regra do cadastro: o reset não pode ser o atalho para uma
+    # senha mais fraca do que a conta aceitaria na criação.
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+_FORGOT_OK = {
+    "ok": True,
+    "message": "Se existir uma conta com este e-mail, enviamos um link "
+    "para criar uma senha nova. Ele vale por 30 minutos.",
+}
+
+
+async def _send_reset_email(req: ResetRequest) -> None:
+    settings = get_settings()
+    link = f"{settings.public_base_url.rstrip('/')}/redefinir-senha?token={req.token}"
+    saudacao = f"Olá, {req.name}." if req.name else "Olá."
+    await send_email(
+        Email(
+            to=req.email,
+            subject="Age: criar uma senha nova",
+            body=(
+                f"{saudacao}\n\n"
+                "Alguém pediu para redefinir a senha da sua conta no Age. "
+                "Para criar uma senha nova, abra o link abaixo:\n\n"
+                f"{link}\n\n"
+                "O link vale por 30 minutos e funciona uma vez só. Ao trocar "
+                "a senha, todos os dispositivos conectados à sua conta saem.\n\n"
+                "Se não foi você, ignore este e-mail: sua senha continua a "
+                "mesma.\n"
+            ),
+        )
+    )
+
+
+async def _reset_flow(email: str) -> None:
+    """Gera o link e manda o e-mail, fora do tempo da resposta.
+
+    Roda depois de a resposta sair, sem ninguém para receber um erro:
+    falha aqui é registrada e só.
+    """
+    try:
+        req = await create_reset_token(email)
+        if req is not None:
+            await _send_reset_email(req)
+    except Exception:
+        log.exception("falha no fluxo de reset de senha")
+
+
+@router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: ForgotPasswordRequest, request: Request, background: BackgroundTasks
+) -> dict:
+    """Manda o link de reset, se a conta existir.
+
+    **A resposta é a mesma exista a conta ou não**, no corpo, no status e
+    no tempo: o e-mail sai numa tarefa depois da resposta. Responder 404,
+    ou demorar mais quando há SMTP para falar, diria a quem pergunta
+    quais e-mails têm conta no Age.
+
+    O limite é contado antes de saber se a conta existe, pelo mesmo
+    motivo: contar só os e-mails reais também vazaria a informação.
+    """
+    settings = get_settings()
+    email = body.email.lower()
+
+    await enforce(
+        "reset:email",
+        email,
+        settings.rate_limit_reset_request_per_email,
+        "Muitos pedidos para este e-mail. Confira a caixa de entrada (e o "
+        "spam) ou tente de novo mais tarde.",
+    )
+    await enforce(
+        "reset:ip",
+        client_ip(request) or "sem-ip",
+        settings.rate_limit_reset_request_per_ip,
+        "Muitos pedidos desta rede. Aguarde alguns minutos.",
+    )
+
+    # Tudo que depende de a conta existir (buscar, gravar o token, falar
+    # com o SMTP) vai para depois da resposta. Aqui dentro o caminho é o
+    # mesmo para e-mail real e inventado.
+    background.add_task(_reset_flow, email)
+    return _FORGOT_OK
+
+
+@router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_password_reset(
+    body: ResetPasswordRequest, request: Request, response: Response
+) -> None:
+    """Troca a senha com o link do e-mail e derruba todas as sessões.
+
+    Não entra na conta automaticamente: a pessoa faz login com a senha
+    nova. Assim o link sozinho (que pode ter sido encaminhado ou ficado
+    aberto num computador alheio) nunca vira uma sessão.
+    """
+    settings = get_settings()
+    await enforce(
+        "reset-confirm:ip",
+        client_ip(request) or "sem-ip",
+        settings.rate_limit_reset_confirm_per_ip,
+        "Muitas tentativas. Aguarde alguns minutos.",
+    )
+
+    try:
+        await reset_password(body.token, body.new_password)
+    except ResetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": {
+                    "code": "invalid_reset_token",
+                    "message": "Este link é inválido, já foi usado ou "
+                    "expirou. Peça um novo.",
+                }
+            },
+        ) from exc
+
+    # O navegador que trocou a senha também sai: a sessão dele, se havia,
+    # acabou de ser revogada junto com as outras.
     _clear_refresh_cookie(response)
 
 

@@ -96,6 +96,10 @@ services:
       RATE_LIMIT_REGISTER_PER_IP: ${RATE_LIMIT_REGISTER_PER_IP:-20/3600}
       DB_SCHEMA_OWN: core
       DB_SCHEMA_READ: ai
+      # E-mail de reset de senha cai no Mailpit: http://localhost:8025
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -178,6 +182,13 @@ services:
       - ../services/web:/app:cached
       - /app/node_modules
       - /app/.next
+
+  # Caixa de e-mail falsa do dev: recebe tudo que o core-api manda e
+  # mostra numa página. Nada sai para a internet. Só em 127.0.0.1.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pgdata:

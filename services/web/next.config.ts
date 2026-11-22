@@ -61,7 +61,19 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // O link de reset traz o token na URL. A página o tira da barra no
+      // primeiro instante, mas até lá nenhum pedido sai com ele no
+      // `Referer`. A regra vem depois, então prevalece sobre a geral.
+      {
+        source: "/redefinir-senha",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+    ];
   },
 
   // Imagem de produção pequena: sem isto, o container leva node_modules

@@ -143,6 +143,14 @@ services:
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       DB_SCHEMA_OWN: core
       DB_SCHEMA_READ: ai
+      # E-mail de reset de senha. Vazio = nenhum e-mail sai (e o link
+      # nunca vai para o log em produção). Ver .env.example.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-Age <nao-responda@age.localhost>}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
