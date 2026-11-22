@@ -15,6 +15,8 @@ import {
   corpoGrandeDemais,
   ipDoCliente,
   lerCorpoLimitado,
+  origemConfiavel,
+  origemRecusada,
   proxiesConfiaveis,
   traceSeguro,
 } from "@/lib/bff-seguranca";
@@ -60,6 +62,10 @@ export async function proxyTokenRoute(
   // função monta — e a de 503 é a que mais precisa dele, porque nela
   // não existe nenhuma linha de log do core-api para procurar.
   const trace = traceSeguro(req.headers.get("x-trace-id"));
+
+  // CSRF de login: sem isto, outro site poderia logar a vítima numa
+  // conta do atacante e ver o que ela digita no chat.
+  if (!origemConfiavel(req)) return origemRecusada(trace);
 
   // Login e cadastro são JSON pequeno; 64 KB sobra e corta o abuso.
   const corpo = await lerCorpoLimitado(req, 64 * 1024);

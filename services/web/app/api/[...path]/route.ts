@@ -57,6 +57,8 @@ import {
   destinoSeguro,
   ipDoCliente,
   lerCorpoLimitado,
+  origemConfiavel,
+  origemRecusada,
   proxiesConfiaveis,
   traceSeguro,
 } from "@/lib/bff-seguranca";
@@ -151,6 +153,10 @@ const TOKEN_BEARING = new Set(["auth/login", "auth/register", "auth/refresh"]);
 async function proxy(req: NextRequest, path: string[]): Promise<Response> {
   const joined = caminhoCanonico(path);
   const trace = traceOf(req);
+
+  // CSRF: antes de tudo, inclusive de ler o corpo. Pedido que muda
+  // estado e não veio de uma página do Age não chega ao core-api.
+  if (!origemConfiavel(req)) return origemRecusada(trace);
 
   // Primeiro a forma do caminho: `..`, `.` e barra embutida são recusados
   // antes de qualquer outra regra, porque a lista abaixo compara texto e

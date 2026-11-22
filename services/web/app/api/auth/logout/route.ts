@@ -14,6 +14,7 @@
 
 import { type NextRequest } from "next/server";
 
+import { origemConfiavel, origemRecusada, traceSeguro } from "@/lib/bff-seguranca";
 import { ACCESS_COOKIE, CORE_API_URL, REFRESH_COOKIE } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -22,6 +23,12 @@ export const dynamic = "force-dynamic";
 const EXPIRED = "Path=/; Max-Age=0; HttpOnly; SameSite=Lax";
 
 export async function POST(req: NextRequest): Promise<Response> {
+  // Logout forçado por outro site é incômodo, não roubo, mas a regra
+  // vale para todo POST do BFF: nenhum muda estado vindo de fora.
+  if (!origemConfiavel(req)) {
+    return origemRecusada(traceSeguro(req.headers.get("x-trace-id")));
+  }
+
   const refresh = req.cookies.get(REFRESH_COOKIE)?.value;
   const access = req.cookies.get(ACCESS_COOKIE)?.value;
 

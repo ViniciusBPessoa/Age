@@ -197,6 +197,67 @@ export function corpoGrandeDemais(trace: string): Response {
   );
 }
 
+const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * O pedido que muda estado veio de uma página do próprio Age?
+ *
+ * Defesa contra CSRF. O cookie de sessão é `SameSite=Lax`, o que já
+ * barra o POST de outro site na maioria dos casos, mas não o de um
+ * subdomínio irmão (mesmo *site*) nem o de navegador antigo. A checagem
+ * de `Origin` fecha esses dois e não depende de token no formulário.
+ *
+ * - GET/HEAD/OPTIONS passam: não mudam estado.
+ * - Com `Origin`: o host dele tem que ser o `Host` do pedido (o Caddy
+ *   preserva o `Host` original) ou o de `AGE_PUBLIC_ORIGIN`. O navegador
+ *   escreve os dois cabeçalhos, e página nenhuma consegue forjá-los.
+ * - Sem `Origin`: só com `Sec-Fetch-Site: same-origin`. Navegador atual
+ *   sempre manda `Origin` em POST; pedido sem os dois não veio de uma
+ *   página do Age.
+ */
+export function origemConfiavel(req: Request): boolean {
+  if (METODOS_SEGUROS.has(req.method.toUpperCase())) return true;
+
+  const origem = req.headers.get("origin");
+  if (origem === null) {
+    return req.headers.get("sec-fetch-site") === "same-origin";
+  }
+
+  let hostDaOrigem: string;
+  try {
+    // `Origin: null` (iframe com sandbox, `file://`) cai aqui e é recusado.
+    hostDaOrigem = new URL(origem).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!hostDaOrigem) return false;
+
+  const permitidos = new Set<string>();
+  const host = req.headers.get("host");
+  if (host) permitidos.add(host.toLowerCase());
+  const publica = process.env.AGE_PUBLIC_ORIGIN;
+  if (publica) {
+    try {
+      permitidos.add(new URL(publica).host.toLowerCase());
+    } catch {
+      // Variável malformada não abre nada: fica só o `Host`.
+    }
+  }
+  return permitidos.has(hostDaOrigem);
+}
+
+export function origemRecusada(trace: string): Response {
+  return Response.json(
+    {
+      error: {
+        code: "forbidden_origin",
+        message: "Pedido recusado: ele não veio de uma página do Age.",
+      },
+    },
+    { status: 403, headers: { "x-trace-id": trace } },
+  );
+}
+
 export function caminhoInvalido(trace: string): Response {
   return Response.json(
     { error: { code: "not_found", message: "Rota não encontrada." } },
