@@ -1,0 +1,22 @@
+# Varredura de segredos na CI (job `segredos` em .github/workflows/ci.yml).
+#
+# Regras padrão do gitleaks, mais três exceções conferidas uma a uma em
+# 22/11/2026 sobre o histórico inteiro. Todas são valores FALSOS de
+# propósito; nenhuma exceção é por arquivo, para que um segredo de
+# verdade colado nesses mesmos arquivos ainda seja pego.
+#
+#   troque-me-por-32-...   placeholder do .env.example
+#   sk-deepseek-abc123xyz  chave inventada em tests/unit/test_crypto.py
+#   nao-e-um...            token forjado em infra/smoke-ui.sh, que testa
+#                          justamente que um Bearer inventado é recusado
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valores falsos de exemplo e de teste"
+regexes = [
+  '''^troque-me''',
+  '''^sk-deepseek-abc123xyz$''',
+  '''^nao-e-um''',
+]

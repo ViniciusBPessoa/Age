@@ -10,7 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /app
-RUN pip install --no-cache-dir uv==0.5.11 \
+RUN pip install --no-cache-dir uv==0.13.4 \
  && adduser --system --no-create-home --group age
 
 # ---------------------------------------------------------------

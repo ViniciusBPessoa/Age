@@ -27,6 +27,15 @@ jobs:
           uv pip install -e ../../packages/age-contracts
           uv pip install -e ".[dev]"
 
+      # Falha conhecida em dependência derruba o PR, como o `npm audit`
+      # já faz no front. `--skip-editable`: o próprio serviço e o
+      # age-contracts não estão no PyPI e não têm o que auditar.
+      - name: Auditoria de dependências
+        working-directory: services/${{ matrix.service }}
+        run: |
+          uv pip install pip-audit
+          uv run pip-audit --skip-editable
+
       - name: Lint
         working-directory: services/${{ matrix.service }}
         run: uv run ruff check .
@@ -64,6 +73,21 @@ jobs:
       - name: Build
         working-directory: services/web
         run: npm run build
+
+  # Segredo commitado por engano, em qualquer ponto do histórico. As
+  # exceções (valores falsos de exemplo e de teste) estão em
+  # .gitleaks.toml, uma a uma, sem liberar arquivo inteiro.
+  segredos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # o histórico todo, não só o último commit
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | tar -xz gitleaks
+          ./gitleaks git . --no-banner --redact --config .gitleaks.toml
 
   # O que prova que os serviços realmente conversam. Sem isto, os testes
   # unitários passam e a integração quebra na véspera (ARQUITETURA.md §13 M0).

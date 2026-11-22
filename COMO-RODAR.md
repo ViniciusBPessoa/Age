@@ -22,13 +22,46 @@ PowerShell — sem ele o Windows não executa script da pasta atual.
 .\age.ps1 prod
 ```
 
-Abre em **http://localhost:3000**. Esse é o modo que você quer no dia a
-dia: serve o front já compilado, com 516 KB de JavaScript em vez dos
-9,3 MB do modo de desenvolvimento. Foi o que resolveu a demora de 3 a 4
-segundos para abrir cada tela.
+Abre em **https://age.localhost**. Esse é o modo que você quer no dia a
+dia:
+
+- serve o front já compilado, com 516 KB de JavaScript em vez dos 9,3 MB
+  do modo de desenvolvimento (foi o que resolveu a demora de 3 a 4
+  segundos para abrir cada tela);
+- passa por HTTPS (Caddy), com cookies `Secure`;
+- não abre o banco, o Redis nem a API para a máquina: só as portas 80 e
+  443 do Caddy.
 
 O primeiro `prod` depois de mexer no código leva ~1 minuto, porque
 recompila o front. Depois é rápido.
+
+**Da primeira vez**, o navegador avisa que o certificado não é
+confiável: ele vem de uma autoridade criada pelo próprio Caddy na sua
+máquina. Para confiar nela uma vez só:
+
+```powershell
+.\age.ps1 trust-cert
+```
+
+O Windows pergunta se você quer instalar o certificado; responda sim.
+Feche e reabra o navegador. (O Firefox usa uma lista própria: importe o
+certificado nas configurações dele.)
+
+> `age.localhost` funciona no Chrome, no Edge e no Firefox sem mexer em
+> nada. Ferramentas de linha de comando (Python, PowerShell) não resolvem
+> `*.localhost` no Windows; o `curl` resolve.
+
+**Num servidor com domínio**, coloque no `.env`:
+
+```
+AGE_DOMAIN=age.seudominio.com
+AGE_TLS=voce@seudominio.com
+```
+
+O Caddy tira o certificado do Let's Encrypt sozinho. O DNS precisa
+apontar para a máquina e as portas 80 e 443 precisam estar abertas.
+Para o "esqueci a senha" mandar e-mail de verdade, preencha também as
+variáveis `SMTP_*` (ver `.env.example`).
 
 ### Para mexer no código
 
@@ -40,8 +73,11 @@ Abre em **http://localhost:3000** com hot-reload: salvar um arquivo
 recarrega a tela. Mais lento para navegar, mas é o modo em que uma
 alteração aparece sem rebuild.
 
-> Rodando `prod`, o modo de desenvolvimento continua disponível em
-> **http://localhost:3001**.
+Aqui os e-mails (o link de "esqueci a senha") não saem para a internet:
+caem no Mailpit, em **http://localhost:8025**.
+
+> `up` e `prod` usam o mesmo banco: trocar de um para o outro não perde
+> nada. Rodam um de cada vez; cada comando derruba o que sobrou do outro.
 
 ### Da primeira vez numa máquina nova
 
@@ -64,16 +100,20 @@ DeepSeek, entre elas).
 .\age.ps1 ps
 ```
 
-Com tudo de pé você vê 6 serviços em `running`:
+Com tudo de pé você vê estes serviços em `running`:
 
-| serviço | o que é |
-|---|---|
-| `web-prod` (ou `web`) | a interface, na porta 3000 |
-| `core-api` | a API, na 8000 (docs em http://localhost:8000/docs) |
-| `ai-worker` | quem conversa com o modelo |
-| `ai-worker-api` | as rotas internas do worker |
-| `postgres` | o banco, na 5432 |
-| `redis` | fila e cache |
+| serviço | o que é | `up` (dev) | `prod` |
+|---|---|---|---|
+| `caddy` | HTTPS na frente de tudo | não sobe | portas 80 e 443 |
+| `web` | a interface | porta 3000 | só por dentro |
+| `core-api` | a API | porta 8000 (docs em /docs) | só por dentro, sem /docs |
+| `ai-worker` | quem conversa com o modelo | — | — |
+| `ai-worker-api` | as rotas internas do worker | — | — |
+| `postgres` | o banco | porta 5432 | só por dentro |
+| `redis` | fila e cache | — | — |
+| `mailpit` | caixa de e-mail falsa | porta 8025 | não sobe |
+
+Use `.\age.ps1 ps -Prod` para ver os do modo `prod`.
 
 Algo estranho na tela? Veja o que os serviços estão dizendo:
 
@@ -106,6 +146,32 @@ rodando. Para fechar ele junto: ícone da baleia na bandeja do Windows →
 
 ---
 
+## Backup
+
+```powershell
+.\age.ps1 backup
+```
+
+Grava o banco inteiro em `backups\age-<data>.dump.enc`, cifrado com a
+`BACKUP_PASSPHRASE` do `.env`. Para conferir que um backup abre, sem
+mexer nos dados de verdade, restaure num banco separado:
+
+```powershell
+.\age.ps1 restore backups\age-20261122-200912.dump.enc age_teste
+```
+
+Sem o nome do banco, ele restaura por cima do `age` (e pede
+confirmação).
+
+**Guarde duas coisas fora desta máquina**, num gerenciador de senhas:
+
+- a `BACKUP_PASSPHRASE`: sem ela o arquivo de backup não abre;
+- a `MASTER_KEY`: as conversas e os anexos estão cifrados com ela.
+  Um backup restaurado sem a `MASTER_KEY` certa mostra
+  "[conteúdo ilegível]" no lugar de cada mensagem.
+
+---
+
 ## Apagar tudo e recomeçar
 
 ```powershell
@@ -126,8 +192,10 @@ Use só quando quiser um ambiente limpo de propósito.
 |---|---|
 | `.env não existe` | `.\age.ps1 env` |
 | "Build falhou (provavelmente rede)" | Ele sobe com as imagens já construídas. Para reconstruir de verdade depois: `.\age.ps1 rebuild` |
-| Porta 3000 ocupada depois de um `prod` | `.\age.ps1 down` (ele já remove o `web-prod` órfão) e suba de novo |
-| Mudei o código e a tela não mudou | No modo `prod` o front é um build: `.\age.ps1 prod` de novo. No modo `up`, reinicie o container do web |
+| Porta 80 ou 443 ocupada no `prod` | Outro programa (IIS, Skype antigo, outro proxy) está nela. Feche-o, ou rode `up` |
+| Navegador diz "conexão não é particular" em age.localhost | `.\age.ps1 trust-cert` e reabra o navegador |
+| Mudei o código e a tela não mudou | No modo `prod` o front é um build: `.\age.ps1 prod` de novo. No modo `up`, reinicie o container do web (e o `ai-worker`, se mexeu nele) |
+| "Pedido recusado: ele não veio de uma página do Age" | Um script fez POST sem o cabeçalho `Origin`. Mande `Origin: <endereço do Age>`, como o navegador faz |
 | `core-api não ficou pronto` | `.\age.ps1 logs` e olhe as linhas do `core-api` |
 
 ---
@@ -140,6 +208,10 @@ Use só quando quiser um ambiente limpo de propósito.
 
 Além dos de cima, tem `test` (suíte completa), `lint`, `fmt`, `migrate`,
 `smoke` (valida o ambiente), `shell-db` (abre o psql) e `gen-types`.
+Eles falam com o modo `up`. No `prod`, só `ps`, `logs`, `migrate` e
+`shell-db` fazem sentido, com `-Prod` no fim (`.\age.ps1 migrate -Prod`):
+a imagem de produção não tem as ferramentas de teste, e a API não fica
+aberta para o `smoke`.
 
 No Linux ou no Mac os mesmos comandos existem como `make up`, `make down`
 e assim por diante — o `Makefile` é a referência, e o `age.ps1` existe

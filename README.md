@@ -56,8 +56,9 @@ Validado: **290 verificações de smoke** (22 + 35 + 27 + 30 + 38 + 56 +
 302 no ai-worker) e **377** no front. Lint limpo nos três serviços, `tsc --noEmit` e
 `prettier --check` sem erros, `next build` passando.
 
-Abra <http://localhost:3000>. As APIs ficam em
-<http://localhost:8000/docs>.
+Abra <http://localhost:3000> (desenvolvimento, `.\age.ps1 up`) ou
+<https://age.localhost> (produção com HTTPS, `.\age.ps1 prod`). As APIs
+ficam em <http://localhost:8000/docs>, só no modo de desenvolvimento.
 
 ### O que ainda não tem
 
@@ -68,9 +69,11 @@ está certa seria investir na parte errada — e a degradação do provedor
 pobre já é testada contra um adaptador que declara as mesmas limitações
 do Google Tasks.
 
-**Criptografia dos dados em repouso** (títulos, descrições, conversas),
-combinada como próxima etapa. Ver [SUGESTOES.md](SUGESTOES.md) para o
-restante, priorizado.
+**Criptografia dos títulos e descrições em repouso** (eventos, tarefas,
+rotinas). As conversas e os anexos já são cifrados; os títulos ficam em
+claro porque o planejador e o detector de conflito os consultam no SQL
+(ver [SEGURANCA.md](SEGURANCA.md)). Ver [SUGESTOES.md](SUGESTOES.md)
+para o restante, priorizado.
 
 ---
 
@@ -124,6 +127,10 @@ Depois: <http://localhost:3000> (diagnóstico) e
 | O que faz | PowerShell | make |
 |---|---|---|
 | lista tudo | `.\age.ps1 help` | `make help` |
+| produção com HTTPS | `.\age.ps1 prod` | — |
+| confiar na CA local | `.\age.ps1 trust-cert` | — |
+| backup cifrado | `.\age.ps1 backup` | — |
+| restaurar backup | `.\age.ps1 restore <arquivo> [banco]` | — |
 | segue os logs | `.\age.ps1 logs` | `make logs` |
 | suíte completa | `.\age.ps1 test` | `make test` |
 | lint + typecheck | `.\age.ps1 lint` | `make lint` |
@@ -170,12 +177,16 @@ Os defaults são os nativos de propósito: dá para usar o produto sem
 conectar conta externa nenhuma, e uma porta com só uma implementação
 apodrece sem ninguém notar.
 
-### Segurança, em duas linhas
+### Segurança, em poucas linhas
 
 Row-Level Security no Postgres, com as roles de runtime marcadas
 `NOBYPASSRLS` e separadas de quem é dono das tabelas — sem isso a
-política seria decorativa ([§4.2.1](ARQUITETURA.md)). Credenciais de API
-cifradas com AES-256-GCM e nunca devolvidas pela API.
+política seria decorativa ([§4.2.1](ARQUITETURA.md)). Credenciais de API,
+conversas e anexos cifrados com AES-256-GCM. Em produção: HTTPS pelo
+Caddy, só as portas 80/443 abertas, cookies `Secure`/`HttpOnly`, checagem
+de `Origin` contra CSRF, reset de senha por link de uso único e backup
+cifrado. O histórico das duas auditorias está em
+[SEGURANCA.md](SEGURANCA.md).
 
 ## Estrutura
 

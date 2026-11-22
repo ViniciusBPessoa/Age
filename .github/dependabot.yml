@@ -1,0 +1,33 @@
+# Atualização de dependências por PR, uma vez por semana.
+#
+# A auditoria da CI (`npm audit`, `pip-audit`) só AVISA quando aparece
+# uma falha conhecida; isto abre o PR que corrige. Foi assim que o Next
+# 15.5.27 ficou meses com uma falha crítica: ninguém olhava.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /services/web
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: pip
+    directory: /services/core-api
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: pip
+    directory: /services/ai-worker
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+
+  # Imagens base (python, node, postgres, redis, caddy). O `uv`,
+  # instalado por pip nos Dockerfiles, não entra aqui: subir a versão
+  # dele é à mão (a auditoria da CI não o vê, porque ele está na imagem
+  # e não no ambiente que ela audita).
+  - package-ecosystem: docker
+    directory: /infra
+    schedule: { interval: weekly }

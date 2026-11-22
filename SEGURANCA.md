@@ -191,12 +191,178 @@ produção (`ENVIRONMENT != production`).
 O teste do calendário alheio foi conferido com a correção desfeita: ele
 falha.
 
+---
+
+# Rodada 2: HTTPS, CSRF, reset de senha e cifra em repouso
+
+22/11/2026, branch `seguranca/rodada-2`. Mesmo método da primeira:
+reproduzir contra o sistema no ar, corrigir, repetir, e deixar um teste
+que falha com a correção desfeita (cada um foi sabotado de propósito
+para conferir).
+
+## Resumo
+
+| # | Achado | Gravidade | Estado |
+|---|---|---|---|
+| A | `.\age.ps1 prod` rodava core-api e workers com `ENVIRONMENT=development`: `/docs` aberto e cookie de refresh sem `Secure` | Alta | Corrigido |
+| B | O modo prod publicava Postgres (5432) e core-api (8000) na máquina | Alta | Corrigido |
+| C | Sem HTTPS: o navegador falava HTTP direto com o Next | Alta | Corrigido |
+| D | Nenhuma checagem de `Origin`; contra CSRF só havia o `SameSite=Lax` | Média | Corrigido |
+| E | Conversas, anexos e saídas de turno em texto claro no banco | Média | Corrigido |
+| F | Sem reset de senha (`core.auth_tokens` existia, nada usava) | Média | Corrigido |
+| G | Containers sem `no-new-privileges`/`cap_drop`/`read_only`; sem backup | Baixa | Corrigido |
+| H | `pip-audit` e varredura de segredos fora da CI | Baixa | Corrigido |
+
+Achados no caminho:
+
+- **A imagem de produção do core-api nem subia**: `httpx` era usado em
+  runtime mas declarado só como dependência de teste. O target `prod`
+  nunca tinha sido usado, e o modo "prod" de antes era a imagem de dev.
+- **`uv` 0.5.11** nas imagens, com 8 falhas conhecidas. Subiu para 0.13.4.
+
+## Detalhes
+
+### A, B, G. Compose de produção próprio
+
+Antes, medido com o modo prod no ar: `GET localhost:8000/docs` → 200, e
+`docker ps` mostrava 5432 e 8000 publicadas. O compose de produção era
+um override do de dev, e o Compose **mescla** listas de `ports` entre
+arquivos, então não havia como tirá-las.
+
+**Correção:** `infra/docker-compose.prod.yml` independente:
+- só o Caddy publica porta;
+- Postgres e Redis numa rede `internal`;
+- `ENVIRONMENT=production`;
+- em todo serviço da aplicação: `no-new-privileges`, `cap_drop: ALL`,
+  raiz somente leitura e teto de log.
+
+Depois: 5432, 8000 e 3000 fechadas; `/docs` → 404 até de dentro da rede.
+
+### C. HTTPS com Caddy
+
+`infra/Caddyfile`, guiado por `AGE_DOMAIN` e `AGE_TLS`:
+- **local:** `https://age.localhost` com a CA interna do Caddy;
+  `.\age.ps1 trust-cert` instala a raiz no repositório do usuário;
+- **servidor:** Let's Encrypt automático.
+
+Depois:
+- HTTP → 308 para HTTPS;
+- `Server` removido;
+- os cookies `age_access` e `age_refresh` saem com `Secure; HttpOnly`
+  (conferido num Chromium real);
+- o SSE do chat continua chegando aos pedaços (`flush_interval -1`).
+
+### D. CSRF por `Origin`
+
+`origemConfiavel` (`services/web/lib/bff-seguranca.ts`):
+- POST, PUT, PATCH e DELETE só passam com `Origin` igual ao `Host`;
+- sem `Origin`, só com `Sec-Fetch-Site: same-origin`.
+
+Aplicada no catch-all e nas rotas de login, cadastro e logout, antes de
+ler o corpo.
+
+```
+POST /api/auth/login  Origin: https://evil.example  ->  403
+POST /api/auth/login  (sem Origin)                  ->  403
+POST /api/auth/login  Origin: https://age.localhost ->  200
+```
+
+### E. Cifra em repouso
+
+Cifrados com AES-256-GCM, chave derivada da `MASTER_KEY` e contexto
+`conv:<user_id>` como dado autenticado:
+- `core.messages` (conteúdo e `tool_calls`);
+- `core.message_attachments` (bytes e texto extraído do PDF);
+- `ai.turn_outputs`.
+
+Decisões:
+
+- **Migration atômica e conferida.** As migrations (0016 no core, 0007
+  no ai) rodam numa transação. Tiram o `FORCE ROW LEVEL SECURITY` (o
+  `age_owner` é dono das tabelas), cifram, **comparam a contagem** antes
+  e depois e só então apagam as colunas em claro. Sem tirar o FORCE, o
+  UPDATE mudaria zero linhas sem erro.
+- **Um contexto só** para mensagens e saídas de turno. O dreno
+  (`turn_sync`) e o fork de conversa copiam o blob em SQL, sem decifrar.
+- **Leitura ilegível não derruba a tela.** Com outra `MASTER_KEY`, a
+  mensagem vira "[conteúdo ilegível...]" e o anexo dá 404.
+- **Busca na aplicação.** O índice GIN de texto saiu com a coluna. A
+  busca decifra as últimas 5.000 mensagens da conta (medido: 15 µs cada,
+  ~80 ms no total).
+- **O cofre continua duplicado** nos dois serviços (ARQUITETURA §2.5).
+  Um vetor fixo, igual nos testes dos dois, falha se os formatos
+  divergirem.
+- **Ficam em claro:** títulos de conversa, evento, tarefa e rotina, e o
+  e-mail. O planejador e o detector de conflito consultam esses campos
+  no SQL.
+
+Conferido no banco depois da migration:
+- 816 mensagens, 224 `tool_calls`, 40 anexos, 1 texto de PDF e 324
+  saídas de turno, os mesmos números de antes;
+- todo blob começa com o byte de versão;
+- a frase da mensagem não aparece nos bytes.
+
+O `downgrade` foi exercitado (decifra de volta, contagens iguais) e a
+migration reaplicada. Um turno real e um PDF anexado atravessaram worker
+→ dreno → tela; a conversa antiga com imagem abre inteira.
+
+**Defeito encontrado e corrigido no caminho:** `DROP COLUMN` apaga, sem
+aviso, toda CHECK constraint que cita a coluna. A primeira versão da 0016
+levou embora `ck_attachment_tem_conteudo` e `ck_attachment_pdf_tem_texto`.
+Os testes de constraint pegaram. A migration agora recria as duas sobre
+as colunas cifradas.
+
+### F. Reset de senha
+
+- `POST /auth/password/forgot` responde igual exista a conta ou não.
+  Busca, token e envio rodam depois da resposta, então nem o tempo
+  difere. Limite de 3/h por e-mail e 10/h por IP.
+- O link vale 30 minutos e uma vez só (`UPDATE ... WHERE used_at IS
+  NULL`). Ao usar, a senha é trocada e **todas as sessões caem**.
+- O token tem o formato `<user_id>.<segredo>`. Assim `auth_tokens` segue
+  estrita no RLS: a confirmação abre a sessão da conta, em vez de
+  afrouxar a política.
+- No navegador, o token sai da barra de endereço na hora, e a página
+  responde com `Referrer-Policy: no-referrer`.
+- Em dev os e-mails caem no Mailpit (`localhost:8025`). Em produção
+  usam as variáveis `SMTP_*`; sem elas, nada sai, e o link nunca vai
+  para o log.
+
+### H. CI
+
+- `pip-audit` nos dois serviços Python.
+- `gitleaks` sobre o histórico inteiro. Os 5 achados eram falsos
+  positivos (placeholders e chaves inventadas de teste) e viraram
+  exceções por valor, não por arquivo, em `.gitleaks.toml`.
+- Dependabot para npm, pip, Actions e imagens Docker.
+
+### Backup
+
+- `.\age.ps1 backup` faz `pg_dump` cifrado com AES-256-GCM, com chave
+  por scrypt da `BACKUP_PASSPHRASE` (separada da `MASTER_KEY`).
+- `.\age.ps1 restore <arquivo> <banco>` restaura num banco novo para
+  conferir.
+- Conferido: o backup restaurado tem as mesmas contagens do banco vivo.
+
+## Testes novos
+
+| Arquivo | Testes | O que cobre |
+|---|---:|---|
+| `services/web/tests/bff-csrf.test.ts` | 14 | `Origin` nos handlers de verdade (catch-all, login, logout), com o core-api simulado |
+| `services/core-api/tests/security/test_reset_senha.py` | 11 | fluxo inteiro, uso único, expiração, link de outra conta, corrida entre duas abas, e-mail inexistente, limite |
+| `services/core-api/tests/security/test_cifra_em_repouso.py` | 5 | texto e anexo ausentes dos bytes, API e busca intactas, contexto por conta, chave errada |
+| `services/*/tests/unit/test_cofre_compativel.py` | 3 + 3 | vetor fixo igual nos dois serviços |
+
 ## Próximos passos recomendados
 
-1. **Criptografia de dados sensíveis em repouso** (adiada).
+1. ~~Criptografia de dados sensíveis em repouso~~ (rodada 2: conversas e
+   anexos; títulos seguem em claro, ver acima).
 2. CSP com *nonce*, eliminando `'unsafe-inline'` em script.
 3. Rate limit *fail-closed* só para o login, com um teto local em
    memória quando o Redis cair.
 4. Detecção de anomalia no login: muitos e-mails diferentes a partir de
    um mesmo IP.
-5. `npm audit` e `pip-audit` na CI, falhando em gravidade alta.
+5. ~~`npm audit` e `pip-audit` na CI~~ (rodada 2).
+6. Verificação de e-mail, 2FA (TOTP) e tabela `audit_log`: ficaram fora
+   da rodada 2 por decisão do dono do projeto.
+7. Rotação da `MASTER_KEY`: o byte de versão do formato já permite.
