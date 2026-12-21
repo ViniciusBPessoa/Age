@@ -17,15 +17,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import {
-  Alerta,
-  Badge,
-  Button,
-  IconGlobe,
-  IconSend,
-  Select,
-  cx,
-} from "@/components/ui";
+import { Alerta, Badge, Button, IconGlobe, Select, cx } from "@/components/ui";
 import {
   BotaoDeAnexo,
   type EstadoDeAnexos,
@@ -242,8 +234,8 @@ export function Composer({
   }
 
   return (
-    <div className="px-4 pb-4 pt-2 md:px-6">
-      <div className="mx-auto max-w-3xl">
+    <div className="px-4 pb-2.5 pt-2 md:px-9 md:pb-4 lg:px-11">
+      <div className="max-w-[66rem]">
         {broken.length > 0 ? (
           <Alerta tom="aviso" className="mb-2">
             A chave do {broken[0].provider_key} falhou na última verificação. Dá para
@@ -276,9 +268,8 @@ export function Composer({
          */}
         <div
           className={cx(
-            "rounded-2xl border border-line-strong bg-surface shadow-raised",
-            "transition-all duration-200",
-            "focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/20",
+            "rounded-2xl border border-line-strong bg-surface transition-[border-color,box-shadow] duration-150",
+            "focus-within:border-ink focus-within:ring-1 focus-within:ring-ink",
           )}
         >
           <MiniaturasDeAnexo anexos={anexos} onRemover={remover} />
@@ -303,10 +294,10 @@ export function Composer({
                 submit();
               }
             }}
-            className="w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-relaxed text-ink outline-none placeholder:text-faint disabled:opacity-50"
+            className="w-full resize-none bg-transparent px-4 pt-3 text-md leading-relaxed text-ink outline-none placeholder:text-faint disabled:opacity-50"
           />
 
-          <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1">
+          <div className="flex items-center gap-1 px-2 pb-2 pt-1">
             {/*
              * O botao aparece SEMPRE: PDF vira texto extraido e
              * funciona em qualquer modelo. Esconde-lo quando o modelo
@@ -382,9 +373,9 @@ export function Composer({
              */}
             {mostrarBusca ? (
               <Button
-                variant={deep ? "primary" : "ghost"}
+                variant={deep ? "primary" : "quiet"}
                 size="icon"
-                className="rounded-xl"
+                className="h-9 w-9"
                 aria-pressed={deep}
                 onClick={() => setDeep((v) => !v)}
                 title={
@@ -398,26 +389,26 @@ export function Composer({
               </Button>
             ) : null}
 
-            <span aria-hidden className="h-4 w-px bg-line" />
-
             {/* Seletor de destino (§5.7.2). */}
             <label htmlFor="target-select" className="sr-only">
               Para onde vai o que for proposto
             </label>
-            <Select
-              bare
-              id="target-select"
-              value={target}
-              title={TARGET_HINT[target]}
-              onChange={(e) => onTargetChange(e.target.value as Target)}
-              className={cx(pulse && "age-pulse rounded-lg")}
-            >
-              {(Object.keys(TARGET_LABEL) as Target[]).map((value) => (
-                <option key={value} value={value}>
-                  {TARGET_LABEL[value]}
-                </option>
-              ))}
-            </Select>
+            <span className="shrink-0">
+              <Select
+                bare
+                id="target-select"
+                value={target}
+                title={TARGET_HINT[target]}
+                onChange={(e) => onTargetChange(e.target.value as Target)}
+                className={cx(pulse && "age-pulse")}
+              >
+                {(Object.keys(TARGET_LABEL) as Target[]).map((value) => (
+                  <option key={value} value={value}>
+                    {TARGET_LABEL[value]}
+                  </option>
+                ))}
+              </Select>
+            </span>
 
             {/* Quando a mensagem sobrepôs, dizer qual valor valeu. O
                 `aria-live` faz o leitor de tela anunciar — piscar
@@ -432,14 +423,14 @@ export function Composer({
 
             <Button
               variant="primary"
-              size="icon"
-              className="ml-auto rounded-xl"
+              size="sm"
+              className="ml-auto shrink-0"
               onClick={submit}
               loading={sending}
               disabled={!canSend}
               aria-label="Enviar mensagem"
             >
-              {sending ? null : <IconSend />}
+              Enviar
             </Button>
           </div>
         </div>
@@ -453,11 +444,10 @@ export function Composer({
          * entra sem aprovar); "Enter envia" nao vale a linha extra em
          * quem digita com teclado virtual.
          */}
-        <p className="mt-2 text-center text-2xs text-faint">
-          <span className="hidden sm:inline">
-            Enter envia · Shift+Enter quebra linha ·{" "}
-          </span>
-          nada é escrito na sua agenda sem você aprovar
+        <p className="mt-1.5 flex flex-wrap gap-x-5 px-1 text-2xs text-faint sm:text-xs">
+          <span className="hidden lg:inline">Enter envia</span>
+          <span className="hidden lg:inline">Shift+Enter quebra linha</span>
+          <span>nada é escrito na sua agenda sem você aprovar</span>
         </p>
       </div>
     </div>

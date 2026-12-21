@@ -252,9 +252,9 @@ export function BotaoDeAnexo({
         }}
       />
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
-        className="rounded-xl"
+        className="h-9 w-9 shrink-0"
         onClick={() => input.current?.click()}
         disabled={disabled || cheio}
         title={
@@ -309,7 +309,7 @@ export function MiniaturasDeAnexo({
                 )}
               >
                 <IconDoc className="h-5 w-5 text-faint" />
-                <span className="line-clamp-2 break-all text-center text-[9px] leading-tight text-faint">
+                <span className="line-clamp-2 break-all text-center text-2xs leading-tight text-faint">
                   {anexo.nome}
                 </span>
               </div>
@@ -326,7 +326,7 @@ export function MiniaturasDeAnexo({
             )}
             {anexo.estado === "enviando" ? (
               <span className="absolute inset-0 grid place-items-center" aria-hidden>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink border-t-transparent" />
               </span>
             ) : null}
             {anexo.estado === "erro" ? (

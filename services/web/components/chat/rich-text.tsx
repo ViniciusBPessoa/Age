@@ -76,7 +76,7 @@ function inline(texto: string, chave: string): ReactNode[] {
              * conversa no cabecalho Referer do site de destino.
              */
             rel="noopener noreferrer"
-            className="text-brand underline underline-offset-2 hover:brightness-110"
+            className="underline decoration-line-strong underline-offset-[3px] hover:decoration-current"
           >
             {rotulo}
           </a>
@@ -88,7 +88,7 @@ function inline(texto: string, chave: string): ReactNode[] {
       saida.push(
         <code
           key={k}
-          className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.9em] text-ink"
+          className="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[0.9em] text-ink"
         >
           {t.slice(1, -1)}
         </code>,
@@ -223,7 +223,7 @@ function celulas(linha: string): string[] {
  */
 export function RichText({ text }: { text: string }) {
   return (
-    <div className="space-y-3 text-base leading-[1.7] text-ink-2">
+    <div className="space-y-3 font-voz text-lg leading-[1.6] text-ink [text-wrap:pretty]">
       {blocos(text).map((b, idx) => {
         const k = `b${idx}`;
 
@@ -231,7 +231,7 @@ export function RichText({ text }: { text: string }) {
           return (
             <pre
               key={k}
-              className="overflow-x-auto rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-[0.86rem] leading-relaxed"
+              className="overflow-x-auto rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed"
             >
               <code className="font-mono text-ink">{b.linhas.join("\n")}</code>
             </pre>
@@ -241,10 +241,10 @@ export function RichText({ text }: { text: string }) {
         if (b.tipo === "titulo") {
           const tamanho =
             b.nivel === 1
-              ? "text-lg font-semibold"
+              ? "text-2xl font-medium"
               : b.nivel === 2
-                ? "text-base font-semibold"
-                : "text-sm font-semibold";
+                ? "text-xl font-medium"
+                : "text-lg font-semibold";
           return (
             <p key={k} className={`${tamanho} text-ink`}>
               {inline(b.linhas[0], k)}
@@ -257,7 +257,7 @@ export function RichText({ text }: { text: string }) {
             <ul key={k} className="space-y-1.5 pl-1">
               {b.linhas.map((item, j) => (
                 <li key={`${k}-${j}`} className="flex gap-2.5">
-                  <span aria-hidden className="pt-[0.45rem] text-faint">
+                  <span aria-hidden className="pt-[0.6rem] text-faint">
                     <svg width="5" height="5" viewBox="0 0 5 5">
                       <circle cx="2.5" cy="2.5" r="2.5" fill="currentColor" />
                     </svg>
@@ -276,10 +276,10 @@ export function RichText({ text }: { text: string }) {
             // estudo passa da largura no celular, e sem isto ela
             // empurraria a página inteira (o mesmo defeito que o chat
             // já teve com rolagem horizontal).
-            <div key={k} className="overflow-x-auto rounded-xl border border-line">
+            <div key={k} className="overflow-x-auto rounded-xl bg-surface font-sans">
               <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr className="bg-surface-2">
+                  <tr>
                     {celulas(cabecalho).map((c, j) => (
                       <th
                         key={`${k}-h${j}`}

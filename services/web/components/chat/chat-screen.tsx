@@ -49,10 +49,12 @@ import {
 } from "@/components/chat/messages";
 import { Composer } from "@/components/chat/composer";
 import { ConversationSidebar } from "@/components/conversation-list/sidebar";
-import { PlanReview } from "@/components/plan-review/plan-review";
+import { PlanReviewNaAgenda } from "@/components/plan-review/plan-review";
+import { BarraDaConversa } from "@/components/chat/barra-da-conversa";
+import { ProximosDias } from "@/components/chat/proximos-dias";
 import { PropostasPendentes } from "@/components/chat/propostas-pendentes";
 import { limparRascunho, migrarRascunho } from "@/lib/rascunho";
-import { Alerta, IconAlert, IconInfo, LoadError, cx } from "@/components/ui";
+import { Alerta, Gaveta, IconX, LoadError } from "@/components/ui";
 import { useAnexos } from "./anexos-do-composer";
 import { SobreposicaoDeArraste, useArrastarImagem } from "./arrastar-imagem";
 import { RequestFailed, api } from "@/lib/api-client";
@@ -303,6 +305,8 @@ export function ChatScreen({
   const [aplicado, setAplicado] = useState<{
     planId: string;
     count: number;
+    plano: Plan;
+    itemIds: string[];
   } | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
   const unsubscribe = useRef<(() => void) | null>(null);
@@ -743,7 +747,15 @@ export function ChatScreen({
         confirm_blocking: confirmBlocking,
       });
       if (result.applied_count > 0) {
-        setAplicado({ planId: plano.id, count: result.applied_count });
+        // O plano deixa de ser `proposed` e some da consulta. A cópia
+        // segura a proposta na tela para a mudança de estado ser vista.
+        const falharam = new Set(result.failed.map((x) => x.item_id));
+        setAplicado({
+          planId: plano.id,
+          count: result.applied_count,
+          plano,
+          itemIds: itemIds.filter((id) => !falharam.has(id)),
+        });
       }
       /*
        * A agenda, a lista e A PROPOSTA mudaram.
@@ -812,106 +824,178 @@ export function ChatScreen({
 
   // §5.7.2, camadas 1 e 2: a conversa sobrepõe a conta; `null` na
   // conversa significa herdar, e é por isso que a coluna é nullable.
+  const [gaveta, setGaveta] = useState(false);
+  const fecharGaveta = useCallback(() => setGaveta(false), []);
+
   const effectiveTarget: Target = active?.target_default ?? accountTarget;
+
+  /*
+   * O desfazer mora na própria proposta, no lugar dos botões de aprovar:
+   * é ali que o olho está quando a aprovação termina. Some no próximo
+   * envio, porque desfazer é reação ao que acabou de acontecer.
+   */
+  const planoNaTela =
+    aplicado?.plano ?? (plan.data?.status === "proposed" ? plan.data : null);
+  const avisoDeAplicado = aplicado ? (
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span className="text-md font-semibold">
+        {aplicado.count === 1
+          ? "1 item entrou na sua agenda."
+          : `${aplicado.count} itens entraram na sua agenda.`}
+      </span>
+      <button
+        type="button"
+        disabled={desfazendo}
+        onClick={async () => {
+          setDesfazendo(true);
+          try {
+            await api.post(`/plans/${aplicado.planId}/undo`);
+            setAplicado(null);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ["events"] }),
+              queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+            ]);
+          } catch (err) {
+            setTurnError(
+              err instanceof RequestFailed ? err.message : "Não consegui desfazer.",
+            );
+          } finally {
+            setDesfazendo(false);
+          }
+        }}
+        className="elo min-h-[2.5rem] disabled:opacity-50"
+      >
+        {desfazendo ? "Desfazendo…" : "Desfazer"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setAplicado(null)}
+        aria-label="Dispensar aviso"
+        className="-ml-2 grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors hover:text-ink"
+      >
+        <IconX />
+      </button>
+    </div>
+  ) : null;
+
+  /*
+   * Uma lista só, em dois lugares: coluna a partir de 1024px, gaveta
+   * abaixo disso. Nunca as duas montadas juntas, porque os campos têm
+   * id. Entre 768 e 1024px a coluna espremia o chat a 270px.
+   */
+  const listaDeConversas = (
+    <ConversationSidebar
+      conversations={conversations.data?.items ?? []}
+      counts={Object.fromEntries(
+        (conversations.data?.items ?? []).map((c) => [
+          c.id,
+          { events: c.applied_events, tasks: c.applied_tasks },
+        ]),
+      )}
+      activeId={idAtivo}
+      timezone={timezone}
+      loading={conversations.isLoading}
+      onNew={() => {
+        fecharGaveta();
+        router.push("/chat");
+      }}
+      onSearch={(term) => {
+        void queryClient.fetchQuery({
+          queryKey: ["conversations"],
+          queryFn: () =>
+            api.get<ConversationPage>("/conversations", {
+              limit: 50,
+              q: term || undefined,
+            }),
+        });
+      }}
+      onRename={(id, title) =>
+        mutateConversation(() => api.patch(`/conversations/${id}`, { title }))
+      }
+      onPin={(id, pinned) =>
+        mutateConversation(() =>
+          api.post(`/conversations/${id}/${pinned ? "pin" : "unpin"}`),
+        )
+      }
+      onArchive={(id) =>
+        mutateConversation(() => api.post(`/conversations/${id}/archive`))
+      }
+      onDelete={async (id) => {
+        await mutateConversation(() => api.del(`/conversations/${id}`));
+        // Esquece antes de navegar: a navegação lê o valor
+        // guardado, e apontar para uma conversa apagada daria tela
+        // de erro no lugar do chat.
+        if (id === lerUltimaConversa()) esquecerUltimaConversa();
+        if (id === idAtivo) router.replace("/chat");
+      }}
+      onDeleteMany={async (ids) => {
+        /*
+         * Em série, não com `Promise.all`.
+         *
+         * Apagar 20 conversas de uma vez dispararia 20 requisições
+         * simultâneas, e o rate limit do core-api (§2219) responde
+         * 429 ao excedente: o usuário veria "apaguei tudo" com
+         * metade ainda na lista. Em série é mais lento e termina.
+         */
+        for (const id of ids) {
+          await api.del(`/conversations/${id}`).catch(() => undefined);
+        }
+        await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        const lembrada = lerUltimaConversa();
+        if (lembrada && ids.includes(lembrada)) esquecerUltimaConversa();
+        if (idAtivo && ids.includes(idAtivo)) {
+          router.replace("/chat");
+        }
+      }}
+      onFork={async (id) => {
+        try {
+          const forked = await api.post<Conversation>(`/conversations/${id}/fork`, {});
+          await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+          router.push(`/chat/${forked.id}`);
+        } catch {
+          // Silencioso de propósito: ramificar é ação secundária, e
+          // um alerta modal por falha nela interromperia o fluxo
+          // principal sem o usuário ter perdido nada.
+        }
+      }}
+    />
+  );
 
   return (
     <div className="flex h-dvh">
-      {/* `md:` dá 768px, onde a nav principal (240px) e esta lista
-          (256px) deixam pouco para a conversa. Subir para `lg:`
-          pioraria outra coisa: não há gaveta de conversas abaixo
-          deste ponto, então a lista some e não há como trocar de
-          conversa. A estreiteza em 768px é o mal menor até existir
-          essa gaveta — anotado em PROGRESSO.md. */}
-      <div className="hidden w-64 shrink-0 md:block">
-        <ConversationSidebar
-          conversations={conversations.data?.items ?? []}
-          counts={Object.fromEntries(
-            (conversations.data?.items ?? []).map((c) => [
-              c.id,
-              { events: c.applied_events, tasks: c.applied_tasks },
-            ]),
-          )}
-          activeId={idAtivo}
-          timezone={timezone}
-          loading={conversations.isLoading}
-          onNew={() => router.push("/chat")}
-          onSearch={(term) => {
-            void queryClient.fetchQuery({
-              queryKey: ["conversations"],
-              queryFn: () =>
-                api.get<ConversationPage>("/conversations", {
-                  limit: 50,
-                  q: term || undefined,
-                }),
-            });
-          }}
-          onRename={(id, title) =>
-            mutateConversation(() => api.patch(`/conversations/${id}`, { title }))
-          }
-          onPin={(id, pinned) =>
-            mutateConversation(() =>
-              api.post(`/conversations/${id}/${pinned ? "pin" : "unpin"}`),
-            )
-          }
-          onArchive={(id) =>
-            mutateConversation(() => api.post(`/conversations/${id}/archive`))
-          }
-          onDelete={async (id) => {
-            await mutateConversation(() => api.del(`/conversations/${id}`));
-            // Esquece antes de navegar: a navegação lê o valor
-            // guardado, e apontar para uma conversa apagada daria tela
-            // de erro no lugar do chat.
-            if (id === lerUltimaConversa()) esquecerUltimaConversa();
-            if (id === idAtivo) router.replace("/chat");
-          }}
-          onDeleteMany={async (ids) => {
-            /*
-             * Em série, não com `Promise.all`.
-             *
-             * Apagar 20 conversas de uma vez dispararia 20 requisições
-             * simultâneas, e o rate limit do core-api (§2219) responde
-             * 429 ao excedente: o usuário veria "apaguei tudo" com
-             * metade ainda na lista. Em série é mais lento e termina.
-             */
-            for (const id of ids) {
-              await api.del(`/conversations/${id}`).catch(() => undefined);
-            }
-            await queryClient.invalidateQueries({ queryKey: ["conversations"] });
-            const lembrada = lerUltimaConversa();
-            if (lembrada && ids.includes(lembrada)) esquecerUltimaConversa();
-            if (idAtivo && ids.includes(idAtivo)) {
-              router.replace("/chat");
-            }
-          }}
-          onFork={async (id) => {
-            try {
-              const forked = await api.post<Conversation>(
-                `/conversations/${id}/fork`,
-                {},
-              );
-              await queryClient.invalidateQueries({ queryKey: ["conversations"] });
-              router.push(`/chat/${forked.id}`);
-            } catch {
-              // Silencioso de propósito: ramificar é ação secundária, e
-              // um alerta modal por falha nela interromperia o fluxo
-              // principal sem o usuário ter perdido nada.
-            }
-          }}
-        />
+      <div className="hidden w-[17rem] shrink-0 lg:block">
+        {gaveta ? null : listaDeConversas}
       </div>
+      <Gaveta aberta={gaveta} onFechar={fecharGaveta} rotulo="Conversas">
+        <div
+          className="h-full"
+          onClick={(e) => {
+            // Escolher uma conversa leva até ela, inclusive a que já
+            // está aberta, em que a rota não muda.
+            if ((e.target as HTMLElement).closest("a[href^='/chat/']")) fecharGaveta();
+          }}
+        >
+          {listaDeConversas}
+        </div>
+      </Gaveta>
 
       {/* `relative` ancora a sobreposicao de arraste no `inset-0`. */}
       <main
-        className="relative flex min-w-0 flex-1 flex-col pb-14 md:pb-0"
+        className="relative flex min-w-0 flex-1 flex-col pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0"
         {...arraste.props}
       >
+        <BarraDaConversa
+          titulo={active?.title ?? null}
+          onConversas={() => setGaveta(true)}
+          onNova={() => router.push("/chat")}
+        />
         <SobreposicaoDeArraste
           visivel={arraste.sobre}
           cheio={estadoDeAnexos.anexos.length >= 4}
         />
 
         {avisoDeArraste ? (
-          <Alerta tom="aviso" className="mx-4 mt-3 md:mx-6">
+          <Alerta tom="aviso" className="mx-4 mt-3 md:mx-9 lg:mx-11">
             {avisoDeArraste}
           </Alerta>
         ) : null}
@@ -919,22 +1003,12 @@ export function ChatScreen({
         {/* §5.10: o reconhecimento aparece uma vez, no topo, e não como
             notificação. */}
         {changes.data && changes.data.changes.length > 0 ? (
-          <div
-            role="status"
-            className={cx(
-              "flex items-start gap-2.5 border-b px-4 py-3 text-sm leading-relaxed md:px-6",
-              changes.data.conflict_count > 0
-                ? "border-warn/25 bg-warn/10 text-warn"
-                : "border-line bg-surface-2 text-ink-2",
-            )}
+          <Alerta
+            tom={changes.data.conflict_count > 0 ? "aviso" : "info"}
+            className="mx-4 mt-3 md:mx-9 lg:mx-11"
           >
-            {changes.data.conflict_count > 0 ? (
-              <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            ) : (
-              <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
-            )}
-            <span className="min-w-0">{changes.data.summary_text}</span>
-          </div>
+            {changes.data.summary_text}
+          </Alerta>
         ) : null}
 
         {/*
@@ -956,12 +1030,16 @@ export function ChatScreen({
           <ChatEmptyState
             calendarName={primaryCalendar}
             onPick={(text) => void send(text)}
-          />
+          >
+            <ProximosDias timezone={timezone} />
+          </ChatEmptyState>
         ) : messages.isError ? (
-          <LoadError
-            message="Não consegui carregar esta conversa."
-            onRetry={() => void messages.refetch()}
-          />
+          <div className="flex-1 px-4 pt-5 md:px-9 lg:px-11">
+            <LoadError
+              message="Não consegui carregar esta conversa."
+              onRetry={() => void messages.refetch()}
+            />
+          </div>
         ) : (
           <>
             <PropostasPendentes propostos={propostas.data ?? []} idAtivo={idAtivo} />
@@ -972,13 +1050,17 @@ export function ChatScreen({
               traces={traces}
               timezone={timezone}
             >
-              {plan.data && plan.data.status === "proposed" ? (
-                <PlanReview
-                  plan={plan.data}
+              {planoNaTela ? (
+                <PlanReviewNaAgenda
+                  key={planoNaTela.id}
+                  plan={planoNaTela}
                   timezone={timezone}
                   applying={applying}
+                  confirmado={
+                    aplicado ? { ids: aplicado.itemIds, aviso: avisoDeAplicado } : null
+                  }
                   onApply={applyPlan}
-                  onReject={rejeitarPlano(plan.data)}
+                  onReject={rejeitarPlano(planoNaTela)}
                   onReschedule={async (itemId, start, end) => {
                     await api.patch(`/plans/items/${itemId}`, { start, end });
                     // Recarrega o plano: os horários exibidos vêm do
@@ -998,67 +1080,11 @@ export function ChatScreen({
           </>
         )}
 
-        {/*
-         * Desfazer logo depois de aprovar.
-         *
-         * A rota `/plans/<id>/undo` existe desde o M3 e a tela nunca a
-         * ofereceu: quem aprovava sem querer tinha que ir à agenda e
-         * apagar item por item.
-         *
-         * Aparece junto do campo de escrever, que é onde o olho está
-         * quando a aprovação termina, e some no primeiro envio
-         * seguinte. Desfazer é reação ao que acabou de acontecer.
-         */}
-        {aplicado ? (
-          <div className="px-4 md:px-6">
-            <div
-              role="status"
-              className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-ok/10 px-3.5 py-2.5 text-sm ring-1 ring-inset ring-ok/25"
-            >
-              <span className="min-w-0 flex-1 leading-relaxed text-ink-2">
-                {aplicado.count === 1
-                  ? "1 item entrou na sua agenda."
-                  : `${aplicado.count} itens entraram na sua agenda.`}
-              </span>
-              <button
-                disabled={desfazendo}
-                onClick={async () => {
-                  setDesfazendo(true);
-                  try {
-                    await api.post(`/plans/${aplicado.planId}/undo`);
-                    setAplicado(null);
-                    await Promise.all([
-                      queryClient.invalidateQueries({ queryKey: ["events"] }),
-                      queryClient.invalidateQueries({ queryKey: ["tasks"] }),
-                    ]);
-                  } catch (err) {
-                    setTurnError(
-                      err instanceof RequestFailed
-                        ? err.message
-                        : "Não consegui desfazer.",
-                    );
-                  } finally {
-                    setDesfazendo(false);
-                  }
-                }}
-                className="shrink-0 font-medium text-brand transition-opacity hover:opacity-80 disabled:opacity-50"
-              >
-                {desfazendo ? "Desfazendo…" : "Desfazer"}
-              </button>
-              <button
-                onClick={() => setAplicado(null)}
-                aria-label="Dispensar aviso"
-                className="shrink-0 text-xs text-muted transition-colors hover:text-ink"
-              >
-                dispensar
-              </button>
-            </div>
-          </div>
-        ) : null}
-
         {turnError ? (
-          <div className="px-4 pb-2 md:px-6">
-            <Alerta onFechar={() => setTurnError(null)}>{turnError}</Alerta>
+          <div className="px-4 pb-1 md:px-9 lg:px-11">
+            <Alerta className="max-w-[66rem]" onFechar={() => setTurnError(null)}>
+              {turnError}
+            </Alerta>
           </div>
         ) : null}
 

@@ -1,0 +1,184 @@
+/*
+ * A parede com janelas. Ver /DESIGN.md.
+ *
+ * O fundo é a parede (tempo ocupado); os vãos são janelas abertas nela.
+ * Os blocos usam as mesmas classes de estado da grade da agenda.
+ */
+.parede {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+}
+.parede-dias,
+.parede-muro {
+  display: grid;
+  grid-template-columns: repeat(var(--dias), minmax(0, 1fr));
+  gap: 0.625rem;
+  padding: 0 0.625rem;
+}
+.parede-dias {
+  grid-column: 2;
+  padding-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: rgb(var(--muted));
+}
+.parede-dias b {
+  margin-right: 0.3rem;
+  font-family: var(--font-voz);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: rgb(var(--ink));
+}
+.parede-dias [data-hoje] b {
+  box-shadow: 0 2px 0 rgb(var(--ink));
+}
+.parede-horas {
+  position: relative;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--muted));
+}
+.parede-horas span {
+  position: absolute;
+  right: 0.625rem;
+  transform: translateY(-50%);
+}
+.parede-muro {
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(var(--wall));
+}
+.parede-coluna {
+  position: relative;
+  min-width: 0;
+  height: calc(var(--horas) * var(--hora));
+}
+.parede-coluna > * {
+  position: absolute;
+  top: calc((var(--a) - var(--inicio)) * var(--hora));
+  height: calc((var(--b) - var(--a)) * var(--hora));
+  left: calc(var(--faixa, 0) / var(--de, 1) * 100%);
+  width: calc(100% / var(--de, 1));
+}
+.parede-vao {
+  border-radius: 0.5rem;
+  background: rgb(var(--surface));
+}
+.parede-bloco {
+  overflow: hidden;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.05rem;
+}
+.parede-titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.parede-bloco small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+/* Fixo e semi vão de ponta a ponta: passam por cima do respiro. */
+.parede-bloco.age-fixo,
+.parede-bloco.age-semi {
+  margin-inline: -0.3125rem;
+  width: calc(100% / var(--de, 1) + 0.625rem);
+  padding-inline: 0.8125rem;
+}
+.parede-bloco.age-fixo {
+  font-weight: 600;
+}
+.parede-bloco.age-flex,
+.parede-sessao {
+  border-radius: 0.5rem;
+}
+.parede-bloco.age-flex {
+  margin: 1px 0.25rem;
+  width: calc(100% / var(--de, 1) - 0.5rem);
+}
+.parede-bloco[data-faixa] {
+  border-radius: 0.375rem;
+}
+
+.parede-sessao {
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.6s ease,
+    color 0.45s ease,
+    margin 0.45s cubic-bezier(0.3, 0, 0.1, 1),
+    width 0.45s cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 0.3s;
+}
+/* Desmarcada: a luz apaga, mas o lugar continua à vista. */
+.parede-sessao[data-estado="fora"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(var(--line-strong));
+  font-weight: 500;
+  color: rgb(var(--muted));
+}
+.parede-sessao[data-estado="saindo"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(var(--line-strong));
+  font-weight: 500;
+  text-decoration: line-through;
+  color: rgb(var(--muted));
+}
+.parede-sessao[data-estado="confirmado"],
+.parede-sessao[data-estado="saindo"] {
+  cursor: default;
+}
+.parede-sessao[data-estado="sumiu"] {
+  opacity: 0;
+}
+
+.parede-agora {
+  z-index: 2;
+  border-top: 2px solid rgb(var(--ink));
+}
+.parede-agora::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--ink));
+}
+
+/* Colunas de 70px: menos respiro, para o nome caber. */
+@media (max-width: 640px) {
+  .parede-muro,
+  .parede-dias {
+    gap: 0.375rem;
+    padding: 0 0.375rem;
+  }
+  .parede {
+    grid-template-columns: 2.125rem minmax(0, 1fr);
+  }
+  .parede-horas span {
+    right: 0.375rem;
+  }
+  .parede-bloco,
+  .parede-bloco.age-fixo,
+  .parede-bloco.age-semi {
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+  }
+  .parede-bloco.age-fixo,
+  .parede-bloco.age-semi {
+    margin-inline: -0.1875rem;
+    width: calc(100% / var(--de, 1) + 0.375rem);
+  }
+  .parede-bloco.age-flex {
+    margin-inline: 0.125rem;
+    width: calc(100% / var(--de, 1) - 0.25rem);
+  }
+}

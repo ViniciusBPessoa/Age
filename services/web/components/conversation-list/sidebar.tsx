@@ -213,9 +213,9 @@ export function ConversationSidebar({
   });
 
   return (
-    <aside className="flex h-full w-full flex-col border-r border-line bg-canvas">
-      <div className="space-y-2.5 p-3">
-        <Button variant="primary" full onClick={onNew}>
+    <aside className="flex h-full w-full flex-col bg-canvas lg:border-r lg:border-line">
+      <div className="space-y-2 px-4 pb-2 pt-5 lg:pt-7">
+        <Button variant="secondary" full onClick={onNew}>
           <IconPlus />
           Nova conversa
         </Button>
@@ -229,7 +229,7 @@ export function ConversationSidebar({
           <label htmlFor="conv-search" className="sr-only">
             Buscar nas conversas
           </label>
-          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
+          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
           <Input
             id="conv-search"
             type="search"
@@ -239,15 +239,15 @@ export function ConversationSidebar({
               setTerm(e.target.value);
               if (e.target.value === "") onSearch("");
             }}
-            className="h-9 pl-9 text-xs"
+            className="h-10 border-transparent pl-9 text-sm"
           />
         </form>
 
         {onDeleteMany && visiveis.length > 0 ? (
           selecting ? (
-            <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-2">
+            <div className="space-y-2 rounded-lg bg-surface-2 p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-2">
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-2">
                   <Checkbox
                     checked={todasMarcadas}
                     onChange={() =>
@@ -258,21 +258,23 @@ export function ConversationSidebar({
                   />
                   Selecionar todas
                 </label>
-                <span className="tabular-nums text-2xs text-muted">
+                <span className="tnum text-sm text-muted">
                   {chosen.size} de {visiveis.length}
                 </span>
               </div>
               <div className="flex gap-1.5">
                 <Button
                   variant="ghost"
-                  className="h-7 flex-1 text-xs"
+                  size="sm"
+                  className="flex-1"
                   onClick={sairDaSelecao}
                 >
                   Cancelar
                 </Button>
                 <Button
                   variant="danger"
-                  className="h-7 flex-1 text-xs"
+                  size="sm"
+                  className="flex-1"
                   disabled={chosen.size === 0}
                   onClick={() => setConfirming(true)}
                 >
@@ -283,7 +285,7 @@ export function ConversationSidebar({
           ) : (
             <button
               onClick={() => setSelecting(true)}
-              className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              className="min-h-[2.25rem] w-full rounded-lg px-2.5 text-left text-sm text-muted transition-colors hover:text-ink"
             >
               Selecionar conversas
             </button>
@@ -291,7 +293,7 @@ export function ConversationSidebar({
         ) : null}
       </div>
 
-      <nav aria-label="Conversas" className="flex-1 overflow-y-auto px-2 pb-2">
+      <nav aria-label="Conversas" className="flex-1 overflow-y-auto px-3 pb-2">
         {loading && conversations.length === 0 ? (
           <div className="space-y-1.5 px-1 py-2" aria-hidden>
             {Array.from({ length: 5 }).map((_, i) => (
@@ -319,7 +321,7 @@ export function ConversationSidebar({
         )}
 
         {!loading && conversations.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs leading-relaxed text-muted">
+          <p className="px-3.5 py-4 text-sm leading-relaxed text-muted">
             Nenhuma conversa ainda.
             <br />
             Comece pedindo algo ao Age.
@@ -328,11 +330,11 @@ export function ConversationSidebar({
       </nav>
 
       {groups.archived.length > 0 ? (
-        <div className="border-t border-line p-2">
+        <div className="border-t border-line px-3 py-2">
           <button
             onClick={() => setShowArchived((v) => !v)}
             aria-expanded={showArchived}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="flex min-h-[2.5rem] w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <IconArchive className="h-3.5 w-3.5" />
             Arquivadas
@@ -346,7 +348,7 @@ export function ConversationSidebar({
                 <li key={c.id}>
                   <Link
                     href={`/chat/${c.id}`}
-                    className="block truncate rounded-lg px-2.5 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                    className="block truncate rounded-lg px-2.5 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink"
                   >
                     {c.title ?? "Sem título"}
                   </Link>
@@ -469,7 +471,7 @@ function Group({
 }) {
   return (
     <div className="mb-4">
-      <h3 className="text-sm font-semibold text-ink-2 flex items-center gap-1.5 px-2.5 pb-1.5">
+      <h3 className="flex items-center gap-1.5 px-2.5 pb-1 font-sans text-xs font-semibold tracking-normal text-muted">
         {icon}
         {label}
       </h3>
@@ -558,7 +560,7 @@ function Row({
       <li>
         <label
           className={cx(
-            "flex cursor-pointer items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2 text-sm transition-colors",
+            "flex min-h-[2.5rem] cursor-pointer items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-sm transition-colors",
             checked ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface-2/60",
           )}
         >
@@ -575,10 +577,10 @@ function Row({
         href={`/chat/${conversation.id}`}
         aria-current={active ? "page" : undefined}
         className={cx(
-          "flex items-center gap-2 rounded-lg py-2 pl-2.5 pr-8 text-sm transition-colors duration-150",
+          "flex min-h-[2.5rem] items-center gap-2 rounded-lg pl-2.5 pr-10 text-sm transition-colors duration-150 lg:min-h-[2.25rem]",
           active
-            ? "bg-surface-2 font-medium text-ink"
-            : "text-muted hover:bg-surface-2/60 hover:text-ink",
+            ? "bg-surface-3 font-semibold text-ink"
+            : "text-ink-2 hover:bg-surface-2 hover:text-ink",
         )}
       >
         <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -595,7 +597,7 @@ function Row({
             title="Mensagem não enviada"
             aria-label="Mensagem não enviada"
             role="img"
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand"
+            className="h-2 w-2 shrink-0 rounded-[2px] bg-ink"
           />
         ) : null}
 
@@ -603,7 +605,7 @@ function Row({
             diferente das outras (§8.1). */}
         {counts && counts.events > 0 ? (
           <span
-            className="flex shrink-0 items-center gap-0.5 text-2xs font-medium text-brand"
+            className="flex shrink-0 items-center gap-0.5 text-2xs text-muted"
             title={`${counts.events} na agenda`}
           >
             <IconCalendar className="h-3 w-3" />
@@ -612,7 +614,7 @@ function Row({
         ) : null}
         {counts && counts.tasks > 0 ? (
           <span
-            className="flex shrink-0 items-center gap-0.5 text-2xs font-medium text-brand"
+            className="flex shrink-0 items-center gap-0.5 text-2xs text-muted"
             title={`${counts.tasks} na lista`}
           >
             <IconTasks className="h-3 w-3" />
@@ -626,10 +628,11 @@ function Row({
         aria-label={`Ações de ${title}`}
         aria-expanded={menuOpen}
         className={cx(
-          "absolute right-1 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md",
-          "text-muted transition-all hover:bg-surface-3 hover:text-ink",
-          "focus-visible:opacity-100 group-hover:opacity-100",
-          menuOpen ? "bg-surface-3 text-ink opacity-100" : "opacity-0",
+          "absolute right-0.5 top-0 grid h-10 w-9 place-items-center rounded-md lg:h-9",
+          "text-muted transition-opacity hover:text-ink",
+          // No toque não existe hover: ali o botão fica sempre à vista.
+          "[@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+          menuOpen ? "text-ink" : "[@media(hover:hover)]:opacity-0",
         )}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-4 w-4">
@@ -642,7 +645,7 @@ function Row({
       {menuOpen ? (
         <ul
           role="menu"
-          className="animate-scale-in absolute right-1 top-9 z-30 w-44 origin-top-right overflow-hidden rounded-xl border border-line-strong bg-surface-2 p-1 text-xs shadow-float"
+          className="animate-scale-in absolute right-1 top-9 z-30 w-44 origin-top-right overflow-hidden rounded-xl bg-surface p-1 text-sm shadow-float"
         >
           {actions.map((action) => (
             <li key={action.label}>
@@ -652,7 +655,7 @@ function Row({
                   onMenu(false);
                   action.run();
                 }}
-                className="block w-full rounded-lg px-2.5 py-2 text-left text-ink-2 transition-colors hover:bg-surface-3 hover:text-ink"
+                className="block min-h-[2.5rem] w-full rounded-lg px-2.5 text-left text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 {action.label}
               </button>
@@ -666,7 +669,7 @@ function Row({
                 onMenu(false);
                 onDelete();
               }}
-              className="block w-full rounded-lg px-2.5 py-2 text-left text-danger transition-colors hover:bg-danger/10"
+              className="block min-h-[2.5rem] w-full rounded-lg px-2.5 text-left text-danger transition-colors hover:bg-danger/10"
             >
               Apagar
             </button>

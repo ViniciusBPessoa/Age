@@ -169,21 +169,21 @@ export function SobreposicaoDeArraste({
        * `dragleave` na `<main>` e o `drop` se perde. O elemento é
        * puramente visual.
        */
-      className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-surface/80 backdrop-blur-sm"
+      className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-canvas/90"
       role="status"
       aria-live="polite"
     >
       <div
         className={cx(
-          "flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-10 py-8",
-          cheio ? "border-warn/50 bg-warn/5" : "border-brand/50 bg-brand/5",
+          "flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed bg-surface px-10 py-8",
+          cheio ? "border-warn" : "border-line-strong",
         )}
       >
-        <IconImage className={cx("h-8 w-8", cheio ? "text-warn" : "text-brand")} />
+        <IconImage className={cx("h-8 w-8", cheio ? "text-warn" : "text-muted")} />
         <p className={cx("text-sm font-medium", cheio ? "text-warn" : "text-ink")}>
           {cheio ? "Já são 4 anexos nesta mensagem" : "Solte o arquivo para anexar"}
         </p>
-        {cheio ? null : <p className="text-2xs text-faint">Imagem ou PDF · até 5 MB</p>}
+        {cheio ? null : <p className="text-sm text-muted">Imagem ou PDF, até 5 MB</p>}
       </div>
     </div>
   );

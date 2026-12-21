@@ -23,13 +23,12 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   IconCheck,
   IconAlert,
   IconChevronDown,
-  IconAge,
   Spinner,
   IconDoc,
   cx,
@@ -66,7 +65,7 @@ export function MessageList({
   traces: ToolTrace[];
   timezone: string;
   /** Revisão de plano, que aparece inline no chat (§8.1). */
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   const bottom = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -116,9 +115,9 @@ export function MessageList({
      */
     <div
       ref={container}
-      className="flex flex-1 flex-col overflow-y-auto px-4 py-6 md:px-6"
+      className="flex flex-1 flex-col overflow-y-auto px-4 pt-5 md:px-9 lg:px-11"
     >
-      <ul className="mx-auto mt-auto w-full max-w-3xl space-y-7">
+      <ul className="mt-auto w-full max-w-[66rem] space-y-6">
         {visible.map((message) => (
           <li key={message.id} className="animate-fade-in">
             <Bubble
@@ -137,19 +136,22 @@ export function MessageList({
              * saber de onde veio a resposta.
              */}
             {message.role === "assistant" && message.fontes?.length ? (
-              <details className="mt-2 overflow-hidden rounded-xl border border-line bg-surface/60">
-                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-surface-2/60 hover:text-ink">
+              <details className="mt-2 text-sm">
+                <summary className="w-fit cursor-pointer py-1 text-muted transition-colors hover:text-ink">
                   {message.fontes.length === 1
                     ? "1 fonte consultada"
                     : `${message.fontes.length} fontes consultadas`}
                 </summary>
-                <div className="border-t border-line px-3 py-2.5 text-xs">
+                <div className="pb-1">
                   <ListaDeFontes fontes={message.fontes} />
                 </div>
               </details>
             ) : null}
             {message.role === "assistant" ? (
-              <CustoDaMensagem message={message} />
+              <div className="mt-1.5 flex gap-3 text-2xs text-faint">
+                <time>{timeOf(message.created_at, timezone)}</time>
+                <CustoDaMensagem message={message} />
+              </div>
             ) : null}
           </li>
         ))}
@@ -157,9 +159,8 @@ export function MessageList({
         {/* Turno em andamento: as linhas de tool e o texto que chega. */}
         {streaming || traces.length > 0 || streamingText ? (
           <li className="animate-fade-in">
-            <div className="flex gap-3">
-              <Avatar />
-              <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
+            <div>
+              <div className="space-y-2.5">
                 {traces.length > 0 ? (
                   <ToolTrail traces={traces} collapsed={streamingText.length > 0} />
                 ) : null}
@@ -220,17 +221,6 @@ export function MessageList({
   );
 }
 
-function Avatar() {
-  return (
-    <span
-      aria-hidden
-      className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand to-proposed text-white"
-    >
-      <IconAge className="h-[15px] w-[15px]" />
-    </span>
-  );
-}
-
 /** Em que ponto do turno o indicador está. */
 type Etapa = "lendo" | "consultando" | "redigindo";
 
@@ -261,7 +251,7 @@ const ETAPAS: Record<Etapa, string> = {
 function ThinkingDots({ etapa = "lendo" }: { etapa?: Etapa }) {
   const rotulo = ETAPAS[etapa];
   return (
-    <p className="flex items-center gap-2 py-1 text-sm text-muted">
+    <p className="flex items-center gap-2.5 py-1 text-base text-muted">
       {/* `aria-live="polite"`: o leitor de tela anuncia a troca de
           etapa sem cortar o que já estava lendo (§8.2). O texto é o
           mesmo que o olho vê, então não há `sr-only` duplicando. */}
@@ -270,7 +260,7 @@ function ThinkingDots({ etapa = "lendo" }: { etapa?: Etapa }) {
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted"
+            className="h-2 w-1.5 animate-bounce rounded-[2px] bg-muted"
             style={{ animationDelay: `${i * 140}ms`, animationDuration: "1s" }}
           />
         ))}
@@ -300,14 +290,14 @@ function ToolTrail({ traces, collapsed }: { traces: ToolTrace[]; collapsed: bool
   const failed = traces.filter((t) => t.ok === false).length;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface/60">
+    <div>
       <button
         onClick={() => {
           touched.current = true;
           setOpen((o) => !o);
         }}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted transition-colors hover:bg-surface-2/60 hover:text-ink"
+        className="-mx-1.5 flex min-h-[2rem] items-center gap-2 rounded-md px-1.5 text-left text-sm text-muted transition-colors hover:text-ink"
       >
         {running ? (
           <Spinner className="h-3 w-3" />
@@ -316,7 +306,7 @@ function ToolTrail({ traces, collapsed }: { traces: ToolTrace[]; collapsed: bool
         ) : (
           <IconCheck className="h-3.5 w-3.5 text-ok" />
         )}
-        <span className="flex-1 font-medium">
+        <span>
           {running
             ? traces[traces.length - 1].label
             : `${traces.length} ${traces.length === 1 ? "consulta" : "consultas"}`}
@@ -331,16 +321,13 @@ function ToolTrail({ traces, collapsed }: { traces: ToolTrace[]; collapsed: bool
       </button>
 
       {open ? (
-        <ul
-          aria-label="O que o Age consultou"
-          className="space-y-1.5 border-t border-line px-3 py-2.5"
-        >
+        <ul aria-label="O que o Age consultou" className="space-y-1 pb-1 pt-1">
           {traces.map((trace, index) => (
             <li
               key={`${trace.name}-${index}`}
-              className="flex items-start gap-2 text-xs leading-relaxed"
+              className="flex items-start gap-2 text-sm leading-relaxed"
             >
-              <span className="mt-[3px] shrink-0">
+              <span className="mt-1 shrink-0">
                 {trace.done ? (
                   trace.ok === false ? (
                     <IconAlert className="h-3 w-3 text-warn" />
@@ -392,9 +379,6 @@ function ListaDeFontes({ fontes }: { fontes: Fonte[] }) {
         const duvidosa = fonte.confiavel === false;
         return (
           <li key={`${fonte.url}-${i}`} className="flex items-start gap-1.5">
-            <span aria-hidden className="mt-[3px] text-faint">
-              ·
-            </span>
             <span className="min-w-0">
               {seguro ? (
                 <a
@@ -402,8 +386,8 @@ function ListaDeFontes({ fontes }: { fontes: Fonte[] }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cx(
-                    "underline underline-offset-2 hover:brightness-110",
-                    duvidosa ? "text-muted" : "text-brand",
+                    "underline decoration-line-strong underline-offset-[3px] hover:decoration-current",
+                    duvidosa ? "text-muted" : "text-ink",
                   )}
                 >
                   {fonte.titulo}
@@ -411,9 +395,9 @@ function ListaDeFontes({ fontes }: { fontes: Fonte[] }) {
               ) : (
                 <span className="text-muted">{fonte.titulo}</span>
               )}
-              {fonte.site ? <span className="text-faint"> · {fonte.site}</span> : null}
+              {fonte.site ? <span className="text-faint">, {fonte.site}</span> : null}
               {duvidosa ? (
-                <span className="ml-1 text-2xs text-warn">não verificada</span>
+                <span className="ml-1.5 text-warn">não verificada</span>
               ) : null}
             </span>
           </li>
@@ -514,41 +498,23 @@ function Bubble({
      * estreita a linha e piora a leitura. A bolha serve ao texto curto.
      */
     return (
-      <div className="flex justify-end">
-        <div className="group max-w-[82%]">
-          <div className="rounded-2xl rounded-br-md bg-brand-soft px-4 py-2.5">
-            {/* A imagem ACIMA do texto, na mesma ordem em que o modelo
-                a recebe: a pergunta vem depois do que ela comenta. */}
-            {anexos && anexos.length > 0 ? <ImagensDaMensagem anexos={anexos} /> : null}
-            {text ? (
-              <p className="whitespace-pre-wrap text-base leading-relaxed text-ink">
-                {text}
-              </p>
-            ) : null}
-          </div>
-          {/* A hora só no hover: ela importa raramente, e exibi-la
-              sempre adiciona uma linha de ruído por mensagem. */}
-          <time className="mt-1 block pr-1 text-right text-2xs text-faint opacity-0 transition-opacity group-hover:opacity-100">
-            {at}
-          </time>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+        <div className="max-w-[min(38rem,100%)] rounded-xl bg-surface px-4 py-2.5">
+          {anexos && anexos.length > 0 ? <ImagensDaMensagem anexos={anexos} /> : null}
+          {text ? (
+            <p className="whitespace-pre-wrap text-md leading-relaxed [overflow-wrap:anywhere]">
+              {text}
+            </p>
+          ) : null}
         </div>
+        <time className="pb-0.5 text-2xs text-faint">{at}</time>
       </div>
     );
   }
 
   return (
-    <div className="group flex gap-3">
-      <Avatar />
-      <div className="min-w-0 flex-1 pt-0.5">
-        {/* `RichText` só do lado do Age: o modelo escreve em Markdown, e
-            exibi-lo cru deixava ``` e ** literais na tela. A mensagem
-            do usuário continua texto puro de propósito — reinterpretar
-            o que a pessoa digitou mudaria o que ela escreveu. */}
-        <RichText text={text} />
-        <time className="mt-1.5 block text-2xs text-faint opacity-0 transition-opacity group-hover:opacity-100">
-          {at}
-        </time>
-      </div>
+    <div className="max-w-[38rem]">
+      <RichText text={text} />
     </div>
   );
 }
@@ -598,43 +564,49 @@ const EXAMPLES = [
 export function ChatEmptyState({
   calendarName,
   onPick,
+  children,
 }: {
   calendarName: string;
   onPick: (text: string) => void;
+  /** A parede dos próximos dias, quando a tela tem a agenda à mão. */
+  children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-5 py-12">
-      <div className="w-full max-w-2xl">
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl font-semibold tracking-[-0.02em]">
-            O que você quer organizar?
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-            Pergunte, peça conselho ou mande marcar. Nada entra na sua agenda sem você
-            aprovar antes.
-          </p>
-        </div>
-
-        <ul className="grid gap-2.5 sm:grid-cols-2">
-          {EXAMPLES.map((example, i) => (
-            <li key={example.text} style={{ ["--i" as string]: i }}>
-              <button
-                onClick={() => onPick(example.text)}
-                className="card group h-full w-full px-4 py-3.5 text-left"
-              >
-                <span className="block text-sm font-medium leading-snug text-ink-2 transition-colors group-hover:text-ink">
-                  &ldquo;{example.text}&rdquo;
-                </span>
-                <span className="mt-1.5 block text-xs text-muted">{example.hint}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <p className="mt-7 flex items-center justify-center gap-1.5 text-xs text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden />
-          Vai escrever em <span className="font-medium text-ink-2">{calendarName}</span>
+    <div className="flex-1 overflow-y-auto px-4 pb-4 pt-6 md:px-9 md:pt-10 lg:px-11">
+      <div className="max-w-[66rem]">
+        <h2 className="text-3xl md:text-4xl">O que você quer organizar?</h2>
+        <p className="mt-2 max-w-[36rem] text-md leading-relaxed text-muted">
+          Pergunte, peça conselho ou mande marcar. Nada entra na sua agenda sem você
+          aprovar antes.
         </p>
+
+        <div className="mt-7 grid gap-x-12 gap-y-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+          {children ? <div className="min-w-0">{children}</div> : null}
+          <div className="max-w-[34rem]">
+            <ul className="-mt-2">
+              {EXAMPLES.map((example) => (
+                <li key={example.text}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(example.text)}
+                    className="group block w-full py-2.5 text-left"
+                  >
+                    <span className="block font-voz text-lg leading-snug text-ink underline decoration-line decoration-1 underline-offset-4 transition-colors group-hover:decoration-ink">
+                      {example.text}
+                    </span>
+                    <span className="mt-1 block text-sm text-muted">
+                      {example.hint}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 text-sm text-muted">
+              Vai escrever em{" "}
+              <span className="font-semibold text-ink-2">{calendarName}</span>
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

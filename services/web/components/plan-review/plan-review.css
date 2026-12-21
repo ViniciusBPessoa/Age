@@ -1,0 +1,45 @@
+/*
+ * A proposta muda de forma pela largura DELA, não da janela: o mesmo
+ * componente vive na conversa, num diálogo e na tela de tarefas.
+ *
+ * Larga: a parede com as sessões acesas, e a lista ao lado.
+ * Estreita: a lista de dias, com os vizinhos entre as sessões.
+ */
+.plano {
+  container-type: inline-size;
+}
+.plano-parede,
+.plano-larga {
+  display: none;
+}
+.plano-dia + .plano-dia {
+  margin-top: 1.25rem;
+}
+
+@container (min-width: 43rem) {
+  .plano-corpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    gap: 2rem;
+  }
+  .plano-parede {
+    display: block;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .plano-larga {
+    display: inline;
+  }
+  .plano-estreita,
+  .plano-vizinho,
+  .plano-dia-nome {
+    display: none;
+  }
+  .plano-dia + .plano-dia {
+    margin-top: 0;
+  }
+}
+/* Sem parede ao lado (agenda que não carregou), a lista usa a largura. */
+.plano-corpo[data-sem-parede] {
+  display: block;
+}

@@ -32,7 +32,7 @@
 
 import Link from "next/link";
 
-import { IconAlert, IconChevronRight } from "@/components/ui";
+import { Estado, IconChevronRight } from "@/components/ui";
 import type { Plan } from "@/lib/types";
 
 /** As propostas vivas que NÃO são da conversa aberta. */
@@ -74,7 +74,7 @@ export function PropostasPendentes({
        */
       role="status"
       aria-live="polite"
-      className="mb-3 space-y-2"
+      className="space-y-2 px-4 pt-3 md:px-9 lg:px-11"
     >
       {pendentes.map((plano) => {
         const n = contarItens(plano);
@@ -82,20 +82,20 @@ export function PropostasPendentes({
           <Link
             key={plano.id}
             href={`/chat/${plano.conversation_id}`}
-            className="flex items-center gap-2.5 rounded-xl border border-proposed/40 bg-proposed/5 px-3 py-2.5 text-xs transition-colors hover:bg-proposed/10"
+            className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm transition-colors hover:bg-surface-3"
           >
-            <IconAlert className="h-4 w-4 shrink-0 text-proposed" />
+            <Estado tipo="proposed" />
             <span className="min-w-0 flex-1">
-              <span className="font-medium text-ink">
+              <span className="font-semibold text-ink">
                 {n === 1
                   ? "1 proposta esperando sua resposta"
                   : `${n} itens esperando sua resposta`}
               </span>
               {plano.summary ? (
-                <span className="text-muted"> · {plano.summary}</span>
+                <span className="ml-2 text-muted">{plano.summary}</span>
               ) : null}
             </span>
-            <IconChevronRight className="h-3.5 w-3.5 shrink-0 text-muted" />
+            <IconChevronRight className="text-muted" />
           </Link>
         );
       })}

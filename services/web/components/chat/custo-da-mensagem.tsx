@@ -28,11 +28,10 @@ export function CustoDaMensagem({ message }: { message: Message }) {
   const custo = message.estimated_cost_usd;
 
   return (
-    <p className="mt-1.5 flex items-center gap-1.5 px-1 text-2xs text-faint">
+    <p className="flex items-center gap-3 text-2xs text-faint">
       <span className="tnum">{formatTokens(tokens)} tokens</span>
       {mostrarCusto && custo !== null ? (
         <>
-          <span aria-hidden="true">·</span>
           {/* `title` com o valor cheio: o rodapé arredonda, e quem quer
               auditar precisa do número que o banco guarda. */}
           <span className="tnum" title={`${custo} USD`}>
