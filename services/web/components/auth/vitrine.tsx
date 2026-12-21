@@ -8,7 +8,7 @@
  * imagem: acompanha o tema e a paleta sozinha.
  */
 
-import { IconCheck, IconLock, IconSparkle } from "@/components/ui";
+import { IconCheck, IconLock, IconAge } from "@/components/ui";
 
 const DIAS = [
   { d: "seg", n: 2 },
@@ -83,7 +83,7 @@ export function Vitrine() {
         <div className="ml-8 rounded-2xl border border-line bg-canvas p-3.5 shadow-float">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
             <span className="grid h-5 w-5 place-items-center rounded-md bg-brand text-brand-ink">
-              <IconSparkle className="h-3 w-3" />
+              <IconAge className="h-3 w-3" />
             </span>
             Age
           </p>

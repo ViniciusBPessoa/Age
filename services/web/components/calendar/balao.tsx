@@ -123,7 +123,7 @@ export function Balao({
         className={cx(
           "z-50 border border-line-strong bg-surface text-ink shadow-float",
           celular
-            ? "fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 animate-fade-up"
+            ? "fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 animate-fade-in"
             : "fixed max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl p-4 animate-scale-in",
         )}
       >

@@ -35,7 +35,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
+  Alerta,
   Button,
+  Checkbox,
   Dialog,
   Field,
   IconAlert,
@@ -43,6 +45,7 @@ import {
   IconDownload,
   Input,
   LoadError,
+  Numero,
   PageHeader,
   Panel,
   Spinner,
@@ -116,29 +119,11 @@ export function PrivacyScreen({
       <PageHeader
         title="Privacidade"
         subtitle="O que sai, o que fica, e o que não volta."
-        width="2xl"
       />
 
       <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 md:px-7">
-        {notice ? (
-          <p
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl bg-ok/10 px-4 py-3 text-sm leading-relaxed ring-1 ring-inset ring-ok/25"
-          >
-            <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
-            {notice}
-          </p>
-        ) : null}
-
-        {error ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger ring-1 ring-inset ring-danger/25"
-          >
-            <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            {error}
-          </p>
-        ) : null}
+        {notice ? <Alerta tom="ok">{notice}</Alerta> : null}
+        {error ? <Alerta>{error}</Alerta> : null}
 
         {/* --- Histórico --- */}
         <section>
@@ -158,19 +143,15 @@ export function PrivacyScreen({
               <>
                 {/* Os números grandes: é o que a pessoa confere antes
                     de apertar um botão irreversível. */}
-                <div className="flex gap-8">
-                  <span>
-                    <span className="tnum block text-2xl font-semibold leading-none">
-                      {preview.data.will_delete.conversations}
-                    </span>
-                    <span className="mt-1 block text-xs text-muted">conversas</span>
-                  </span>
-                  <span>
-                    <span className="tnum block text-2xl font-semibold leading-none">
-                      {preview.data.will_delete.messages}
-                    </span>
-                    <span className="mt-1 block text-xs text-muted">mensagens</span>
-                  </span>
+                <div className="flex gap-6">
+                  <Numero
+                    valor={preview.data.will_delete.conversations}
+                    rotulo="conversas"
+                  />
+                  <Numero
+                    valor={preview.data.will_delete.messages}
+                    rotulo="mensagens"
+                  />
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -181,7 +162,7 @@ export function PrivacyScreen({
                   <a
                     href="/api/privacy/export"
                     download="age-export.json"
-                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface-2 px-4 text-sm font-medium shadow-ring transition-colors hover:border-muted/50 hover:bg-surface-3"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface-2 px-4 text-sm font-medium transition-colors hover:border-muted/50 hover:bg-surface-3"
                   >
                     <IconDownload />
                     Exportar tudo (JSON)
@@ -226,7 +207,7 @@ export function PrivacyScreen({
                 (text) => (
                   <Panel as="li" key={text} className="px-4 py-3">
                     <p className="text-xs leading-relaxed">
-                      <span aria-hidden className="mr-1.5 text-[var(--warn)]">
+                      <span aria-hidden className="mr-1.5 text-warn">
                         <IconAlert className="h-3.5 w-3.5 shrink-0" />
                       </span>
                       {text}
@@ -247,7 +228,7 @@ export function PrivacyScreen({
           <h2 className="text-base font-semibold">Conta</h2>
 
           <Panel className="mt-2 space-y-3 px-4 py-4">
-            <p className="text-xs leading-relaxed text-[var(--muted)]">
+            <p className="text-xs leading-relaxed text-muted">
               Encerrar a conta agenda a exclusão com{" "}
               {limits.data?.undo_window_days ?? 30} dias de janela — entrar de novo
               dentro desse prazo cancela. Depois disso, não tem volta.
@@ -357,11 +338,9 @@ export function PrivacyScreen({
 
           {(accountPreview.data?.external_events_created ?? 0) > 0 ? (
             <label className="flex items-start gap-2 text-xs leading-relaxed">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={understood}
                 onChange={(e) => setUnderstood(e.target.checked)}
-                className="mt-0.5 accent-[var(--warn)]"
               />
               <span>
                 Entendi que os {accountPreview.data?.external_events_created} eventos

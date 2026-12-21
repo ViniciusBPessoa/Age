@@ -54,6 +54,7 @@ import { CriacaoRapida } from "@/components/calendar/criacao-rapida";
 import { DetalhesDoEvento } from "@/components/calendar/detalhes-do-evento";
 import { PlanReview } from "@/components/plan-review/plan-review";
 import {
+  Alerta,
   Badge,
   Button,
   Dialog,
@@ -61,7 +62,7 @@ import {
   IconChevronRight,
   IconPlus,
   LoadError,
-  cx,
+  Segmented,
 } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
 import { ATALHOS_DA_AGENDA, useAtalhos } from "@/lib/atalhos";
@@ -70,11 +71,16 @@ import { mensagemDeFalha } from "@/lib/resultado-do-apply";
 import { guardarUltimaVista, lerUltimaVista } from "@/lib/ultimo-lugar";
 import type { AgeEvent, ApplyResult, EventColor, Flexibility, Plan } from "@/lib/types";
 
-const VIEWS: { value: TimelineView; label: string; tecla: string }[] = [
-  { value: "day", label: "dia", tecla: "D" },
-  { value: "week", label: "semana", tecla: "S" },
-  { value: "month", label: "mês", tecla: "M" },
-  { value: "agenda", label: "lista", tecla: "L" },
+const VIEWS: {
+  valor: TimelineView;
+  rotulo: string;
+  tecla: string;
+  titulo: string;
+}[] = [
+  { valor: "day", rotulo: "dia", tecla: "D", titulo: "dia (D)" },
+  { valor: "week", rotulo: "semana", tecla: "S", titulo: "semana (S)" },
+  { valor: "month", rotulo: "mês", tecla: "M", titulo: "mês (M)" },
+  { valor: "agenda", rotulo: "lista", tecla: "L", titulo: "lista (L)" },
 ];
 
 /** Dias que a visão de lista mostra a partir do dia escolhido. */
@@ -568,7 +574,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
 
   return (
     <div className="flex h-dvh flex-col pb-16 md:pb-0">
-      <header className="glass sticky top-0 z-20 border-b border-line">
+      <header className="sticky bg-canvas top-0 z-20 border-b border-line">
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setCursor(new Date())}>
@@ -614,29 +620,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <div
-              role="group"
-              aria-label="Visão"
-              className="flex rounded-lg bg-surface-2 p-0.5 ring-1 ring-inset ring-line"
-            >
-              {VIEWS.map((option) => (
-                <button
-                  key={option.value}
-                  onClick={() => setView(option.value)}
-                  aria-pressed={view === option.value}
-                  aria-keyshortcuts={option.tecla}
-                  title={`${option.label} (${option.tecla})`}
-                  className={cx(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    view === option.value
-                      ? "bg-surface text-ink shadow-ring"
-                      : "text-muted hover:text-ink",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <Segmented rotulo="Visão" itens={VIEWS} valor={view} onChange={setView} />
             <Button
               size="sm"
               variant="primary"
@@ -815,14 +799,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
           </>
         }
       >
-        {erroDescarte ? (
-          <p
-            role="alert"
-            className="mb-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-xs leading-relaxed text-danger ring-1 ring-inset ring-danger/25"
-          >
-            {erroDescarte}
-          </p>
-        ) : null}
+        {erroDescarte ? <Alerta className="mb-3">{erroDescarte}</Alerta> : null}
 
         {/* Um cartão por plano: `item_ids`, `confirm_blocking` e o undo são
             POR PLANO, e juntar itens de planos diferentes mentiria sobre

@@ -49,11 +49,11 @@ import type { Adherence, Flexibility, Occurrence, Routine } from "@/lib/types";
 
 const FLEX_BADGE: Record<
   Flexibility,
-  { label: string; tone: "fixed" | "brand" | "neutral"; lock?: boolean }
+  { label: string; tone: "brand" | "neutral"; lock?: boolean }
 > = {
   // O cadeado é ícone, não emoji: §5.6 usa a mesma marca na timeline, e
   // as duas precisam ser a mesma coisa para a pessoa ligar uma à outra.
-  fixed: { label: "fixa", tone: "fixed", lock: true },
+  fixed: { label: "fixa", tone: "neutral", lock: true },
   semi_flexible: { label: "semi-flexível", tone: "neutral" },
   flexible: { label: "flexível", tone: "brand" },
 };
@@ -91,10 +91,7 @@ export function RoutinesScreen({ timezone }: { timezone: string }) {
         ) : routines.isLoading ? (
           <SkeletonList rows={2} />
         ) : (routines.data?.length ?? 0) === 0 ? (
-          <Empty
-            title="Nenhuma rotina ainda."
-            icon={<IconRoutine className="h-5 w-5" />}
-          >
+          <Empty title="Nenhuma rotina ainda.">
             Peça no chat: &ldquo;quero academia 3x por semana&rdquo;. O Age simula a
             série, mostra onde ela bate com prova e deixa você escolher o horário antes
             de criar nada.
@@ -374,7 +371,7 @@ function OccurrenceRow({
             onClick={() => mark.mutate("done")}
             disabled={mark.isPending}
             aria-label="Marcar como feita"
-            className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-ok transition-colors hover:bg-ok/12 disabled:opacity-40"
+            className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-ok transition-colors hover:bg-ok/15 disabled:opacity-40"
           >
             <IconCheck className="h-3 w-3" />
             feito

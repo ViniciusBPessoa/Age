@@ -52,7 +52,7 @@ import { ConversationSidebar } from "@/components/conversation-list/sidebar";
 import { PlanReview } from "@/components/plan-review/plan-review";
 import { PropostasPendentes } from "@/components/chat/propostas-pendentes";
 import { limparRascunho, migrarRascunho } from "@/lib/rascunho";
-import { Button, IconAlert, IconInfo, IconX, LoadError, cx } from "@/components/ui";
+import { Alerta, IconAlert, IconInfo, LoadError, cx } from "@/components/ui";
 import { useAnexos } from "./anexos-do-composer";
 import { SobreposicaoDeArraste, useArrastarImagem } from "./arrastar-imagem";
 import { RequestFailed, api } from "@/lib/api-client";
@@ -911,12 +911,9 @@ export function ChatScreen({
         />
 
         {avisoDeArraste ? (
-          <p
-            role="status"
-            className="mx-4 mt-3 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn ring-1 ring-inset ring-warn/20 md:mx-6"
-          >
+          <Alerta tom="aviso" className="mx-4 mt-3 md:mx-6">
             {avisoDeArraste}
-          </p>
+          </Alerta>
         ) : null}
 
         {/* §5.10: o reconhecimento aparece uma vez, no topo, e não como
@@ -927,7 +924,7 @@ export function ChatScreen({
             className={cx(
               "flex items-start gap-2.5 border-b px-4 py-3 text-sm leading-relaxed md:px-6",
               changes.data.conflict_count > 0
-                ? "border-warn/25 bg-warn/8 text-warn"
+                ? "border-warn/25 bg-warn/10 text-warn"
                 : "border-line bg-surface-2 text-ink-2",
             )}
           >
@@ -1060,25 +1057,8 @@ export function ChatScreen({
         ) : null}
 
         {turnError ? (
-          <div className="px-4 md:px-6">
-            <div
-              role="alert"
-              className="mx-auto mb-2 flex max-w-3xl items-start gap-2.5 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm ring-1 ring-inset ring-danger/25"
-            >
-              <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-              <span className="min-w-0 flex-1 leading-relaxed text-ink-2">
-                {turnError}
-              </span>
-              <Button
-                size="icon"
-                variant="quiet"
-                className="-my-1 h-7 w-7 shrink-0"
-                onClick={() => setTurnError(null)}
-                aria-label="Fechar aviso"
-              >
-                <IconX className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+          <div className="px-4 pb-2 md:px-6">
+            <Alerta onFechar={() => setTurnError(null)}>{turnError}</Alerta>
           </div>
         ) : null}
 

@@ -287,7 +287,7 @@ export function MiniaturasDeAnexo({
         <li key={anexo.localId} className="relative">
           <div
             className={cx(
-              "relative h-16 w-16 overflow-hidden rounded-lg border bg-surface-sunken",
+              "relative h-16 w-16 overflow-hidden rounded-lg border bg-surface-2",
               anexo.estado === "erro" ? "border-danger/50" : "border-line-strong",
             )}
           >

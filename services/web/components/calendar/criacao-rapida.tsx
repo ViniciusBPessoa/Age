@@ -16,7 +16,7 @@ import { TZDate } from "@date-fns/tz";
 import { useState } from "react";
 
 import { SeletorDeCor, SeletorDeFlex } from "@/components/calendar/seletores";
-import { Button, IconClock, Input } from "@/components/ui";
+import { Alerta, Button, IconClock, Input } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
 
@@ -93,11 +93,7 @@ export function CriacaoRapida({
       </p>
       <SeletorDeFlex valor={flex} onChange={setFlex} />
       <SeletorDeCor valor={cor} onChange={setCor} />
-      {erro ? (
-        <p role="alert" className="text-xs text-danger">
-          {erro}
-        </p>
-      ) : null}
+      {erro ? <Alerta>{erro}</Alerta> : null}
       <div className="flex items-center justify-between gap-2 pt-1">
         <Button
           type="button"

@@ -28,7 +28,7 @@ import { useMemo, useState } from "react";
 
 import { BarChart } from "@/components/charts/bar-chart";
 import { CORES_DE_LEGENDA, StackedBar } from "@/components/charts/stacked-bar";
-import { LoadError, Panel, SkeletonList } from "@/components/ui";
+import { LoadError, Numero, Panel, Segmented, SkeletonList } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { formatTokens, formatUsd, useMostrarCusto } from "@/lib/usar-custo";
 import type { UsageSummary } from "@/lib/types";
@@ -94,31 +94,16 @@ export function UsagePanel() {
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
-        <h2 className="eyebrow">Uso do assistente</h2>
+        <h2 className="text-sm font-semibold text-ink-2">Uso do assistente</h2>
         {/* Botões com `aria-pressed`, não rádio: um `<label>` em volta
             de `<input>` não propaga clique em jsdom, e quatro opções
             cabem bem como grupo segmentado. */}
-        <div
-          role="group"
-          aria-label="Período do uso"
-          className="flex gap-0.5 rounded-lg bg-surface-2 p-0.5"
-        >
-          {PERIODOS.map((p) => (
-            <button
-              key={p.chave}
-              type="button"
-              aria-pressed={p.chave === periodo}
-              onClick={() => setPeriodo(p.chave)}
-              className={
-                p.chave === periodo
-                  ? "rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-ink shadow-sm"
-                  : "rounded-md px-2.5 py-1 text-xs text-muted hover:text-ink"
-              }
-            >
-              {p.rotulo}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          rotulo="Período do uso"
+          valor={periodo}
+          onChange={setPeriodo}
+          itens={PERIODOS.map((p) => ({ valor: p.chave as string, rotulo: p.rotulo }))}
+        />
       </div>
 
       {uso.isError ? (
@@ -134,36 +119,33 @@ export function UsagePanel() {
         </Panel>
       ) : (
         <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-wrap gap-x-8 gap-y-3 py-2">
             <Numero
-              rotulo="Mensagens"
               valor={String(uso.data.turns)}
-              nota="respostas geradas"
+              rotulo={uso.data.turns === 1 ? "mensagem" : "mensagens"}
             />
             <Numero
-              rotulo="Tokens"
               valor={formatTokens(uso.data.total_tokens)}
-              nota={`${formatTokens(uso.data.prompt_tokens)} de entrada`}
+              rotulo={`tokens, ${formatTokens(uso.data.prompt_tokens)} de entrada`}
             />
             {mostrarCusto ? (
               <Numero
-                rotulo="Custo estimado"
                 valor={
                   uso.data.estimated_cost_usd === null
                     ? "—"
                     : formatUsd(uso.data.estimated_cost_usd)
                 }
-                nota={
+                rotulo={
                   uso.data.estimated_cost_usd === null
-                    ? "modelo sem preço conhecido"
-                    : "no período"
+                    ? "custo estimado, modelo sem preço conhecido"
+                    : "custo estimado no período"
                 }
               />
             ) : null}
           </div>
 
           <Panel className="px-4 py-4">
-            <p className="eyebrow pb-3">Tokens por dia</p>
+            <p className="text-sm font-semibold text-ink-2 pb-3">Tokens por dia</p>
             <BarChart
               bars={barras}
               ariaLabel={`Tokens por dia, de ${uso.data.period_start.slice(
@@ -179,7 +161,7 @@ export function UsagePanel() {
 
           {uso.data.by_model.length > 0 ? (
             <Panel className="px-4 py-4">
-              <p className="eyebrow pb-3">Por modelo</p>
+              <p className="text-sm font-semibold text-ink-2 pb-3">Por modelo</p>
               <StackedBar
                 slices={uso.data.by_model.map((m) => ({
                   label: m.model,
@@ -226,23 +208,5 @@ export function UsagePanel() {
         </div>
       )}
     </section>
-  );
-}
-
-function Numero({
-  rotulo,
-  valor,
-  nota,
-}: {
-  rotulo: string;
-  valor: string;
-  nota: string;
-}) {
-  return (
-    <Panel className="px-4 py-4">
-      <p className="eyebrow">{rotulo}</p>
-      <p className="tnum mt-2 text-2xl font-semibold leading-none">{valor}</p>
-      <p className="mt-1.5 text-xs text-muted">{nota}</p>
-    </Panel>
   );
 }

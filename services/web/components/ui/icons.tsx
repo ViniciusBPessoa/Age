@@ -26,6 +26,11 @@ import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
+function cxIcone(className?: string): string {
+  const temTamanho = /(^|\s)h-/.test(className ?? "");
+  return [temTamanho ? "" : "h-4 w-4", "shrink-0", className].filter(Boolean).join(" ");
+}
+
 function Svg({ children, className, ...rest }: IconProps) {
   return (
     <svg
@@ -41,22 +46,10 @@ function Svg({ children, className, ...rest }: IconProps) {
       // `aria-label`.
       aria-hidden
       {...rest}
-      /*
-       * O tamanho padrao MESCLA com a classe de quem chama, em vez de
-       * ser sobrescrito por ela.
-       *
-       * Antes o `className` vinha depois no `{...rest}` e substituia o
-       * padrao inteiro: quem passasse so `className="text-muted"`
-       * perdia `h-4 w-4 shrink-0` e recebia um icone do tamanho que o
-       * SVG quisesse. Na tela de Conexoes isso aparecia como um icone
-       * gigante e duplicado ao lado de "Minhas tarefas", empurrando o
-       * nome para duas linhas. Visto na captura, invisivel no codigo.
-       *
-       * Vem DEPOIS do `{...rest}` para que o padrao nao seja perdido, e
-       * quem precisar de outro tamanho continua podendo passar `h-5 w-5`,
-       * que ganha por vir por ultimo na string.
-       */
-      className={"h-4 w-4 shrink-0" + (className ? " " + className : "")}
+      // O tamanho padrão entra só quando quem chama não pediu outro.
+      // Somar os dois não funciona: `h-3 h-4` na mesma classe é decidido
+      // pela ordem do CSS, e o padrão ganhava de todo ícone menor.
+      className={cxIcone(className)}
     >
       {children}
     </svg>
@@ -264,6 +257,16 @@ export const IconClock = (p: IconProps) => (
   </Svg>
 );
 
+/**
+ * A marca do Age numa cor só: uma parede com duas janelas. Vai no evento
+ * que o Age criou. Em cores, com a janela acesa, é o `<Marca>`.
+ */
+export const IconAge = (p: IconProps) => (
+  <Svg {...p} fill="currentColor" fillRule="evenodd" stroke="none">
+    <path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm0 4v10h3.5V7H7Zm6.5 0v5H17V7h-3.5Z" />
+  </Svg>
+);
+
 /** Prazo sem horário reservado (§5.9.5): o aviso da lista de tarefas. */
 export const IconAlert = (p: IconProps) => (
   <Svg {...p}>
@@ -276,13 +279,6 @@ export const IconInfo = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 11v5.5M12 7.8v.2" />
-  </Svg>
-);
-
-export const IconSparkle = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3.5l1.7 4.8L18.5 10l-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7L12 3.5Z" />
-    <path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
   </Svg>
 );
 

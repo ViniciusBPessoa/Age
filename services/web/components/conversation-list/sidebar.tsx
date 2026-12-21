@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  Checkbox,
   Button,
   Dialog,
   IconArchive,
@@ -247,15 +248,13 @@ export function ConversationSidebar({
             <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={todasMarcadas}
                     onChange={() =>
                       setChosen(
                         todasMarcadas ? new Set() : new Set(visiveis.map((c) => c.id)),
                       )
                     }
-                    className="h-3.5 w-3.5 accent-brand"
                   />
                   Selecionar todas
                 </label>
@@ -470,7 +469,7 @@ function Group({
 }) {
   return (
     <div className="mb-4">
-      <h3 className="eyebrow flex items-center gap-1.5 px-2.5 pb-1.5">
+      <h3 className="text-sm font-semibold text-ink-2 flex items-center gap-1.5 px-2.5 pb-1.5">
         {icon}
         {label}
       </h3>
@@ -563,12 +562,7 @@ function Row({
             checked ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface-2/60",
           )}
         >
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={onToggle}
-            className="h-3.5 w-3.5 shrink-0 accent-brand"
-          />
+          <Checkbox checked={checked} onChange={onToggle} />
           <span className="min-w-0 flex-1 truncate">{title}</span>
         </label>
       </li>

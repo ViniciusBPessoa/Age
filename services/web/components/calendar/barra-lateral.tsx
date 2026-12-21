@@ -72,11 +72,7 @@ export function BarraLateral({
       // espremer os itens (o botão de criar ficava com 20px de altura).
       className="hidden w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-line px-4 py-4 lg:flex [&>*]:shrink-0"
     >
-      <Button
-        variant="primary"
-        onClick={onNovo}
-        className="w-full justify-center shadow-brand"
-      >
+      <Button variant="primary" onClick={onNovo} className="w-full justify-center">
         <IconPlus className="h-4 w-4" />
         Novo compromisso
       </Button>

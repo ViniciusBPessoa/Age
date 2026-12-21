@@ -30,9 +30,10 @@
  * apenas uma das metades passaria com a tela quebrada.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import defaultTheme from "tailwindcss/defaultTheme";
 import { describe, expect, it } from "vitest";
 
 const WEB_ROOT = join(__dirname, "..");
@@ -130,5 +131,60 @@ describe("as referencias em CSS acompanham o formato", () => {
       }
     }
     expect(crus).toEqual([]);
+  });
+});
+
+/** Todo arquivo que o Tailwind lê, com o caminho. */
+function fontesDaTela(): [string, string][] {
+  const out: [string, string][] = [];
+  const andar = (dir: string) => {
+    for (const nome of readdirSync(dir)) {
+      const cheio = join(dir, nome);
+      if (statSync(cheio).isDirectory()) andar(cheio);
+      else if (/\.tsx?$/.test(nome)) out.push([cheio, readFileSync(cheio, "utf8")]);
+    }
+  };
+  andar(join(WEB_ROOT, "app"));
+  andar(join(WEB_ROOT, "components"));
+  return out;
+}
+
+describe("nenhuma classe de cor morre calada", () => {
+  /*
+   * `bg-ok/12` e `bg-warn/8` nao geravam CSS nenhum: o Tailwind 3 so
+   * conhece os degraus de opacidade da escala. Os selos e as faixas de
+   * aviso ficaram meses sem fundo, e nada avisava.
+   */
+  it("so usa opacidade que existe na escala do Tailwind", () => {
+    const validas = new Set(Object.keys(defaultTheme.opacity));
+    const ruins: string[] = [];
+    for (const [arquivo, texto] of fontesDaTela()) {
+      const usos = texto.matchAll(
+        /\b(?:bg|text|border|ring|divide|outline|fill|stroke|decoration|accent)-[a-z][a-z0-9-]*\/(\d+)\b/g,
+      );
+      for (const uso of usos)
+        if (!validas.has(uso[1])) ruins.push(`${arquivo}: ${uso[0]}`);
+    }
+    expect(ruins).toEqual([]);
+  });
+
+  it("nao passa token cru entre colchetes", () => {
+    // `text-[var(--muted)]` vira `color: 70 87 80`, que nao e cor.
+    const crus = fontesDaTela().filter(([, texto]) => /-\[var\(--/.test(texto));
+    expect(crus.map(([arquivo]) => arquivo)).toEqual([]);
+  });
+
+  it("toda cor nossa citada numa classe existe no config", () => {
+    // `bg-surface-sunken` nunca foi declarada.
+    const nomes = new Set(coresDoConfig().keys());
+    const familia =
+      /\b(?:bg|text|border|ring|fill)-((?:surface|canvas|line|ink|brand|fixed|flexible|proposed|semi|wall)(?:-[a-z0-9]+)*)\b/g;
+    const ruins: string[] = [];
+    for (const [arquivo, texto] of fontesDaTela()) {
+      for (const uso of texto.matchAll(familia)) {
+        if (!nomes.has(uso[1])) ruins.push(`${arquivo}: ${uso[0]}`);
+      }
+    }
+    expect(ruins).toEqual([]);
   });
 });

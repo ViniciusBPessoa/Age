@@ -28,6 +28,7 @@
 import { useMemo, useState } from "react";
 
 import {
+  Checkbox,
   Badge,
   Button,
   IconAlert,
@@ -35,7 +36,7 @@ import {
   IconCheck,
   IconClock,
   IconLink,
-  IconSparkle,
+  IconAge,
   IconTasks,
   cx,
 } from "@/components/ui";
@@ -194,13 +195,13 @@ export function PlanReview({
       {/* O cabeçalho usa a cor de "proposto" (§5.6): esta é a faixa que
           diz, antes de ler qualquer item, que nada disso está na agenda
           ainda. */}
-      <div className="border-b border-line bg-proposed/8 px-4 py-3.5 md:px-5">
+      <div className="border-b border-line bg-proposed/10 px-4 py-3.5 md:px-5">
         <div className="flex items-start gap-3">
           <span
             aria-hidden
             className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-proposed/15 text-proposed"
           >
-            <IconSparkle className="h-4 w-4" />
+            <IconAge className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -250,13 +251,11 @@ export function PlanReview({
       </ul>
 
       {needsConfirm ? (
-        <div className="border-t border-warn/25 bg-warn/8 px-4 py-3.5 md:px-5">
+        <div className="border-t border-warn/25 bg-warn/10 px-4 py-3.5 md:px-5">
           <label className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={confirmBlocking}
               onChange={(e) => setConfirmBlocking(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-warn"
             />
             <span className="text-ink-2">
               <strong className="font-semibold text-warn">
@@ -392,11 +391,9 @@ function ItemCard({
       ) : null}
 
       <label className="flex cursor-pointer items-start gap-3 px-4 py-3.5 md:px-5">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={checked}
           onChange={onToggle}
-          className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer rounded accent-brand"
           aria-describedby={`reason-${item.id}`}
         />
 
@@ -406,10 +403,10 @@ function ItemCard({
               className={cx(
                 "rounded-md px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
                 op === "DELETE"
-                  ? "bg-danger/12 text-danger"
+                  ? "bg-danger/15 text-danger"
                   : op === "MOVE" || op === "RESIZE"
-                    ? "bg-warn/12 text-warn"
-                    : "bg-brand/12 text-brand",
+                    ? "bg-warn/15 text-warn"
+                    : "bg-brand/15 text-brand",
               )}
             >
               {OP_LABEL[op] ?? item.op}

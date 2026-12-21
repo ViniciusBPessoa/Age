@@ -12,14 +12,13 @@
  * é pequeno e específico, e trazer Radix ou shadcn custaria mais em
  * dependência do que estas linhas.
  *
- * Sobre o tamanho dos controles: `md` tem 40px de altura e `lg` tem
- * 44px. A versão anterior usava `py-2` com texto de 13px, o que dava
- * ~32px — abaixo do mínimo de 44px que as diretrizes de toque pedem, e
- * perceptivelmente apertado até no mouse.
+ * Os controles têm 40px ou mais de altura, que é o alvo confortável no
+ * toque. O sistema visual está em /DESIGN.md.
  */
 
 "use client";
 
+import Link from "next/link";
 import {
   forwardRef,
   useEffect,
@@ -32,7 +31,15 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 
-import { IconChevronDown } from "./icons";
+import {
+  IconAlert,
+  IconCheck,
+  IconChevronDown,
+  IconInfo,
+  IconLock,
+  IconSettings,
+  IconX,
+} from "./icons";
 
 export * from "./icons";
 
@@ -43,18 +50,19 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 // ---------------------------------------------------------------
 // Botão
 // ---------------------------------------------------------------
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet";
+/**
+ * `aprovar` é a cor da proposta, e só aparece em quem aprova. Se outro
+ * botão ficar amarelo, o amarelo deixa de querer dizer alguma coisa.
+ */
+type Variant = "primary" | "aprovar" | "secondary" | "ghost" | "danger" | "quiet";
 
 const VARIANTS: Record<Variant, string> = {
-  /* `shadow-brand` dá ao primário um halo da própria cor: é o que faz
-   * um botão parecer o destino óbvio da tela, em vez de um retângulo
-   * colorido. */
-  primary:
-    "bg-brand text-brand-ink shadow-brand hover:brightness-[1.08] active:brightness-95",
+  primary: "bg-brand text-brand-ink hover:bg-brand/90",
+  aprovar: "bg-proposed text-proposed-ink hover:bg-proposed/85",
   secondary:
-    "border border-line-strong bg-surface-2 text-ink shadow-ring hover:border-muted/50 hover:bg-surface-3",
+    "bg-surface text-ink ring-1 ring-inset ring-line-strong hover:bg-surface-2",
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
-  danger: "bg-danger text-white hover:brightness-110 active:brightness-95",
+  danger: "bg-danger text-surface hover:bg-danger/90",
   quiet: "text-muted hover:bg-surface-2 hover:text-ink",
 };
 
@@ -66,10 +74,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const SIZES: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm: "h-8 gap-1.5 rounded-lg px-3 text-xs",
+  sm: "h-9 gap-1.5 rounded-lg px-3.5 text-sm",
   md: "h-10 gap-2 rounded-lg px-4 text-sm",
-  lg: "h-11 gap-2 rounded-xl px-5 text-base",
-  icon: "h-9 w-9 rounded-lg",
+  lg: "h-12 gap-2 rounded-lg px-5 text-base",
+  icon: "h-10 w-10 rounded-lg",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -85,11 +93,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={rest.disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        "inline-flex select-none items-center justify-center font-medium",
-        // `active:scale-[0.98]` é o retorno tátil que faltava: sem ele,
-        // um clique só muda a cor e a interface parece não ter ouvido.
-        "transition-all duration-150 ease-out active:scale-[0.98]",
-        "disabled:pointer-events-none disabled:opacity-45",
+        "inline-flex select-none items-center justify-center whitespace-nowrap font-semibold",
+        "transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]",
+        "disabled:pointer-events-none disabled:opacity-50",
         SIZES[size],
         VARIANTS[variant],
         full && "w-full",
@@ -120,16 +126,13 @@ export function Spinner({ className }: { className?: string }) {
 // Campos
 // ---------------------------------------------------------------
 /*
- * O anel de foco do campo é `ring`, não troca de borda.
- *
- * Mudar só a cor da borda de 1px é quase invisível em tema escuro. O
- * anel de 3px numa cor fraca do acento aparece sem gritar, e é o padrão
- * que as interfaces boas usam.
+ * O foco do campo engrossa o contorno (borda + anel de 1px na cor da
+ * tinta). Trocar só a cor de uma borda de 1px passa despercebido.
  */
 const FIELD_BASE = cx(
-  "w-full rounded-lg border border-line-strong bg-surface-2 px-3.5 text-sm text-ink",
-  "placeholder:text-faint outline-none transition-all duration-150",
-  "focus:border-brand focus:bg-surface focus:ring-[3px] focus:ring-brand/20",
+  "w-full rounded-lg border border-line-strong bg-surface px-3.5 text-base text-ink",
+  "placeholder:text-faint outline-none transition-[border-color,box-shadow] duration-150",
+  "focus:border-ink focus:ring-1 focus:ring-ink",
   "disabled:cursor-not-allowed disabled:opacity-50",
 );
 
@@ -150,7 +153,7 @@ export function Field({
 }) {
   return (
     <div className={cx("space-y-2", className)}>
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink-2">
+      <label htmlFor={htmlFor} className="block text-sm font-semibold text-ink">
         {label}
       </label>
       {children}
@@ -171,7 +174,7 @@ export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement>
 >(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={cx(FIELD_BASE, "h-10", className)} {...rest} />;
+  return <input ref={ref} className={cx(FIELD_BASE, "h-11", className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<
@@ -204,6 +207,7 @@ export const Select = forwardRef<
     <span
       className={cx(
         "relative inline-flex items-center",
+        !bare && "w-full",
         // `min-w-0` em vez de `shrink-0`: com `shrink-0` o seletor de
         // provedor do chat ("Mock (testes) · mock-chat", 247px) não
         // cedia espaço e vazava 10px da janela a 768px, criando barra
@@ -217,8 +221,8 @@ export const Select = forwardRef<
         className={cx(
           "cursor-pointer appearance-none pr-8 outline-none transition-colors",
           bare
-            ? "min-w-0 max-w-full truncate rounded-lg bg-transparent py-1.5 pl-2.5 text-xs font-medium text-muted hover:bg-surface-3 hover:text-ink"
-            : cx(FIELD_BASE, "h-10"),
+            ? "h-9 min-w-0 max-w-full truncate rounded-lg bg-transparent pl-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
+            : cx(FIELD_BASE, "h-11"),
           className,
         )}
         {...rest}
@@ -236,46 +240,227 @@ export const Select = forwardRef<
 });
 
 /**
- * Interruptor.
- *
- * É um `<button role="switch">`, não um `<div>` com clique: o papel faz
- * o leitor de tela anunciar "ligado/desligado", e o botão dá Espaço e
- * Enter de graça.
+ * Caixa de marcação, a mesma em toda tela. `luz` é para marcar o que
+ * está proposto; o resto usa a cor de ação.
  */
-export function Switch({
-  checked,
+export const Checkbox = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { luz?: boolean }
+>(function Checkbox({ className, luz, ...rest }, ref) {
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      data-luz={luz || undefined}
+      className={cx("age-check", className)}
+      {...rest}
+    />
+  );
+});
+
+/**
+ * Escolha entre poucas opções, todas à vista. A escolhida é a janela
+ * aberta na parede.
+ *
+ * `modo` decide o papel para o leitor de tela: `botoes` troca o que a
+ * tela mostra (`aria-pressed`); `radio` escolhe um valor.
+ */
+export function Segmented<T extends string>({
+  itens,
+  valor,
   onChange,
-  label,
-  disabled,
+  rotulo,
+  modo = "botoes",
+  className,
+  id,
 }: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-  disabled?: boolean;
+  itens: {
+    valor: T;
+    rotulo: string;
+    dica?: string;
+    icone?: ReactNode;
+    titulo?: string;
+    tecla?: string;
+  }[];
+  valor: T | null;
+  onChange: (valor: T) => void;
+  rotulo: string;
+  modo?: "botoes" | "radio";
+  className?: string;
+  id?: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
+    <div
+      id={id}
+      role={modo === "radio" ? "radiogroup" : "group"}
+      aria-label={rotulo}
+      className={cx("inline-flex gap-0.5 rounded-lg bg-wall p-[3px]", className)}
+    >
+      {itens.map((item) => {
+        const ativo = item.valor === valor;
+        return (
+          <button
+            key={item.valor}
+            type="button"
+            title={item.titulo}
+            aria-keyshortcuts={item.tecla}
+            onClick={() => onChange(item.valor)}
+            className={cx(
+              "flex min-h-[2.125rem] flex-1 flex-col items-center justify-center rounded-[7px] px-3 text-sm transition-colors",
+              ativo
+                ? "bg-surface font-semibold text-ink"
+                : "font-medium text-ink-2 hover:text-ink",
+            )}
+            {...(modo === "radio"
+              ? { role: "radio", "aria-checked": ativo }
+              : { "aria-pressed": ativo })}
+          >
+            <span className="flex items-center gap-1.5">
+              {item.icone}
+              {item.rotulo}
+            </span>
+            {item.dica ? (
+              <span className="pb-1 text-2xs font-normal text-muted">{item.dica}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Número com rótulo, lado a lado na linha do texto. Vários em sequência
+ * leem como uma frase, não como fileira de painéis.
+ */
+export function Numero({
+  valor,
+  rotulo,
+  tom,
+}: {
+  valor: ReactNode;
+  rotulo: ReactNode;
+  tom?: "danger" | "warn";
+}) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span
+        className={cx(
+          "tnum text-xl font-semibold leading-none",
+          tom === "danger" ? "text-danger" : tom === "warn" ? "text-warn" : "text-ink",
+        )}
+      >
+        {valor}
+      </span>
+      <span className="text-sm text-muted">{rotulo}</span>
+    </span>
+  );
+}
+
+/**
+ * Aviso na tela. Um só para erro, atenção, sucesso e informação.
+ *
+ * Erro é `role="alert"` (interrompe a leitura); o resto é `status`.
+ */
+export function Alerta({
+  tom = "erro",
+  children,
+  acao,
+  onFechar,
+  className,
+}: {
+  tom?: "erro" | "aviso" | "ok" | "info";
+  children: ReactNode;
+  acao?: ReactNode;
+  onFechar?: () => void;
+  className?: string;
+}) {
+  const cor = {
+    erro: "text-danger",
+    aviso: "text-warn",
+    ok: "text-ok",
+    info: "text-muted",
+  }[tom];
+  const Icone = { erro: IconAlert, aviso: IconAlert, ok: IconCheck, info: IconInfo }[
+    tom
+  ];
+  return (
+    <div
+      role={tom === "erro" ? "alert" : "status"}
       className={cx(
-        "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-brand" : "bg-surface-3 ring-1 ring-inset ring-line-strong",
+        "flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm leading-relaxed text-ink",
+        tom === "erro"
+          ? "bg-danger/15"
+          : tom === "aviso"
+            ? "bg-warn/15"
+            : "bg-surface-2",
+        className,
       )}
     >
-      <span
-        aria-hidden
-        className={cx(
-          "absolute top-1 h-4 w-4 rounded-full bg-white shadow-sm",
-          "transition-transform duration-200 ease-out",
-          checked ? "translate-x-6" : "translate-x-1",
-        )}
-      />
-    </button>
+      <Icone className={cx("mt-1 h-4 w-4", cor)} />
+      <div className="min-w-0 flex-1">{children}</div>
+      {acao}
+      {onFechar ? (
+        <button
+          type="button"
+          onClick={onFechar}
+          aria-label="Fechar aviso"
+          className="-my-1.5 -mr-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:text-ink"
+        >
+          <IconX />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** A marca do Age: uma parede com duas janelas, uma delas acesa. */
+export function Marca({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={cx("h-6 w-6 shrink-0", className)}>
+      <rect x="1" y="1" width="22" height="22" rx="5" className="fill-brand" />
+      <rect x="5.5" y="5.5" width="5" height="13" rx="1.25" className="fill-surface" />
+      <rect x="13.5" y="5.5" width="5" height="7" rx="1.25" className="fill-proposed" />
+    </svg>
+  );
+}
+
+/** Marca e nome. O nome já é o link para casa em quem o envolve. */
+export function NomeDoAge({ className }: { className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-2.5", className)}>
+      <Marca />
+      <span className="font-voz text-2xl font-medium leading-none tracking-[-0.01em]">
+        Age
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Amostra de um dos quatro estados de um bloco de tempo, com a mesma
+ * forma e cor que ele tem na grade.
+ */
+export function Estado({
+  tipo,
+  className,
+}: {
+  tipo: "fixed" | "semi_flexible" | "flexible" | "proposed";
+  className?: string;
+}) {
+  const classe = {
+    fixed: "age-fixo",
+    semi_flexible: "age-semi",
+    flexible: "age-flex rounded-[4px]",
+    proposed: "age-luz age-hatch rounded-[4px]",
+  }[tipo];
+  return (
+    <span
+      aria-hidden
+      className={cx("grid h-4 w-6 shrink-0 place-items-center", classe, className)}
+    >
+      {tipo === "fixed" ? <IconLock className="h-2.5 w-2.5" strokeWidth={2.5} /> : null}
+    </span>
   );
 }
 
@@ -286,138 +471,88 @@ export function Panel({
   children,
   className,
   as: Tag = "section",
-  hover,
 }: {
   children: ReactNode;
   className?: string;
   as?: "section" | "div" | "article" | "li";
-  hover?: boolean;
 }) {
-  return <Tag className={cx("card", hover && "card-hover", className)}>{children}</Tag>;
-}
-
-/** Cabeçalho de painel: título, legenda opcional e ação à direita. */
-export function PanelHeader({
-  title,
-  subtitle,
-  action,
-  icon,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  action?: ReactNode;
-  icon?: ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon ? <span className="mt-0.5 text-muted">{icon}</span> : null}
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold">{title}</h2>
-          {subtitle ? (
-            <p className="mt-0.5 text-xs leading-relaxed text-muted">{subtitle}</p>
-          ) : null}
-        </div>
-      </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
-    </div>
-  );
+  return <Tag className={cx("card", className)}>{children}</Tag>;
 }
 
 /**
- * Cabeçalho de tela.
+ * Cabeçalho de tela: o título, uma linha de resumo e a ação.
  *
- * Existe porque faltava hierarquia: nenhuma tela tinha um `<h1>` com
- * tamanho de título, então todas pareciam a mesma lista densa. Aqui o
- * título é 22px e grudado no topo com `.glass`, para não ocupar espaço
- * ao rolar.
- *
- * `width` existe por um erro que só apareceu na captura de tela: o
- * cabeçalho tinha `max-w-5xl` fixo e os corpos usam `3xl` ou `2xl`,
- * então o título começava à esquerda do conteúdo que ele encabeça. Em
- * monitor largo o desalinhamento é de uns 200px, e faz a tela inteira
- * parecer torta.
+ * Alinha à esquerda com o corpo (`.pagina`) e rola junto com ele. No
+ * celular traz o atalho para os Ajustes, que saiu da barra de baixo.
  */
 export function PageHeader({
   title,
   subtitle,
   action,
-  children,
-  width = "3xl",
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
-  children?: ReactNode;
-  /** Deve casar com o `max-w-*` do corpo da tela. */
-  width?: "2xl" | "3xl" | "5xl";
 }) {
-  const widths = {
-    "2xl": "max-w-2xl",
-    "3xl": "max-w-3xl",
-    "5xl": "max-w-5xl",
-  };
   return (
-    <header className="glass sticky top-0 z-20 border-b border-line">
-      <div
-        className={cx(
-          "mx-auto flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 md:px-7",
-          widths[width],
-        )}
-      >
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold">{title}</h1>
-          {subtitle ? (
-            <p className="mt-0.5 truncate text-sm text-muted">{subtitle}</p>
-          ) : null}
-        </div>
-        {action}
+    <header className="pagina flex flex-wrap items-start gap-x-4 gap-y-3 pb-2 pt-5 md:pt-8">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-3xl">{title}</h1>
+        {subtitle ? (
+          <p className="mt-1 text-sm leading-relaxed text-muted">{subtitle}</p>
+        ) : null}
       </div>
-      {children}
+      <div className="flex items-center gap-2">
+        {action}
+        <AtalhoDeAjustes />
+      </div>
     </header>
   );
 }
 
+/** Só no celular: no computador os Ajustes ficam na coluna da esquerda. */
+export function AtalhoDeAjustes({ className }: { className?: string }) {
+  return (
+    <Link
+      href="/settings"
+      aria-label="Ajustes"
+      className={cx(
+        "grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink md:hidden",
+        className,
+      )}
+    >
+      <IconSettings className="h-5 w-5" />
+    </Link>
+  );
+}
+
+/**
+ * Etiqueta curta ao lado de um título.
+ *
+ * É texto, não pílula: status que precisa de fundo colorido para ser
+ * visto compete com o conteúdo. A exceção é `proposed`, que é a única
+ * coisa que a tela quer mesmo destacar.
+ */
 export function Badge({
   children,
   tone = "neutral",
-  solid,
 }: {
   children: ReactNode;
-  tone?: "neutral" | "ok" | "warn" | "danger" | "brand" | "proposed" | "fixed";
-  solid?: boolean;
+  tone?: "neutral" | "ok" | "warn" | "danger" | "brand" | "proposed";
 }) {
-  /*
-   * Fundo tingido em vez de só borda colorida.
-   *
-   * A versão anterior usava `border` + `text` na cor, sobre fundo
-   * transparente: o selo desaparecia contra o cartão. Um fundo a 12% da
-   * cor dá presença sem virar bloco chapado.
-   */
-  const tones: Record<string, string> = {
-    neutral: "bg-surface-3 text-ink-2 ring-line-strong",
-    ok: "bg-ok/12 text-ok ring-ok/25",
-    warn: "bg-warn/12 text-warn ring-warn/25",
-    danger: "bg-danger/12 text-danger ring-danger/25",
-    brand: "bg-brand/12 text-brand ring-brand/25",
-    proposed: "bg-proposed/12 text-proposed ring-proposed/25",
-    fixed: "bg-fixed/12 text-fixed ring-fixed/25",
-  };
-  const solids: Record<string, string> = {
-    neutral: "bg-surface-3 text-ink",
-    ok: "bg-ok text-canvas",
-    warn: "bg-warn text-canvas",
-    danger: "bg-danger text-white",
-    brand: "bg-brand text-brand-ink",
-    proposed: "bg-proposed text-white",
-    fixed: "bg-fixed text-canvas",
+  const tones = {
+    neutral: "text-muted",
+    ok: "text-ok",
+    warn: "text-warn",
+    danger: "text-danger",
+    brand: "text-brand",
+    proposed: "age-luz rounded-md px-1.5 py-0.5",
   };
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5",
-        "text-2xs font-semibold leading-5",
-        solid ? solids[tone] : cx("ring-1 ring-inset", tones[tone]),
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold",
+        tones[tone],
       )}
     >
       {children}
@@ -448,13 +583,10 @@ export function Progress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className={cx("h-1.5 overflow-hidden rounded-full bg-surface-3", className)}
+      className={cx("h-2 overflow-hidden rounded-[4px] bg-wall", className)}
     >
       <div
-        className={cx(
-          "h-full rounded-full transition-[width] duration-500 ease-out",
-          tones[tone],
-        )}
+        className={cx("h-full transition-[width] duration-500 ease-out", tones[tone])}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -471,34 +603,25 @@ export function Empty({
   title,
   children,
   action,
-  icon,
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
-  icon?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
-      {icon ? (
-        <span className="mb-1 grid h-11 w-11 place-items-center rounded-xl bg-surface-2 text-muted ring-1 ring-inset ring-line">
-          {icon}
-        </span>
-      ) : null}
-      <p className="text-base font-medium">{title}</p>
+    <div className="flex max-w-[34rem] flex-col items-start gap-2 py-8">
+      <p className="font-voz text-xl">{title}</p>
       {children ? (
-        <p className="max-w-sm text-sm leading-relaxed text-muted">{children}</p>
+        <p className="text-base leading-relaxed text-muted">{children}</p>
       ) : null}
-      {action ? <div className="mt-1">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 }
 
 /**
- * Erro de carregamento com botão de tentar de novo (§5.9.13).
- *
- * "A conversa degrada" vale para a tela também: dizer o que falhou e
- * oferecer o retry é diferente de mostrar uma tela branca.
+ * Erro de carregamento com botão de tentar de novo (§5.9.13): dizer o
+ * que falhou e oferecer a saída é diferente de uma tela branca.
  */
 export function LoadError({
   message,
@@ -508,50 +631,28 @@ export function LoadError({
   onRetry?: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-center gap-3 px-6 py-12 text-center"
+    <Alerta
+      acao={
+        onRetry ? (
+          <Button size="sm" variant="secondary" onClick={onRetry} className="-my-1">
+            Tentar de novo
+          </Button>
+        ) : null
+      }
     >
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-danger/10 text-danger ring-1 ring-inset ring-danger/20">
-        <IconAlertInline />
-      </span>
-      <p className="text-sm text-ink-2">{message}</p>
-      {onRetry ? (
-        <Button size="sm" variant="secondary" onClick={onRetry}>
-          Tentar de novo
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-function IconAlertInline() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      aria-hidden
-      className="h-5 w-5"
-    >
-      <path d="M12 4.5 2.8 20h18.4L12 4.5ZM12 10v4.5M12 17.3v.2" />
-    </svg>
+      {message}
+    </Alerta>
   );
 }
 
 /** Linhas de esqueleto, para a tela não piscar de vazia a cheia. */
 export function SkeletonList({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="space-y-2.5" aria-hidden>
+    <div className="space-y-5 py-2" aria-hidden>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="card flex items-center gap-3 p-4">
-          <div className="skeleton h-9 w-9 rounded-lg" />
-          <div className="flex-1 space-y-2">
-            <div className="skeleton h-3 w-2/5" />
-            <div className="skeleton h-2.5 w-3/5" />
-          </div>
+        <div key={i} className="space-y-2.5">
+          <div className="skeleton h-4 w-2/5" />
+          <div className="skeleton h-3 w-3/5" />
         </div>
       ))}
     </div>
@@ -612,17 +713,14 @@ export function Dialog({
       }}
       className={cx(
         size === "lg"
-          ? "w-[min(46rem,calc(100vw-2rem))]"
-          : "w-[min(34rem,calc(100vw-2rem))]",
-        "rounded-2xl border border-line-strong",
-        "bg-surface p-0 text-ink shadow-float",
-        "backdrop:bg-black/65 backdrop:backdrop-blur-sm",
-        "open:animate-scale-in",
+          ? "w-[min(56rem,calc(100vw-1.5rem))]"
+          : "w-[min(32rem,calc(100vw-1.5rem))]",
+        "m-auto rounded-2xl bg-canvas p-0 text-ink shadow-float open:animate-scale-in",
       )}
     >
-      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-5">
+      <div className="flex items-start justify-between gap-4 px-5 pb-4 pt-5 sm:px-6">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-lg font-semibold">
+          <h2 id={titleId} className="text-xl [overflow-wrap:anywhere]">
             {title}
           </h2>
           {description ? (
@@ -636,15 +734,17 @@ export function Dialog({
           aria-label="Fechar"
           className="-mr-2 -mt-1"
         >
-          <IconXInline />
+          <IconX />
         </Button>
       </div>
       {/* O corpo rola sozinho: sem isto, dois cartoes de proposta
           empilhados passam da altura da tela e o rodape com os botoes
           sai de vista, deixando a acao principal inalcancavel. */}
-      <div className="max-h-[70vh] overflow-y-auto px-6 pb-5 text-sm">{children}</div>
+      <div className="max-h-[70dvh] overflow-y-auto px-5 pb-6 pt-0.5 text-sm sm:px-6">
+        {children}
+      </div>
       {footer ? (
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-surface-2/50 px-6 py-4">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-6">
           {footer}
         </div>
       ) : null}
@@ -652,18 +752,53 @@ export function Dialog({
   );
 }
 
-function IconXInline() {
+/**
+ * Gaveta: o `<dialog>` nativo encostado numa borda da tela.
+ *
+ * Mesmas garantias do `<Dialog>` (Escape, foco preso, resto inerte). O
+ * conteúdo só monta aberto, para não duplicar ids com a versão que fica
+ * na página em telas largas.
+ */
+export function Gaveta({
+  aberta,
+  onFechar,
+  rotulo,
+  lado = "esquerda",
+  children,
+}: {
+  aberta: boolean;
+  onFechar: () => void;
+  rotulo: string;
+  lado?: "esquerda" | "baixo";
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (aberta && !el.open) el.showModal();
+    if (!aberta && el.open) el.close();
+  }, [aberta]);
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      aria-hidden
-      className="h-4 w-4"
+    <dialog
+      ref={ref}
+      aria-label={rotulo}
+      onCancel={(e) => {
+        if (e.target !== ref.current) return;
+        e.preventDefault();
+        onFechar();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onFechar();
+      }}
+      className={cx(
+        "bg-canvas p-0 text-ink shadow-float",
+        lado === "esquerda"
+          ? "m-0 h-dvh max-h-none w-[min(21rem,88vw)] open:animate-fade-in"
+          : "mx-0 mb-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-2xl open:animate-sobe",
+      )}
     >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
+      {aberta ? children : null}
+    </dialog>
   );
 }

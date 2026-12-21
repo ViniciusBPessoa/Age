@@ -25,8 +25,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { Logo } from "@/components/app-nav";
 import {
+  Alerta,
   Badge,
   Button,
   Field,
@@ -36,6 +36,7 @@ import {
   IconKey,
   IconTasks,
   Input,
+  NomeDoAge,
   Panel,
   Select,
   cx,
@@ -100,10 +101,9 @@ export function OnboardingFlow({
   }
 
   return (
-    <main className="aurora mx-auto w-full max-w-xl px-5 py-10 md:py-14">
+    <main className="mx-auto w-full max-w-xl px-5 py-10 md:py-14">
       <div className="mb-8 flex items-center gap-2.5">
-        <Logo />
-        <span className="text-base font-semibold tracking-[-0.02em]">Age</span>
+        <NomeDoAge />
       </div>
 
       <Stepper current={step} />
@@ -150,7 +150,7 @@ function Stepper({ current }: { current: number }) {
                 "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold",
                 "transition-all duration-300",
                 active
-                  ? "bg-brand text-brand-ink shadow-brand"
+                  ? "bg-brand text-brand-ink"
                   : done
                     ? "bg-ok text-canvas"
                     : "bg-surface-2 text-muted ring-1 ring-inset ring-line-strong",
@@ -275,13 +275,10 @@ function StepModel({
     return (
       <Panel className="p-6 shadow-raised">
         <h1 className="text-xl font-semibold">Escolha de onde vem a inteligência</h1>
-        <p
-          className="mt-4 rounded-xl bg-danger/10 px-3.5 py-3 text-sm leading-relaxed text-danger"
-          role="alert"
-        >
+        <Alerta className="mt-4">
           Não consegui carregar a lista de provedores — o serviço de IA pode estar
           subindo ainda.
-        </p>
+        </Alerta>
         <Button variant="secondary" className="mt-4" onClick={() => location.reload()}>
           Tentar de novo
         </Button>
@@ -502,7 +499,7 @@ function StepCalendar({
           >
             <span
               aria-hidden
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/12 text-brand"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand"
             >
               <IconCalendar className="h-4 w-4" />
             </span>
@@ -522,7 +519,7 @@ function StepCalendar({
           >
             <span
               aria-hidden
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/12 text-brand"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand"
             >
               <IconTasks className="h-4 w-4" />
             </span>
@@ -583,8 +580,8 @@ function StepReady({ onFinish }: { onFinish: () => void }) {
         na sua agenda sem você aprovar.
       </p>
 
-      <p className="eyebrow mt-6">Experimente dizer</p>
-      <ul className="stagger mt-2 space-y-2">
+      <p className="text-sm font-semibold text-ink-2 mt-6">Experimente dizer</p>
+      <ul className="mt-2 space-y-2">
         {EXAMPLES.map((example, i) => (
           <li
             key={example}

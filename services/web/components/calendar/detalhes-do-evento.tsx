@@ -20,7 +20,7 @@ import {
   IconClock,
   IconEdit,
   IconPin,
-  IconSparkle,
+  IconAge,
   IconTrash,
 } from "@/components/ui";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
@@ -86,7 +86,7 @@ export function DetalhesDoEvento({
           {evento.created_by_age ? (
             <div className="mt-2">
               <Badge tone="brand">
-                <IconSparkle className="h-2.5 w-2.5" />
+                <IconAge className="h-2.5 w-2.5" />
                 criado pelo Age
               </Badge>
             </div>

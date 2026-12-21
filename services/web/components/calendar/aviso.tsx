@@ -39,7 +39,7 @@ export function Aviso({
       aria-live="polite"
       className={cx(
         "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 md:bottom-6",
-        "max-w-[calc(100vw-2rem)] rounded-xl px-4 py-3 text-sm shadow-float animate-fade-up",
+        "max-w-[calc(100vw-2rem)] rounded-xl px-4 py-3 text-sm shadow-float animate-fade-in",
         aviso.tom === "erro" ? "bg-danger text-white" : "bg-ink text-canvas",
       )}
     >

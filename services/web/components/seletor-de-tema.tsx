@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from "react";
 
-import { IconMonitor, IconMoon, IconSun, cx } from "@/components/ui";
+import { IconMonitor, IconMoon, IconSun, Segmented, cx } from "@/components/ui";
 import { aplicarPreferencia, lerPreferencia, type PreferenciaDeTema } from "@/lib/tema";
 
 const OPCOES: { valor: PreferenciaDeTema; rotulo: string; Icone: typeof IconSun }[] = [
@@ -33,35 +33,18 @@ function usePreferencia(): [PreferenciaDeTema | null, (p: PreferenciaDeTema) => 
 export function SeletorDeTema({ className }: { className?: string }) {
   const [pref, escolher] = usePreferencia();
   return (
-    <div
-      role="radiogroup"
-      aria-label="Tema"
-      className={cx(
-        "inline-grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-inset ring-line",
-        className,
-      )}
-    >
-      {OPCOES.map(({ valor, rotulo, Icone }) => {
-        const ativo = pref === valor;
-        return (
-          <button
-            key={valor}
-            type="button"
-            role="radio"
-            aria-checked={ativo}
-            onClick={() => escolher(valor)}
-            className={cx(
-              "flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
-              ativo ? "bg-surface text-ink shadow-raised" : "text-muted hover:text-ink",
-            )}
-          >
-            <Icone className="h-3.5 w-3.5" />
-            {rotulo}
-          </button>
-        );
-      })}
-    </div>
+    <Segmented
+      modo="radio"
+      rotulo="Tema"
+      className={className}
+      valor={pref}
+      onChange={escolher}
+      itens={OPCOES.map(({ valor, rotulo, Icone }) => ({
+        valor,
+        rotulo,
+        icone: <Icone className="h-4 w-4" />,
+      }))}
+    />
   );
 }
 

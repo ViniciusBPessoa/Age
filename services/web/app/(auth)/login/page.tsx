@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { CampoSenha } from "@/components/auth/campo-senha";
-import { Button, Field, IconAlert, Input } from "@/components/ui";
+import { Alerta, Button, Field, Input } from "@/components/ui";
 import { RequestFailed, auth } from "@/lib/api-client";
 
 export default function LoginPage() {
@@ -35,20 +35,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="animate-fade-up">
+    <div className="animate-fade-in">
       {/* O título principal da tela, e diz de longe que aqui se ENTRA. */}
       <h1 className="text-3xl font-semibold tracking-[-0.025em]">Entrar</h1>
       <p className="mt-1.5 text-sm text-muted">Que bom te ver de novo.</p>
 
-      {error ? (
-        <p
-          role="alert"
-          className="mt-6 flex items-start gap-2 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger ring-1 ring-inset ring-danger/25"
-        >
-          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alerta className="mt-6">{error}</Alerta> : null}
 
       {/* `noValidate` deixa a validação para a mensagem do servidor: a
           do browser aparece num balão que o leitor de tela não anuncia

@@ -1,15 +1,13 @@
 import type { Config } from "tailwindcss";
 
 /*
- * Os tokens entram no tema, não só no CSS.
+ * Os tokens entram no tema para que `text-muted` seja classe de verdade
+ * e um `text-[var(--muted)]`, que gera cor inválida, pareça o que é.
+ * O papel de cada cor está em /DESIGN.md.
  *
- * Antes, cada componente escrevia `text-[var(--muted)]`. Funciona, mas
- * é ilegível e não tem autocompletar — e o que não é fácil de escrever
- * certo acaba escrito errado: foi assim que surgiram tons fora da
- * paleta espalhados pelas telas.
- *
- * Com `colors` no tema, `text-muted` e `bg-surface` são classes de
- * verdade, e um `bg-[#1a1a1a]` passa a parecer o que é: uma exceção.
+ * Opacidade em `/N` só gera CSS para os degraus do Tailwind 3 (0, 5, 10,
+ * 15, 20…). `/8` e `/12` somem calados: `tests/tokens-de-cor.test.ts`
+ * reprova.
  */
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
@@ -20,6 +18,7 @@ export default {
         surface: "rgb(var(--surface) / <alpha-value>)",
         "surface-2": "rgb(var(--surface-2) / <alpha-value>)",
         "surface-3": "rgb(var(--surface-3) / <alpha-value>)",
+        wall: "rgb(var(--wall) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
         "line-strong": "rgb(var(--line-strong) / <alpha-value>)",
         ink: "rgb(var(--ink) / <alpha-value>)",
@@ -33,73 +32,61 @@ export default {
         warn: "rgb(var(--warn) / <alpha-value>)",
         danger: "rgb(var(--danger) / <alpha-value>)",
         fixed: "rgb(var(--fixed) / <alpha-value>)",
+        semi: "rgb(var(--semi) / <alpha-value>)",
         flexible: "rgb(var(--flexible) / <alpha-value>)",
+        "flexible-line": "rgb(var(--flexible-line) / <alpha-value>)",
         proposed: "rgb(var(--proposed) / <alpha-value>)",
+        "proposed-ink": "rgb(var(--proposed-ink) / <alpha-value>)",
+        "proposed-line": "rgb(var(--proposed-line) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        sans: ["var(--font-sans)"],
+        /* A voz do Age e os títulos. */
+        voz: ["var(--font-voz)"],
+        mono: ["var(--font-mono)"],
       },
-      /*
-       * Escala tipográfica com line-height e tracking embutidos.
-       *
-       * O erro da versão anterior não foi usar tamanhos errados — foi
-       * não ter escala: tudo vivia entre 11px e 14px, então título,
-       * legenda e rótulo tinham o mesmo peso visual e nada guiava o
-       * olho. Texto grande também precisa de tracking negativo, senão
-       * parece esticado.
-       */
+      /* Nada abaixo de 12px. */
       fontSize: {
-        "2xs": ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.02em" }],
-        xs: ["0.75rem", { lineHeight: "1.125rem" }],
-        sm: ["0.8125rem", { lineHeight: "1.25rem" }],
+        "2xs": ["0.75rem", { lineHeight: "1rem" }],
+        xs: ["0.8125rem", { lineHeight: "1.2rem" }],
+        sm: ["0.875rem", { lineHeight: "1.3rem" }],
         base: ["0.9375rem", { lineHeight: "1.5rem" }],
-        md: ["1rem", { lineHeight: "1.625rem" }],
-        lg: ["1.125rem", { lineHeight: "1.6rem", letterSpacing: "-0.01em" }],
-        xl: ["1.375rem", { lineHeight: "1.75rem", letterSpacing: "-0.015em" }],
-        "2xl": ["1.75rem", { lineHeight: "2.125rem", letterSpacing: "-0.02em" }],
-        "3xl": ["2.125rem", { lineHeight: "2.5rem", letterSpacing: "-0.025em" }],
-        "4xl": ["2.75rem", { lineHeight: "3rem", letterSpacing: "-0.03em" }],
+        md: ["1rem", { lineHeight: "1.6rem" }],
+        lg: ["1.125rem", { lineHeight: "1.65rem" }],
+        xl: ["1.25rem", { lineHeight: "1.6rem" }],
+        "2xl": ["1.5rem", { lineHeight: "1.9rem" }],
+        "3xl": ["1.75rem", { lineHeight: "2.1rem" }],
+        "4xl": ["2.125rem", { lineHeight: "2.4rem" }],
       },
+      /* Janela (md), controle (lg), painel (xl), parede e diálogo (2xl). */
       borderRadius: {
         md: "0.5rem",
-        lg: "0.75rem",
-        xl: "1rem",
-        "2xl": "1.25rem",
-        "3xl": "1.5rem",
+        lg: "0.625rem",
+        xl: "0.75rem",
+        "2xl": "1rem",
       },
+      /* Só o que flutua de verdade tem sombra, e cada tema tem a sua. */
       boxShadow: {
-        /* Em fundo quase preto, sombra sozinha não cria profundidade:
-         * o que separa as camadas é o anel claro de 1px por cima. */
-        ring: "inset 0 1px 0 0 rgb(255 255 255 / 0.04)",
-        raised:
-          "0 1px 2px 0 rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 0 rgb(255 255 255 / 0.05)",
-        float:
-          "0 2px 4px 0 rgb(0 0 0 / 0.4), 0 20px 50px -12px rgb(0 0 0 / 0.65), inset 0 1px 0 0 rgb(255 255 255 / 0.06)",
-        brand: "0 4px 16px -4px rgb(var(--brand) / 0.4)",
+        raised: "var(--shadow-raised)",
+        float: "var(--shadow-float)",
       },
       keyframes: {
-        "fade-up": {
-          from: { opacity: "0", transform: "translateY(6px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
         "scale-in": {
-          from: { opacity: "0", transform: "scale(0.97)" },
+          from: { opacity: "0", transform: "scale(0.98)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
-        shimmer: {
-          "100%": { transform: "translateX(100%)" },
+        sobe: {
+          from: { transform: "translateY(1.5rem)", opacity: "0" },
+          to: { transform: "translateY(0)", opacity: "1" },
         },
       },
       animation: {
-        "fade-up": "fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-in": "fade-in 0.2s ease-out both",
-        "scale-in": "scale-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "scale-in": "scale-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both",
+        sobe: "sobe 0.22s cubic-bezier(0.22, 1, 0.36, 1) both",
       },
       transitionTimingFunction: {
-        /* Saída rápida, chegada suave: é o que faz o toque parecer
-         * resposta em vez de atraso. */
         out: "cubic-bezier(0.22, 1, 0.36, 1)",
       },
     },

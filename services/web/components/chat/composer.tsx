@@ -17,7 +17,15 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Badge, Button, IconGlobe, IconSend, Select, cx } from "@/components/ui";
+import {
+  Alerta,
+  Badge,
+  Button,
+  IconGlobe,
+  IconSend,
+  Select,
+  cx,
+} from "@/components/ui";
 import {
   BotaoDeAnexo,
   type EstadoDeAnexos,
@@ -237,13 +245,10 @@ export function Composer({
     <div className="px-4 pb-4 pt-2 md:px-6">
       <div className="mx-auto max-w-3xl">
         {broken.length > 0 ? (
-          <p
-            role="status"
-            className="mb-2 flex items-center gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn ring-1 ring-inset ring-warn/20"
-          >
+          <Alerta tom="aviso" className="mb-2">
             A chave do {broken[0].provider_key} falhou na última verificação. Dá para
             corrigir em Configurações.
-          </p>
+          </Alerta>
         ) : null}
 
         {/*
@@ -256,13 +261,10 @@ export function Composer({
          * imagem faria o modelo responder sobre algo que nao viu.
          */}
         {temImagemAnexada && !modeloVeImagem ? (
-          <p
-            role="status"
-            className="mb-2 flex items-center gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn ring-1 ring-inset ring-warn/20"
-          >
+          <Alerta tom="aviso" className="mb-2">
             Este modelo não lê imagens. Escolha outro, ou remova o anexo para enviar só
             o texto.
-          </p>
+          </Alerta>
         ) : null}
 
         {/*

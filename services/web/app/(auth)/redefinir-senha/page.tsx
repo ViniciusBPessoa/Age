@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { CampoSenha } from "@/components/auth/campo-senha";
-import { Button, Field, IconAlert } from "@/components/ui";
+import { Alerta, Button, Field } from "@/components/ui";
 import { RequestFailed, auth } from "@/lib/api-client";
 
 const MINIMO = 10;
@@ -67,7 +67,7 @@ export default function RedefinirSenhaPage() {
 
   if (pronto) {
     return (
-      <div className="animate-fade-up">
+      <div className="animate-fade-in">
         <h1 className="text-3xl font-semibold tracking-[-0.025em]">Senha trocada</h1>
         <p className="mt-3 text-sm text-muted">
           Por segurança, todos os dispositivos conectados à sua conta saíram. Entre de
@@ -80,7 +80,7 @@ export default function RedefinirSenhaPage() {
 
   if (token === null) {
     return (
-      <div className="animate-fade-up">
+      <div className="animate-fade-in">
         <h1 className="text-3xl font-semibold tracking-[-0.025em]">Link incompleto</h1>
         <p className="mt-3 text-sm text-muted">
           Abra o link exatamente como chegou no e-mail, ou peça um novo.
@@ -98,25 +98,19 @@ export default function RedefinirSenhaPage() {
   }
 
   return (
-    <div className="animate-fade-up">
+    <div className="animate-fade-in">
       <h1 className="text-3xl font-semibold tracking-[-0.025em]">Criar senha nova</h1>
       <p className="mt-1.5 text-sm text-muted">
         Pelo menos {MINIMO} caracteres. Ao trocar, todos os dispositivos saem da conta.
       </p>
 
       {error ? (
-        <div
-          role="alert"
-          className="mt-6 flex items-start gap-2 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger ring-1 ring-inset ring-danger/25"
-        >
-          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            {error}{" "}
-            <Link href="/esqueci-senha" className="font-semibold underline">
-              Pedir outro link
-            </Link>
-          </span>
-        </div>
+        <Alerta className="mt-6">
+          {error}{" "}
+          <Link href="/esqueci-senha" className="font-semibold underline">
+            Pedir outro link
+          </Link>
+        </Alerta>
       ) : null}
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">

@@ -9,9 +9,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Logo } from "@/components/app-nav";
 import { Vitrine } from "@/components/auth/vitrine";
 import { BotaoDeTema } from "@/components/seletor-de-tema";
+import { NomeDoAge } from "@/components/ui";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,8 +21,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh flex-col">
         <div className="flex items-center justify-between px-5 pt-5 sm:px-8">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <Logo />
-            <span className="text-lg font-semibold tracking-[-0.02em]">Age</span>
+            <NomeDoAge />
           </Link>
           <BotaoDeTema />
         </div>

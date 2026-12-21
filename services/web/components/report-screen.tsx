@@ -152,7 +152,7 @@ export function ReportScreen({ timezone }: { timezone: string }) {
                 sugere o que mudar. */}
             {report.data.patterns.length > 0 ? (
               <Panel className="overflow-hidden">
-                <h2 className="eyebrow border-b border-line px-5 py-3">
+                <h2 className="text-sm font-semibold text-ink-2 border-b border-line px-5 py-3">
                   O que chamou atenção
                 </h2>
                 <ul className="divide-y divide-line">
@@ -171,7 +171,7 @@ export function ReportScreen({ timezone }: { timezone: string }) {
 
             {report.data.routines.length > 0 ? (
               <section>
-                <h2 className="eyebrow px-1 pb-2">Rotinas</h2>
+                <h2 className="text-sm font-semibold text-ink-2 px-1 pb-2">Rotinas</h2>
                 <ul className="space-y-2">
                   {report.data.routines.map((adherence) => (
                     <Panel
@@ -244,7 +244,7 @@ function Metric({
 }) {
   return (
     <Panel className="px-4 py-4">
-      <p className="eyebrow">{label}</p>
+      <p className="text-sm font-semibold text-ink-2">{label}</p>
       <p className="tnum mt-2 text-2xl font-semibold leading-none">{value}</p>
       <p className="mt-1.5 text-xs text-muted">{note}</p>
       {ratio !== null ? (

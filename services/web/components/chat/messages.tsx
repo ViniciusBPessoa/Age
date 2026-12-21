@@ -29,7 +29,7 @@ import {
   IconCheck,
   IconAlert,
   IconChevronDown,
-  IconSparkle,
+  IconAge,
   Spinner,
   IconDoc,
   cx,
@@ -120,7 +120,7 @@ export function MessageList({
     >
       <ul className="mx-auto mt-auto w-full max-w-3xl space-y-7">
         {visible.map((message) => (
-          <li key={message.id} className="animate-fade-up">
+          <li key={message.id} className="animate-fade-in">
             <Bubble
               role={message.role}
               text={message.content ?? ""}
@@ -156,7 +156,7 @@ export function MessageList({
 
         {/* Turno em andamento: as linhas de tool e o texto que chega. */}
         {streaming || traces.length > 0 || streamingText ? (
-          <li className="animate-fade-up">
+          <li className="animate-fade-in">
             <div className="flex gap-3">
               <Avatar />
               <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
@@ -213,7 +213,7 @@ export function MessageList({
           </li>
         ) : null}
 
-        {children ? <li className="animate-fade-up">{children}</li> : null}
+        {children ? <li className="animate-fade-in">{children}</li> : null}
       </ul>
       <div ref={bottom} className="h-2" />
     </div>
@@ -226,7 +226,7 @@ function Avatar() {
       aria-hidden
       className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand to-proposed text-white"
     >
-      <IconSparkle className="h-[15px] w-[15px]" />
+      <IconAge className="h-[15px] w-[15px]" />
     </span>
   );
 }
@@ -482,7 +482,7 @@ function ImagensDaMensagem({
                 alt={anexo.filename}
                 loading="lazy"
                 className={cx(
-                  "w-full bg-surface-sunken object-cover",
+                  "w-full bg-surface-2 object-cover",
                   anexos.length === 1 ? "max-h-64" : "h-28",
                 )}
               />
@@ -516,7 +516,7 @@ function Bubble({
     return (
       <div className="flex justify-end">
         <div className="group max-w-[82%]">
-          <div className="rounded-2xl rounded-br-md bg-brand-soft px-4 py-2.5 shadow-ring">
+          <div className="rounded-2xl rounded-br-md bg-brand-soft px-4 py-2.5">
             {/* A imagem ACIMA do texto, na mesma ordem em que o modelo
                 a recebe: a pergunta vem depois do que ela comenta. */}
             {anexos && anexos.length > 0 ? <ImagensDaMensagem anexos={anexos} /> : null}
@@ -603,7 +603,7 @@ export function ChatEmptyState({
   onPick: (text: string) => void;
 }) {
   return (
-    <div className="aurora flex flex-1 flex-col items-center justify-center px-5 py-12">
+    <div className="flex flex-1 flex-col items-center justify-center px-5 py-12">
       <div className="w-full max-w-2xl">
         <div className="mb-8 text-center">
           <h2 className="text-2xl font-semibold tracking-[-0.02em]">
@@ -615,12 +615,12 @@ export function ChatEmptyState({
           </p>
         </div>
 
-        <ul className="stagger grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid gap-2.5 sm:grid-cols-2">
           {EXAMPLES.map((example, i) => (
             <li key={example.text} style={{ ["--i" as string]: i }}>
               <button
                 onClick={() => onPick(example.text)}
-                className="card card-hover group h-full w-full px-4 py-3.5 text-left"
+                className="card group h-full w-full px-4 py-3.5 text-left"
               >
                 <span className="block text-sm font-medium leading-snug text-ink-2 transition-colors group-hover:text-ink">
                   &ldquo;{example.text}&rdquo;

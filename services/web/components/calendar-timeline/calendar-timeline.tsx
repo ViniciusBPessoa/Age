@@ -50,7 +50,7 @@ import { ptBR } from "date-fns/locale";
 
 import { daGrade, paraGrade } from "@/lib/fuso-da-grade";
 
-import { IconLock, IconSparkle } from "@/components/ui/icons";
+import { IconLock, IconAge } from "@/components/ui/icons";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
 
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -249,7 +249,7 @@ export function CalendarTimeline({
         ) : (
           <span className="flex items-center gap-1 truncate">
             {event.payload.createdByAge && event.payload.kind === "event" ? (
-              <IconSparkle
+              <IconAge
                 aria-hidden={false}
                 aria-label="criado pelo Age"
                 className="h-3 w-3 shrink-0 opacity-80"

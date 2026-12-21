@@ -18,7 +18,9 @@ import { ReserveTimeDialog } from "@/components/tasks/reserve-time-dialog";
 import { EditarTarefaDialog } from "@/components/tasks/editar-tarefa-dialog";
 import { TaskRow } from "@/components/tasks/task-list";
 import {
+  Alerta,
   Button,
+  Checkbox,
   Dialog,
   Empty,
   Field,
@@ -28,6 +30,7 @@ import {
   IconTasks,
   Input,
   LoadError,
+  Numero,
   PageHeader,
   Select,
   SkeletonList,
@@ -237,14 +240,14 @@ export function TasksScreen({ timezone }: { timezone: string }) {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:px-5">
               <span
                 aria-hidden
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand"
               >
                 <IconTasks className="h-[18px] w-[18px]" />
               </span>
               {overview.data.overdue.length > 0 ? (
                 <Numero
                   valor={overview.data.overdue.length}
-                  rotulo="atrasada"
+                  rotulo={overview.data.overdue.length === 1 ? "atrasada" : "atrasadas"}
                   tom="danger"
                 />
               ) : null}
@@ -256,15 +259,11 @@ export function TasksScreen({ timezone }: { timezone: string }) {
                 />
               ) : null}
               {overview.data.without_due_count > 0 ? (
-                <Numero
-                  valor={overview.data.without_due_count}
-                  rotulo="sem prazo"
-                  tom="muted"
-                />
+                <Numero valor={overview.data.without_due_count} rotulo="sem prazo" />
               ) : null}
             </div>
             {overview.data.estimated_minutes_unscheduled > 0 ? (
-              <p className="flex items-center gap-2 border-t border-warn/20 bg-warn/8 px-4 py-2.5 text-xs font-medium text-warn md:px-5">
+              <p className="flex items-center gap-2 border-t border-warn/20 bg-warn/10 px-4 py-2.5 text-xs font-medium text-warn md:px-5">
                 <IconAlert className="h-3.5 w-3.5 shrink-0" />
                 {duration(overview.data.estimated_minutes_unscheduled)} de trabalho
                 estimado sem horário marcado.
@@ -307,15 +306,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
           />
         ) : null}
 
-        {applyError ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2 rounded-xl bg-danger/10 px-3.5 py-2.5 text-xs leading-relaxed text-danger ring-1 ring-inset ring-danger/25"
-          >
-            <IconAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-            {applyError}
-          </p>
-        ) : null}
+        {applyError ? <Alerta>{applyError}</Alerta> : null}
 
         {tasks.isError ? (
           <LoadError
@@ -327,7 +318,6 @@ export function TasksScreen({ timezone }: { timezone: string }) {
         ) : (tasks.data?.length ?? 0) === 0 ? (
           <Empty
             title="Nada na lista."
-            icon={<IconTasks className="h-5 w-5" />}
             action={
               <Button variant="primary" onClick={() => setCreating(true)}>
                 <IconPlus />
@@ -361,7 +351,9 @@ export function TasksScreen({ timezone }: { timezone: string }) {
                       título longo tomava a linha inteira. A hora é o
                       que este cabeçalho existe para dizer: é por ela
                       que a pessoa sabe o que faz nesta sessão. */}
-                  <span className="eyebrow min-w-0 truncate">{group.label}</span>
+                  <span className="text-sm font-semibold text-ink-2 min-w-0 truncate">
+                    {group.label}
+                  </span>
                   {group.meta ? (
                     <span className="shrink-0 text-xs text-muted">{group.meta}</span>
                   ) : null}
@@ -401,11 +393,9 @@ export function TasksScreen({ timezone }: { timezone: string }) {
         )}
 
         <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
-            className="h-3.5 w-3.5 cursor-pointer accent-brand"
           />
           mostrar concluídas
         </label>
@@ -717,34 +707,5 @@ function CreateTaskDialog({
         </Field>
       </div>
     </Dialog>
-  );
-}
-
-/**
- * Um numero grande com o rotulo embaixo.
- *
- * A escala tipografica do projeto vai ate `text-4xl` e quase nada
- * passava de `text-base`: numero que importa merece corpo, senao a
- * tela inteira tem o mesmo peso e nada salta.
- */
-function Numero({
-  valor,
-  rotulo,
-  tom,
-}: {
-  valor: number;
-  rotulo: string;
-  tom: "danger" | "warn" | "muted";
-}) {
-  const cor =
-    tom === "danger" ? "text-danger" : tom === "warn" ? "text-warn" : "text-ink-2";
-  return (
-    <span className="flex flex-col">
-      <span className={cx("text-2xl font-semibold tabular-nums", cor)}>{valor}</span>
-      <span className="text-2xs uppercase tracking-[0.08em] text-muted">
-        {rotulo}
-        {valor === 1 || rotulo.includes("vence") ? "" : "s"}
-      </span>
-    </span>
   );
 }

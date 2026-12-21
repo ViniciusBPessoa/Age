@@ -321,7 +321,7 @@ export function ReserveTimeDialog({
         {/* 3. SUGESTÕES, como atalho e não como única via. */}
         {validDuration ? (
           <div>
-            <p className="eyebrow mb-2">
+            <p className="text-sm font-semibold text-ink-2 mb-2">
               Ou escolha um horário livre
               {window_.deadline ? " antes do prazo" : ""}
             </p>

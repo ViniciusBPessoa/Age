@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Hanken_Grotesk, Literata } from "next/font/google";
 
 import { Providers } from "@/components/providers";
 import { SCRIPT_DO_TEMA } from "@/lib/tema";
@@ -7,17 +7,24 @@ import { SCRIPT_DO_TEMA } from "@/lib/tema";
 import "./globals.css";
 
 /*
- * Inter pelo `next/font`, não por `<link>` ao Google.
+ * Fontes pelo `next/font`, não por `<link>` ao Google: o arquivo é
+ * baixado no build e servido do nosso domínio. Sem requisição a
+ * terceiro em runtime (§6.2.5) e sem salto de layout.
  *
- * O `next/font` baixa o arquivo no build e serve do nosso domínio: sem
- * requisição a terceiro em runtime (que é dado de navegação vazando
- * para fora, num produto cujo discurso é privacidade — §6.2.5), e sem
- * o salto de layout que uma fonte externa provoca ao chegar depois.
+ * Literata é a voz do Age e os títulos; Hanken Grotesk é todo o resto.
+ * As duas têm os acentos do português; os números tabulares são da
+ * Hanken, que é quem escreve horas.
  */
-const inter = Inter({
+const literata = Literata({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  display: "swap",
+  variable: "--font-literata",
+});
+const hanken = Hanken_Grotesk({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-hanken",
 });
 
 export const metadata: Metadata = {
@@ -28,8 +35,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0c1014" },
-    { media: "(prefers-color-scheme: light)", color: "#f6faff" },
+    { media: "(prefers-color-scheme: dark)", color: "#17201e" },
+    { media: "(prefers-color-scheme: light)", color: "#edf1ee" },
   ],
   // `maximum-scale` deliberadamente ausente: travar o zoom é uma falha
   // de acessibilidade comum em app mobile, e quem precisa ampliar texto
@@ -44,7 +51,11 @@ export default function RootLayout({
   return (
     // `suppressHydrationWarning`: o script abaixo escreve `data-theme`
     // no `<html>` antes do React hidratar, de propósito.
-    <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      className={`${literata.variable} ${hanken.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Aplica o tema escolhido ANTES da primeira pintura. No efeito
             do React, a tela piscava no tema do sistema a cada carga. */}

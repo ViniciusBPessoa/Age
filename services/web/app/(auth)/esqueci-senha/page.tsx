@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button, Field, IconAlert, Input } from "@/components/ui";
+import { Alerta, Button, Field, Input } from "@/components/ui";
 import { RequestFailed, auth } from "@/lib/api-client";
 
 export default function EsqueciSenhaPage() {
@@ -30,7 +30,9 @@ export default function EsqueciSenhaPage() {
       setEnviado(true);
     } catch (err) {
       setError(
-        err instanceof RequestFailed ? err.message : "Não consegui enviar. Tente de novo.",
+        err instanceof RequestFailed
+          ? err.message
+          : "Não consegui enviar. Tente de novo.",
       );
     } finally {
       setBusy(false);
@@ -39,8 +41,10 @@ export default function EsqueciSenhaPage() {
 
   if (enviado) {
     return (
-      <div className="animate-fade-up">
-        <h1 className="text-3xl font-semibold tracking-[-0.025em]">Confira seu e-mail</h1>
+      <div className="animate-fade-in">
+        <h1 className="text-3xl font-semibold tracking-[-0.025em]">
+          Confira seu e-mail
+        </h1>
         <p className="mt-3 text-sm text-muted">
           Se existir uma conta com <strong className="text-ink">{email.trim()}</strong>,
           mandamos um link para criar uma senha nova. Ele vale por 30 minutos e funciona
@@ -62,21 +66,13 @@ export default function EsqueciSenhaPage() {
   }
 
   return (
-    <div className="animate-fade-up">
+    <div className="animate-fade-in">
       <h1 className="text-3xl font-semibold tracking-[-0.025em]">Esqueci a senha</h1>
       <p className="mt-1.5 text-sm text-muted">
         Digite o e-mail da sua conta e mandamos um link para criar outra.
       </p>
 
-      {error ? (
-        <p
-          role="alert"
-          className="mt-6 flex items-start gap-2 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger ring-1 ring-inset ring-danger/25"
-        >
-          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alerta className="mt-6">{error}</Alerta> : null}
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">
         <Field label="E-mail" htmlFor="email">

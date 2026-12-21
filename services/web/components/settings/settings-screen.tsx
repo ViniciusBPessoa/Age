@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
+  Checkbox,
   Badge,
   Button,
   Field,
@@ -73,7 +74,7 @@ const AUTONOMY_LABEL: Record<AutonomyLevel, string> = {
 export function SettingsScreen({ me }: { me: Me }) {
   return (
     <div className="min-h-dvh pb-16 md:pb-0">
-      <PageHeader title="Configurações" width="2xl" />
+      <PageHeader title="Configurações" />
 
       <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 md:px-7">
         <ProfileSection me={me} />
@@ -186,7 +187,7 @@ function ProfileSection({ me }: { me: Me }) {
           </Select>
         </Field>
 
-        <p className="text-xs text-[var(--muted)]">{me.email}</p>
+        <p className="text-xs text-muted">{me.email}</p>
 
         <div className="flex items-center gap-3">
           <Button
@@ -350,9 +351,7 @@ function CredentialsSection() {
                   {providers.data?.find((p) => p.key === credential.provider_key)
                     ?.name ?? credential.provider_key}
                 </span>
-                <span className="text-xs text-[var(--muted)]">
-                  ••••{credential.key_last4}
-                </span>
+                <span className="text-xs text-muted">••••{credential.key_last4}</span>
                 {/* `is_active` vem na API desde sempre e era ignorado
                     aqui, o que produzia uma tela que se contradiz: o
                     painel acima diz "sem precisar de chave própria" e
@@ -515,7 +514,7 @@ function ConnectionsSection() {
             morto seria pior que a ausência honesta. */}
         <Panel className="px-4 py-3">
           <p className="text-sm">Google Calendar e Google Tasks</p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-muted">
             Ainda não nesta versão. A agenda e a lista do Age já fazem tudo o que o
             produto descreve, e quando o Google entrar, o que você criou continua onde
             está.
@@ -549,7 +548,7 @@ function SchedulingSection() {
   if (preferences.isLoading) {
     return (
       <Section title="Agendamento">
-        <p className="text-xs text-[var(--muted)]">
+        <p className="text-xs text-muted">
           <Spinner /> carregando…
         </p>
       </Section>
@@ -671,13 +670,11 @@ function SchedulingSection() {
         </div>
 
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={current.spaced_repetition_enabled}
             onChange={(e) =>
               save.mutate({ spaced_repetition_enabled: e.target.checked })
             }
-            className="h-4 w-4 cursor-pointer accent-brand"
           />
           Revisão espaçada nos planos de estudo
         </label>
@@ -691,15 +688,13 @@ function SchedulingSection() {
             mentir — a pessoa marcaria a caixa e nada apareceria. */}
         {current.show_cost_usd !== undefined ? (
           <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={current.show_cost_usd}
               onChange={(e) => save.mutate({ show_cost_usd: e.target.checked })}
-              className="mt-0.5 h-4 w-4 cursor-pointer accent-brand"
             />
             <span>
               Mostrar custo em dinheiro
-              <span className="mt-0.5 block text-xs text-[var(--muted)]">
+              <span className="mt-0.5 block text-xs text-muted">
                 Desligado, o Relatório e o chat continuam mostrando o consumo em tokens
                 — só o valor em dólar some.
               </span>
@@ -708,15 +703,13 @@ function SchedulingSection() {
         ) : null}
 
         <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={current.private_mode}
             onChange={(e) => save.mutate({ private_mode: e.target.checked })}
-            className="mt-0.5 h-4 w-4 cursor-pointer accent-brand"
           />
           <span>
             Modo privado
-            <span className="mt-0.5 block text-xs text-[var(--muted)]">
+            <span className="mt-0.5 block text-xs text-muted">
               Manda só o necessário ao provedor de LLM: títulos de evento viram
               &ldquo;ocupado&rdquo; (§9.3).
             </span>
@@ -799,7 +792,7 @@ function PrivacyLink() {
     <Section title="Privacidade">
       <Link
         href="/settings/privacy"
-        className="card card-hover group flex items-center gap-3.5 px-4 py-4"
+        className="card group flex items-center gap-3.5 px-4 py-4"
       >
         <span
           aria-hidden

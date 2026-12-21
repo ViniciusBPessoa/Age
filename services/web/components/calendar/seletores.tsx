@@ -9,7 +9,7 @@
 
 "use client";
 
-import { IconCheck, IconLock, IconUnlock, cx } from "@/components/ui";
+import { Estado, IconCheck, Segmented, cx } from "@/components/ui";
 import { CORES_DE_EVENTO, nomeDaCor } from "@/lib/cores-de-evento";
 import type { EventColor, Flexibility } from "@/lib/types";
 
@@ -85,39 +85,17 @@ export function SeletorDeFlex({
   id?: string;
 }) {
   return (
-    <div
+    <Segmented
       id={id}
-      role="radiogroup"
-      aria-label="O Age pode mover este compromisso?"
-      className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-inset ring-line"
-    >
-      {FLEX.map((f) => {
-        const ativo = valor === f.valor;
-        return (
-          <button
-            key={f.valor}
-            type="button"
-            role="radio"
-            aria-checked={ativo}
-            onClick={() => onChange(f.valor)}
-            className={cx(
-              "flex flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
-              ativo ? "bg-surface text-ink shadow-raised" : "text-muted hover:text-ink",
-            )}
-          >
-            <span className="flex items-center gap-1">
-              {f.valor === "fixed" ? (
-                <IconLock className="h-3 w-3" />
-              ) : (
-                <IconUnlock className="h-3 w-3" />
-              )}
-              {f.rotulo}
-            </span>
-            <span className="text-2xs font-normal text-muted">{f.dica}</span>
-          </button>
-        );
-      })}
-    </div>
+      modo="radio"
+      rotulo="O Age pode mover este compromisso?"
+      className="grid w-full grid-cols-3"
+      valor={valor}
+      onChange={onChange}
+      itens={FLEX.map((f) => ({
+        ...f,
+        icone: <Estado tipo={f.valor} className="h-3.5 w-4" />,
+      }))}
+    />
   );
 }

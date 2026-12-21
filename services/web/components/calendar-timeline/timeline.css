@@ -205,8 +205,8 @@
 }
 
 .age-timeline .age-ev-semi {
-  border-left-color: rgb(var(--warn));
-  background: color-mix(in srgb, rgb(var(--warn)) 18%, rgb(var(--surface)));
+  border-left-color: rgb(var(--semi));
+  background: color-mix(in srgb, rgb(var(--semi)) 18%, rgb(var(--surface)));
 }
 
 /* Proposto: hachurado (§8.1). A hachura em si está em `.age-hatch`, em
@@ -376,7 +376,7 @@
   box-shadow: inset 3px 0 0 rgb(var(--fixed));
 }
 .age-timeline .rbc-agenda-view tr.age-ev-semi .rbc-agenda-event-cell {
-  box-shadow: inset 3px 0 0 rgb(var(--warn));
+  box-shadow: inset 3px 0 0 rgb(var(--semi));
 }
 .age-timeline .rbc-agenda-view tr.age-ev-proposed .rbc-agenda-event-cell {
   box-shadow: inset 3px 0 0 rgb(var(--proposed));

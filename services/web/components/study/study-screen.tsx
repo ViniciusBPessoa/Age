@@ -121,7 +121,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
             {/* A pergunta sozinha não diz por que está sendo feita, e
                 o motivo é o que convence alguém a responder: sem a
                 marcação, a estimativa não se recalibra (§5.9.8). */}
-            <h2 className="eyebrow px-1 pb-1">Como foi?</h2>
+            <h2 className="text-sm font-semibold text-ink-2 px-1 pb-1">Como foi?</h2>
             <p className="px-1 pb-2.5 text-xs text-muted">
               Marcar ajusta a estimativa das próximas sessões.
             </p>
@@ -172,7 +172,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
         ) : null}
 
         <section>
-          <h2 className="eyebrow px-1 pb-2">Assuntos</h2>
+          <h2 className="text-sm font-semibold text-ink-2 px-1 pb-2">Assuntos</h2>
 
           {subjects.isError ? (
             <LoadError
@@ -182,10 +182,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
           ) : subjects.isLoading ? (
             <SkeletonList rows={3} />
           ) : (subjects.data?.length ?? 0) === 0 ? (
-            <Empty
-              title="Nenhum plano de estudo ainda."
-              icon={<IconStudy className="h-5 w-5" />}
-            >
+            <Empty title="Nenhum plano de estudo ainda.">
               Peça no chat: &ldquo;preciso estudar cálculo II, prova dia 20&rdquo;. O
               Age decompõe em sessões, respeita pré-requisitos e distribui com revisão
               espaçada.
@@ -238,7 +235,7 @@ function SubjectCard({
   onToggle: () => void;
 }) {
   return (
-    <Panel as="li" hover className="overflow-hidden">
+    <Panel as="li" className="overflow-hidden">
       <button
         onClick={onToggle}
         aria-expanded={expanded}
@@ -308,7 +305,7 @@ function SubjectCard({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="eyebrow">{label}</dt>
+      <dt className="text-sm font-semibold text-ink-2">{label}</dt>
       <dd className="tnum mt-1 text-base font-semibold">{value}</dd>
     </div>
   );

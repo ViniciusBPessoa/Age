@@ -30,6 +30,7 @@ import {
   IconSettings,
   IconStudy,
   IconTasks,
+  NomeDoAge,
   cx,
 } from "@/components/ui";
 import { auth } from "@/lib/api-client";
@@ -92,8 +93,7 @@ export function AppNav({ me }: { me: Me }) {
           href="/chat"
           className="mb-6 flex items-center gap-2.5 rounded-lg px-2 py-1"
         >
-          <Logo />
-          <span className="text-base font-semibold tracking-[-0.02em]">Age</span>
+          <NomeDoAge />
         </Link>
 
         <ul className="flex-1 space-y-1">
@@ -168,7 +168,7 @@ export function AppNav({ me }: { me: Me }) {
           não ficar debaixo da barra de gestos do iOS. */}
       <nav
         aria-label="Áreas do Age"
-        className="glass fixed bottom-0 left-0 right-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed bg-canvas bottom-0 left-0 right-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {AREAS.map(({ href, label, Icon }) => {
           const active = isActive(href);
@@ -187,7 +187,7 @@ export function AppNav({ me }: { me: Me }) {
               <span
                 className={cx(
                   "grid h-7 w-9 place-items-center rounded-lg transition-colors",
-                  active && "bg-brand/12",
+                  active && "bg-brand/15",
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />
@@ -207,7 +207,7 @@ export function AppNav({ me }: { me: Me }) {
           <span
             className={cx(
               "grid h-7 w-9 place-items-center rounded-lg transition-colors",
-              isActive("/settings") && "bg-brand/12",
+              isActive("/settings") && "bg-brand/15",
             )}
           >
             <IconSettings className="h-[18px] w-[18px]" />
@@ -216,41 +216,6 @@ export function AppNav({ me }: { me: Me }) {
         </Link>
       </nav>
     </>
-  );
-}
-
-export function Logo({ className }: { className?: string }) {
-  /*
-   * A marca: o "A" do Age desenhado como um pico, sobre a cor da marca,
-   * o mesmo desenho do ícone da aba (`public/icon.svg`). Antes era a
-   * letra em branco sobre um gradiente azul-roxo, que com a paleta Céu
-   * escura (azul claro) ficava com contraste baixo. `brand-ink` é a cor
-   * calculada para ler sobre `brand` nos dois temas.
-   */
-  return (
-    <span
-      aria-hidden
-      className={cx(
-        "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-brand text-brand-ink shadow-brand",
-        className,
-      )}
-    >
-      <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none">
-        <path
-          d="M9 23 16 9l7 14"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M11.8 18h8.4"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-      </svg>
-    </span>
   );
 }
 
