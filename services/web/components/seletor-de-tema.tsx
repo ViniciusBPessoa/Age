@@ -66,9 +66,8 @@ export function BotaoDeTema({
       aria-label={`Tema: ${atual.rotulo}. Trocar para ${proximo.rotulo.toLowerCase()}.`}
       title={`Tema: ${atual.rotulo}`}
       className={cx(
-        "flex items-center gap-3 rounded-lg text-muted transition-colors hover:bg-surface-2/60 hover:text-ink",
-        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
-        comTexto ? "w-full px-3 py-2 text-xs" : "h-9 w-9 justify-center",
+        "flex items-center gap-3 rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink",
+        comTexto ? "h-9 w-full px-3 text-sm" : "h-10 w-10 justify-center",
         className,
       )}
     >

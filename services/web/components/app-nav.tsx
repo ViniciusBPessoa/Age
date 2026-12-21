@@ -1,16 +1,12 @@
 /**
  * Navegação principal.
  *
- * Coluna à esquerda no desktop, barra inferior no mobile. A barra
- * inferior em vez de um menu hambúrguer porque as seis áreas são usadas
- * em sequência — marcar uma sessão, ver a agenda, voltar ao chat — e
- * esconder isso atrás de dois toques é atrito em cima do caminho mais
- * comum.
+ * Coluna à esquerda a partir de 768px, barra embaixo no celular. São só
+ * palavras: as seis áreas cabem inteiras e legíveis em 360px sem ícone,
+ * e nenhuma fica escondida atrás de um "Mais". Os Ajustes, que não são
+ * parada do dia a dia, ficam no topo de cada tela no celular.
  *
- * O item ativo tem uma BARRA à esquerda, não só fundo mais claro. Fundo
- * sozinho é fraco demais em tema escuro: o olho não acha a página atual
- * numa varredura rápida, que é exatamente o que uma navegação deve
- * responder sem esforço.
+ * A área atual tem peso E sublinhado, não só cor.
  */
 
 "use client";
@@ -46,6 +42,9 @@ const AREAS = [
   { href: "/report", label: "Relatório", Icon: IconReport },
 ] as const;
 
+const ITEM_DE_CONTA =
+  "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink";
+
 export function AppNav({ me }: { me: Me }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -80,44 +79,32 @@ export function AppNav({ me }: { me: Me }) {
     router.replace("/login");
   }
 
-  const initial = (me.name ?? me.email).trim().charAt(0).toUpperCase() || "?";
-
   return (
     <>
-      {/* ---------------- Desktop ---------------- */}
       <nav
         aria-label="Áreas do Age"
-        className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex"
+        className="sticky top-0 hidden h-dvh w-48 shrink-0 flex-col overflow-y-auto px-3 pb-4 pt-7 md:flex lg:w-52"
       >
-        <Link
-          href="/chat"
-          className="mb-6 flex items-center gap-2.5 rounded-lg px-2 py-1"
-        >
+        <Link href="/chat" className="mb-7 w-fit rounded-lg px-3">
           <NomeDoAge />
         </Link>
 
-        <ul className="flex-1 space-y-1">
+        <ul className="flex-1 space-y-0.5">
           {AREAS.map(({ href, label, Icon }) => {
             const active = isActive(href);
             return (
-              <li key={href} className="relative">
-                {active ? (
-                  <span
-                    aria-hidden
-                    className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand"
-                  />
-                ) : null}
+              <li key={href}>
                 <Link
                   href={destino(href)}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150",
+                    "flex h-10 items-center gap-3 rounded-lg px-3 text-base transition-colors",
                     active
-                      ? "bg-surface-2 font-medium text-ink"
-                      : "text-muted hover:bg-surface-2/60 hover:text-ink",
+                      ? "bg-surface-3 font-semibold text-ink"
+                      : "text-ink-2 hover:bg-surface-2 hover:text-ink",
                   )}
                 >
-                  <Icon className={cx("h-[18px] w-[18px]", active && "text-brand")} />
+                  <Icon className="h-[18px] w-[18px]" />
                   {label}
                 </Link>
               </li>
@@ -125,52 +112,35 @@ export function AppNav({ me }: { me: Me }) {
           })}
         </ul>
 
-        <div className="mt-4 space-y-1 border-t border-line pt-3">
-          <ThemeToggle />
+        <div className="mt-6">
+          <p className="truncate px-3 pb-1 text-sm text-muted">
+            {me.name ?? me.email.split("@")[0]}
+          </p>
           <Link
             href="/settings"
             aria-current={isActive("/settings") ? "page" : undefined}
             className={cx(
-              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors",
-              isActive("/settings")
-                ? "bg-surface-2 text-ink"
-                : "text-muted hover:bg-surface-2/60 hover:text-ink",
+              ITEM_DE_CONTA,
+              isActive("/settings") && "bg-surface-3 font-semibold text-ink",
             )}
           >
-            <span
-              aria-hidden
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-ink"
-            >
-              {initial}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-medium text-ink">
-                {me.name ?? me.email.split("@")[0]}
-              </span>
-              <span className="block truncate text-2xs normal-case tracking-normal text-muted">
-                Configurações
-              </span>
-            </span>
-            <IconSettings className="h-3.5 w-3.5 opacity-60" />
+            <IconSettings className="h-[18px] w-[18px]" />
+            Configurações
           </Link>
-          <button
-            onClick={logout}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs text-muted transition-colors hover:bg-surface-2/60 hover:text-ink"
-          >
+          <BotaoDeTema comTexto />
+          <button type="button" onClick={logout} className={ITEM_DE_CONTA}>
             <IconLogout className="h-[18px] w-[18px]" />
             Sair
           </button>
         </div>
       </nav>
 
-      {/* ---------------- Mobile ----------------
-          Barra inferior fixa. `pb-[env(safe-area-inset-bottom)]` para
-          não ficar debaixo da barra de gestos do iOS. */}
+      {/* `env(safe-area-inset-bottom)`: fora da barra de gestos do iOS. */}
       <nav
         aria-label="Áreas do Age"
-        className="fixed bg-canvas bottom-0 left-0 right-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-canvas px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {AREAS.map(({ href, label, Icon }) => {
+        {AREAS.map(({ href, label }) => {
           const active = isActive(href);
           return (
             <Link
@@ -178,52 +148,19 @@ export function AppNav({ me }: { me: Me }) {
               href={destino(href)}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[10px] font-medium transition-colors",
-                active ? "text-brand" : "text-muted",
+                "flex h-[3.25rem] flex-auto items-center justify-center text-xs min-[400px]:text-sm",
+                active ? "font-semibold text-ink" : "text-muted",
               )}
             >
-              {/* O fundo tingido no ativo dá área de toque visível, que
-                  é o que falta numa barra só de cor de texto. */}
               <span
-                className={cx(
-                  "grid h-7 w-9 place-items-center rounded-lg transition-colors",
-                  active && "bg-brand/15",
-                )}
+                className={cx("py-1", active && "shadow-[0_2px_0_rgb(var(--ink))]")}
               >
-                <Icon className="h-[18px] w-[18px]" />
+                {label}
               </span>
-              {label}
             </Link>
           );
         })}
-        <Link
-          href="/settings"
-          aria-current={isActive("/settings") ? "page" : undefined}
-          className={cx(
-            "flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[10px] font-medium transition-colors",
-            isActive("/settings") ? "text-brand" : "text-muted",
-          )}
-        >
-          <span
-            className={cx(
-              "grid h-7 w-9 place-items-center rounded-lg transition-colors",
-              isActive("/settings") && "bg-brand/15",
-            )}
-          >
-            <IconSettings className="h-[18px] w-[18px]" />
-          </span>
-          Ajustes
-        </Link>
       </nav>
     </>
   );
-}
-
-/**
- * Alternador de tema: agora em três estados (sistema, claro, escuro),
- * em `components/seletor-de-tema.tsx`. Este nome fica para quem já o
- * usava aqui.
- */
-function ThemeToggle() {
-  return <BotaoDeTema comTexto />;
 }
