@@ -197,7 +197,7 @@ services/
   ai-worker/    FastAPI + ARQ — LLM e sincronização
 packages/
   age-contracts/  payloads de fila e eventos (compartilhado)
-  age-types/      tipos TS gerados do OpenAPI
+  age-cofre/      a cifra em repouso (compartilhado)
 infra/
   docker-compose.yml, Dockerfiles, init-db.sql, smoke.sh
 ```

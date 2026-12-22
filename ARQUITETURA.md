@@ -253,7 +253,7 @@ Custo assumido: cinco peças a operar (três serviços + Postgres + Redis) e mig
 
 ### 2.5 Estrutura de pastas
 
-Monorepo com três serviços e três pacotes compartilhados. Um repositório porque é uma pessoa mantendo: PR atravessa os três serviços de uma vez, e o contrato entre eles não pode divergir por descuido.
+Monorepo com três serviços e dois pacotes compartilhados. Um repositório porque é uma pessoa mantendo: PR atravessa os três serviços de uma vez, e o contrato entre eles não pode divergir por descuido.
 
 ```
 age/
@@ -261,99 +261,79 @@ age/
 │   ├── core-api/                 # FastAPI · auth, planos, agenda
 │   │   ├── app/
 │   │   │   ├── main.py
-│   │   │   ├── api/              # rotas HTTP (camada fina)
-│   │   │   │   ├── auth.py  conversations.py  plans.py
-│   │   │   │   ├── calendar.py  providers.py  preferences.py
-│   │   │   │   └── streams.py    # SSE: relay do Redis (§2.3.1)
-│   │   │   ├── core/             # config, segurança, DI
-│   │   │   │   ├── config.py  security.py  crypto.py  deps.py
-│   │   │   ├── domain/           # NÚCLEO — sem imports de infra
-│   │   │   │   ├── models.py
+│   │   │   ├── api/              # rotas: autentica, valida, chama e responde
+│   │   │   │   ├── erros.py      # todo erro sai no mesmo formato
+│   │   │   │   └── internal/     # só o worker, com token de serviço (§7.3)
+│   │   │   ├── services/         # casos de uso e transação
+│   │   │   │   ├── conversations/    # gestão, mensagens, turnos, anexos
+│   │   │   │   ├── plan_store.py     # rascunho do modelo vira plano
+│   │   │   │   ├── aprovacao.py  plans.py  propostas.py
+│   │   │   │   └── calendar.py  tasks.py  study.py  routines.py  llm.py …
+│   │   │   ├── repositories/     # todo o SQL, um arquivo por assunto
+│   │   │   ├── domain/           # NÚCLEO: regra pura, sem I/O
 │   │   │   │   ├── scheduler.py      # slots e conflitos
-│   │   │   │   ├── plan_diff.py      # proposta de mudanças
-│   │   │   │   ├── plan_executor.py  # aplicação + reversão
-│   │   │   │   └── policy.py         # regras do usuário
-│   │   │   ├── ports/
-│   │   │   │   └── calendar.py   # CalendarProvider
-│   │   │   ├── adapters/calendar/
-│   │   │   │   ├── registry.py
-│   │   │   │   ├── local.py      # LocalCalendar (default, §3.2.1)
-│   │   │   │   ├── google.py  caldav.py  in_memory.py
-│   │   │   ├── repositories/
-│   │   │   └── jobs/             # enfileiramento (produtor)
+│   │   │   │   ├── plan_draft.py  plan_diff.py  plan_executor.py
+│   │   │   │   └── planner.py  routines.py
+│   │   │   ├── ports/            # CalendarProvider, TaskProvider
+│   │   │   ├── adapters/         # calendar/, tasks/, email/
+│   │   │   ├── core/             # config, segurança, sessão do banco, limites
+│   │   │   └── jobs/             # rotação da chave, OpenAPI para o web
 │   │   ├── alembic/              # migrations do schema `core`
-│   │   └── tests/
-│   │       ├── contract/  unit/  integration/  security/
+│   │   └── tests/                # contract/ unit/ integration/ security/
 │   │
-│   ├── ai-worker/                # FastAPI + ARQ · LLM e sync
+│   ├── ai-worker/                # FastAPI + ARQ · LLM
 │   │   ├── app/
-│   │   │   ├── main.py           # só /internal/.../cancel + health
+│   │   │   ├── main.py           # /internal/llm, cancelamento e health
 │   │   │   ├── worker.py         # consumidor da fila
-│   │   │   ├── domain/           # NÚCLEO
-│   │   │   │   ├── orchestrator.py   # laço de conversa
-│   │   │   │   ├── history.py        # normalize_for (§3.1.3)
-│   │   │   │   ├── planner.py        # decomposição de estudo
-│   │   │   │   └── tools/            # definições das tools
-│   │   │   ├── ports/
-│   │   │   │   └── llm.py        # LLMProvider, ModelCapabilities
+│   │   │   ├── tasks/            # os casos de uso daqui: run_turn, título
+│   │   │   ├── repositories/     # SQL: lê `core`, escreve `ai` (§2.3.2)
+│   │   │   ├── domain/           # NÚCLEO: orquestrador, histórico, tools/
+│   │   │   ├── ports/llm.py      # LLMProvider, ModelCapabilities
 │   │   │   ├── adapters/llm/
-│   │   │   │   ├── registry.py
-│   │   │   │   ├── openai_compatible.py  # base: OpenAI + DeepSeek
-│   │   │   │   ├── deepseek.py  openai.py
-│   │   │   │   ├── gemini.py             # tradução completa
-│   │   │   │   ├── anthropic.py  ollama.py
-│   │   │   │   ├── tool_emulator.py
-│   │   │   │   └── mock.py
-│   │   │   ├── tasks/            # run_turn, sync_calendar, expire_plans,
-│   │   │   │                     # title_conversation, purge_conversations
-│   │   │   ├── calendar_read.py  # usa os adaptadores em modo leitura
 │   │   │   └── publishers.py     # escreve no Redis Stream
 │   │   ├── alembic/              # migrations do schema `ai`
-│   │   └── tests/
-│   │       ├── contract/         # suíte de LLM + troca N×N
-│   │       └── unit/  integration/
+│   │   └── tests/                # contract/ unit/ security/
 │   │
 │   └── web/                      # Next.js 15 (App Router)
 │       ├── app/
-│       │   ├── (auth)/login/  register/
-│       │   ├── (app)/
-│       │   │   ├── layout.tsx    # shell: nav + timeline (Server)
-│       │   │   ├── chat/[id]/page.tsx
-│       │   │   ├── calendar/page.tsx
-│       │   │   ├── study/page.tsx
-│       │   │   └── settings/page.tsx
-│       │   └── api/[...path]/route.ts   # BFF — só repasse (§2.4.1)
+│       │   ├── (auth)/  (app)/
+│       │   └── api/[...path]/route.ts   # BFF: só repasse (§2.4.1)
 │       ├── components/
-│       │   ├── chat/             # "use client"
-│       │   ├── conversation-list/ # sidebar, busca, lixeira
-│       │   ├── plan-review/      # "use client"
+│       │   ├── chat/             # a tela, um hook por assunto e as peças
+│       │   ├── calendar/         # idem, para a agenda
 │       │   ├── calendar-timeline/  # encapsula a lib (§2.4)
-│       │   └── ui/
-│       ├── lib/
-│       │   ├── api-client.ts     # tipos gerados do OpenAPI
-│       │   └── sse.ts            # fetch + ReadableStream (§7.1)
-│       └── tests/                # Vitest + Playwright
+│       │   ├── plan-review/  settings/  tasks/ …
+│       │   └── ui/               # primitivas (DESIGN.md)
+│       ├── lib/                  # api-client, sse, tipos com nome de gente
+│       └── tests/
+│           └── api/              # tipos gerados do OpenAPI e a conferência
 │
 ├── packages/
-│   ├── age-contracts/            # Python: payloads de fila e eventos
-│   │   └── src/age_contracts/    # Pydantic versionado, usado pelos dois
-│   ├── age-cofre/                # Python: a cifra em repouso (§4.3)
-│   └── age-types/                # TS: tipos gerados do OpenAPI
+│   ├── age-contracts/            # payloads de fila, eventos, token de serviço
+│   └── age-cofre/                # a cifra em repouso (§4.3)
 │
-├── infra/
-│   ├── docker-compose.yml        # 3 serviços + postgres + redis
-│   ├── Dockerfile.core-api  Dockerfile.ai-worker  Dockerfile.web
-│   └── init-db.sql               # schemas core/ai + GRANTs (§2.3.2)
-├── Makefile                      # up, test, migrate, gen-types
+├── infra/                        # composes, Dockerfiles, Caddy, smokes
+├── age.ps1  Makefile             # up, test, migrate, gen-types
 └── ARQUITETURA.md
 ```
 
-Três observações sobre esta estrutura:
+**As setas entre camadas**, iguais nos dois serviços de backend:
+
+```
+api ──► services ──► domain
+            │
+            ├──► repositories        (SQL)
+            └──► ports ◄── adapters  (mundo externo)
+```
+
+`tests/test_architecture.py`, em cada serviço, quebra a CI quando um import vai contra a seta: rota com SQL ou repositório, serviço que conhece FastAPI, domínio que conhece banco. No worker os casos de uso são os jobs, em `tasks/`. `mypy` confere os tipos de `domain`, `ports`, `repositories` e casos de uso.
+
+Quatro observações sobre esta estrutura:
 
 - **`domain/` aparece nos dois serviços de backend, sem sobreposição.** `core-api` tem Scheduler, PlanDiff, PlanExecutor e Policy; `ai-worker` tem Orchestrator, Planner e history. Cada peça vive onde é executada — nada é duplicado. O que é comum (entidades `Event`, `DiffItem`) está em `age-contracts`.
 - **`age-contracts` é intencionalmente pequeno**: só o que atravessa a fronteira entre os serviços, isto é, payloads da fila, eventos e a forma do token de serviço. Se começar a crescer, é sinal de que a linha de corte entre os serviços está no lugar errado.
 - **`age-cofre` é a cifra, e mais nada.** O core-api cifra a chave de API e o worker a decifra, então os dois precisam do mesmo código. Eram duas cópias idênticas, mantidas em acordo por um teste. O pacote não conhece configuração nem banco: a chave chega por parâmetro, pelo `crypto.py` de cada serviço, e o vetor fixo de `test_cofre_compativel.py` continua rodando nos dois.
-- **`age-types` é gerado**, não escrito: `make gen-types` lê o OpenAPI do `core-api` e produz os tipos TypeScript. Assinatura de endpoint não pode divergir entre back e front sem o build quebrar.
+- **Os tipos do web são conferidos contra a API pelo compilador.** `.\age.ps1 gen-types` tira o OpenAPI do código (sem servidor no ar: em produção `/openapi.json` nem existe) e gera `services/web/tests/api/gerada.ts`. As telas usam os nomes de `lib/types.ts`, e `confere.ts` faz o `tsc` falhar se um campo não existir na API, faltar ou tiver outro tipo. Um teste do core-api falha se o OpenAPI versionado envelhecer.
 
 ---
 

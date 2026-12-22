@@ -1448,7 +1448,18 @@ por item; as provas e o detalhe de cada falha ficam no `SEGURANCA.md`.
 
 **Fase 3 · Organização**
 
+- [x] Retrato de 113 respostas da API gravado antes de mover código
+- [x] `core-api` em camadas: nenhuma rota com SQL, tudo em `repositories/`
+- [x] `run_turn` dividido (835 → 477 linhas), com o SQL do worker à parte
+- [x] Web: conversa, agenda, proposta, Configurações e primitivas divididas
 - [x] Cofre em `packages/age-cofre` (adiantado para a troca de chave)
+- [x] Erros num formato só; tipos do web conferidos contra o OpenAPI
+- [x] Regras de camada como teste nos dois serviços, e `mypy`
+
+Defeitos antigos achados no caminho e corrigidos, cada um no seu commit:
+reuso de refresh token detectado e não punido, PDF que não contava no
+tamanho do histórico, proposta remarcada duas vezes que andava três horas,
+e a busca repetida por proposta nova.
 
 A migration `0017_registro_com_aprovacao` ainda não foi aplicada nos dados
 de uso: `.\age.ps1 prod` aplica ao subir, depois de um `.\age.ps1 backup`.
