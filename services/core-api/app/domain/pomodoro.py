@@ -1,0 +1,162 @@
+"""O dia, como o Pomodoro o lê, e quanto tempo de foco vale na conclusão.
+
+Regra pura do contrato de ARQUITETURA.md §7.4.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, time
+from enum import StrEnum
+from zoneinfo import ZoneInfo
+
+from app.domain.planner import PlannedSession, SessionKind
+from app.ports.calendar import Event
+from app.ports.tasks import Task
+
+UM_DIA = 24 * 60 * 60
+
+
+class TipoDeItem(StrEnum):
+    SESSAO = "sessao_estudo"
+    EVENTO = "evento"
+    TAREFA = "tarefa"
+
+
+@dataclass(frozen=True)
+class Sessao:
+    id: str
+    assunto: str
+    topico: str
+    kind: str
+    parte: int
+    de_partes: int
+    status: str
+    inicio: datetime
+    fim: datetime
+    event_ref: str | None
+
+    @property
+    def titulo(self) -> str:
+        return PlannedSession(
+            topic_name=self.topico,
+            kind=SessionKind(self.kind),
+            start=self.inicio,
+            end=self.fim,
+            part=self.parte,
+            of_parts=self.de_partes,
+        ).title(self.assunto)
+
+
+@dataclass(frozen=True)
+class Item:
+    """Um item do contrato. O que não se aplica ao tipo é `None`."""
+
+    id: str
+    tipo: TipoDeItem
+    titulo: str
+    inicio: datetime | None = None
+    fim: datetime | None = None
+    prazo: datetime | None = None
+    duracao_prevista_min: int | None = None
+    concluido: bool | None = None
+
+
+def _e_a_mesma(sessao: Sessao, evento: Event) -> bool:
+    """O evento é o bloco desta sessão?
+
+    O vínculo gravado decide. Sem ele, vale o bloco que o Age criou no
+    mesmo horário e com o tópico no título: só o horário esconderia um
+    compromisso que coincidiu.
+    """
+    if sessao.event_ref is not None:
+        return sessao.event_ref == evento.id
+    return (
+        evento.source == "age"
+        and (evento.start, evento.end) == (sessao.inicio, sessao.fim)
+        and sessao.topico.strip().casefold() in evento.title.casefold()
+    )
+
+
+def montar_itens(
+    eventos: Iterable[Event],
+    sessoes: Iterable[Sessao],
+    tarefas: Iterable[Task],
+    tz: ZoneInfo,
+) -> list[Item]:
+    """Cada compromisso uma vez só, em ordem de horário; tarefas no fim.
+
+    A sessão com vínculo segue o evento dela: o horário é o da agenda, e
+    se o bloco saiu da agenda ou do período, a sessão sai junto.
+    """
+    soltos = list(eventos)
+    itens: list[Item] = []
+
+    for sessao in sessoes:
+        bloco = next((e for e in soltos if _e_a_mesma(sessao, e)), None)
+        if bloco is None and sessao.event_ref is not None:
+            continue
+        if bloco is not None:
+            soltos.remove(bloco)
+        inicio = bloco.start if bloco else sessao.inicio
+        fim = bloco.end if bloco else sessao.fim
+        itens.append(
+            Item(
+                id=sessao.id,
+                tipo=TipoDeItem.SESSAO,
+                titulo=bloco.title if bloco else sessao.titulo,
+                inicio=inicio.astimezone(tz),
+                fim=fim.astimezone(tz),
+                duracao_prevista_min=_minutos(inicio, fim),
+                concluido=sessao.status == "done",
+            )
+        )
+
+    itens += [
+        Item(
+            id=e.id or "",
+            tipo=TipoDeItem.EVENTO,
+            titulo=e.title,
+            inicio=e.start.astimezone(tz),
+            fim=e.end.astimezone(tz),
+            # "1440 minutos" para um feriado não é duração de nada.
+            duracao_prevista_min=None if e.all_day else _minutos(e.start, e.end),
+        )
+        for e in soltos
+    ]
+    itens.sort(key=lambda i: (i.inicio is None, i.inicio, i.titulo))
+
+    return itens + [
+        Item(
+            id=t.id or "",
+            tipo=TipoDeItem.TAREFA,
+            titulo=t.title,
+            prazo=prazo_de(t, tz),
+            duracao_prevista_min=t.estimated_min,
+            concluido=t.is_done,
+        )
+        for t in tarefas
+    ]
+
+
+def prazo_de(tarefa: Task, tz: ZoneInfo) -> datetime | None:
+    """Prazo só com dia vale até o fim dele, no fuso da conta."""
+    if tarefa.due_at is not None:
+        return tarefa.due_at.astimezone(tz)
+    if tarefa.due_date is not None:
+        return datetime.combine(tarefa.due_date, time(23, 59, 59), tzinfo=tz)
+    return None
+
+
+def _minutos(inicio: datetime, fim: datetime) -> int:
+    return round((fim - inicio).total_seconds() / 60)
+
+
+def minutos_reais(soma_dos_focos: int, segundos_reais: int | None) -> int | None:
+    """O tempo que a conclusão registra: o MAIOR dos dois, nunca a soma.
+
+    São duas medidas da mesma coisa. `None` se ninguém mediu nada.
+    """
+    segundos = min(max(soma_dos_focos, segundos_reais or 0), UM_DIA)
+    return max(1, round(segundos / 60)) if segundos else None

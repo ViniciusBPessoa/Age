@@ -59,6 +59,7 @@ class ProgressOut(BaseModel):
     topics_total: int
     topics_completed: int
     completion: float
+    focused_min: int
 
 
 class MarkSessionIn(BaseModel):
@@ -174,6 +175,7 @@ async def get_subject(
         topics_total=progress.topics_total,
         topics_completed=progress.topics_completed,
         completion=round(progress.completion, 3),
+        focused_min=round(progress.focused.total_seconds() / 60),
     )
 
 

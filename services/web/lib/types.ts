@@ -240,6 +240,8 @@ export interface Task {
   is_overdue: boolean;
   reserved: Reserved[];
   reserved_minutes: number;
+  /** Medido pelo Pomodoro (§7.4). */
+  focused_minutes: number;
   provider_name: string | null;
   /** §3.3.2: campos que o provedor não guardou. A UI mostra no item. */
   dropped_fields: string[];
@@ -457,6 +459,7 @@ export interface SubjectProgress {
   topics_total: number;
   topics_completed: number;
   completion: number;
+  focused_min: number;
 }
 
 /** §8.1 "marcação rápida": sessão que passou e não foi marcada. */
@@ -469,6 +472,8 @@ export interface PendingSession {
   kind: string;
   part: number | null;
   of_parts: number | null;
+  /** Medido pelo Pomodoro nesta sessão (§7.4). */
+  focused_min: number;
 }
 
 // ---------------------------------------------------------------
@@ -563,6 +568,21 @@ export interface Preferences {
 }
 
 // ---------------------------------------------------------------
+// Pomodoro (§7.4)
+// ---------------------------------------------------------------
+export interface PomodoroConnection {
+  connected: boolean;
+  created_at: string | null;
+  last_used_at: string | null;
+}
+
+/** A única vez em que o token chega ao navegador. */
+export interface PomodoroToken {
+  token: string;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------
 // Privacidade (§6.2.5, §9.6)
 // ---------------------------------------------------------------
 /**
@@ -587,6 +607,7 @@ export interface ExportCounts {
   routines: number;
   study_subjects: number;
   plans: number;
+  focus_sessions: number;
 }
 
 export interface DeletionPreview {
@@ -620,6 +641,7 @@ export interface PeriodReport {
   study_completion: number;
   routines: Adherence[];
   events_total: number;
+  focus_minutes: number;
   patterns: string[];
   summary_text: string;
 }

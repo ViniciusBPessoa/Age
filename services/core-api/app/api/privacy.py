@@ -61,6 +61,7 @@ class ExportCounts(BaseModel):
     routines: int
     study_subjects: int
     plans: int
+    focus_sessions: int
 
 
 class DeletionPreviewOut(BaseModel):

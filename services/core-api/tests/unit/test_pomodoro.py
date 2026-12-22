@@ -1,0 +1,105 @@
+"""O dia que o Pomodoro lê e o tempo que a conclusão registra (§7.4)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app.domain.pomodoro import Sessao, TipoDeItem, minutos_reais, montar_itens
+from app.ports.calendar import Event
+from app.ports.tasks import Task
+
+SP = ZoneInfo("America/Sao_Paulo")
+DUAS = datetime(2027, 1, 15, 17, tzinfo=UTC)  # 14h em São Paulo
+UMA_HORA = timedelta(hours=1)
+
+
+def _evento(id_="e1", inicio=DUAS, title="Cálculo II: Integrais", **kw) -> Event:
+    kw.setdefault("source", "age")
+    return Event(
+        id=id_, calendar_id="c", title=title, start=inicio, end=inicio + UMA_HORA, **kw
+    )
+
+
+SESSAO = Sessao(
+    id="s1",
+    assunto="Cálculo II",
+    topico="Integrais",
+    kind="study",
+    parte=1,
+    de_partes=1,
+    status="planned",
+    inicio=DUAS,
+    fim=DUAS + UMA_HORA,
+    event_ref="e1",
+)
+
+
+def _tipos(eventos, sessoes) -> list[tuple[str, str]]:
+    return [(i.tipo.value, i.id) for i in montar_itens(eventos, sessoes, [], SP)]
+
+
+@pytest.mark.parametrize("ref", ["e1", None])
+def test_sessao_e_o_evento_dela_aparecem_uma_vez_so(ref) -> None:
+    assert _tipos([_evento()], [replace(SESSAO, event_ref=ref)]) == [
+        ("sessao_estudo", "s1")
+    ]
+
+
+@pytest.mark.parametrize(
+    "outro",
+    [
+        _evento(title="Dentista"),
+        _evento(source=None),
+        _evento(inicio=DUAS + timedelta(minutes=30)),
+    ],
+    ids=["outro título", "não é do Age", "outro horário"],
+)
+def test_compromisso_que_so_coincide_nao_some(outro) -> None:
+    tipos = _tipos([outro], [replace(SESSAO, event_ref=None)])
+    assert sorted(tipos) == [("evento", "e1"), ("sessao_estudo", "s1")]
+
+
+def test_sessao_segue_o_evento_que_foi_movido() -> None:
+    movido = _evento(inicio=DUAS + timedelta(days=1), title="Integrais na biblioteca")
+    (item,) = montar_itens([movido], [SESSAO], [], SP)
+    assert item.titulo == "Integrais na biblioteca"
+    assert item.inicio is not None
+    assert item.inicio.isoformat() == "2027-01-16T14:00:00-03:00"
+
+
+def test_sessao_sai_junto_com_o_evento_que_saiu_da_agenda() -> None:
+    assert _tipos([], [SESSAO]) == []
+
+
+def test_o_que_nao_se_aplica_vem_vazio() -> None:
+    feriado = _evento("dia", all_day=True, title="Feriado")
+    tarefa = Task(id="t1", list_id="l", title="Lista 3", due_date=date(2027, 1, 15))
+    evento, item = montar_itens([feriado], [], [tarefa], SP)
+    assert (evento.prazo, evento.concluido, evento.duracao_prevista_min) == (None,) * 3
+    assert (item.inicio, item.fim, item.duracao_prevista_min) == (None,) * 3
+    assert item.tipo is TipoDeItem.TAREFA
+    # Prazo só com dia vale até o fim dele, no fuso da conta.
+    assert item.prazo is not None
+    assert item.prazo.isoformat() == "2027-01-15T23:59:59-03:00"
+
+
+@pytest.mark.parametrize(
+    ("focos", "informado", "minutos"),
+    [
+        (1500, 1500, 25),  # as duas medidas da mesma coisa: nunca 50
+        (3000, 1500, 50),
+        (1500, 3000, 50),
+        (1500, None, 25),
+        (0, 1500, 25),
+        (0, 20, 1),
+        (0, 0, None),
+        (0, None, None),
+        (10**9, None, 1440),
+    ],
+)
+def test_vale_o_maior_e_nunca_a_soma(focos, informado, minutos) -> None:
+    assert minutos_reais(focos, informado) == minutos

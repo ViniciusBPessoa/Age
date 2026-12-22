@@ -12,7 +12,7 @@ from app.repositories.resultado import linhas_afetadas
 
 
 async def contagens(db: AsyncSession, user_id: UUID) -> Row:
-    """Conversas, mensagens, eventos, tarefas, rotinas, assuntos, planos."""
+    """Conversas, mensagens, eventos, tarefas, rotinas, assuntos, planos, focos."""
     row = (
         await db.execute(
             text(
@@ -31,7 +31,9 @@ async def contagens(db: AsyncSession, user_id: UUID) -> Row:
                      WHERE user_id = :uid AND ended_at IS NULL),
                   (SELECT count(*) FROM core.study_subjects
                      WHERE user_id = :uid),
-                  (SELECT count(*) FROM core.plans WHERE user_id = :uid)
+                  (SELECT count(*) FROM core.plans WHERE user_id = :uid),
+                  (SELECT count(*) FROM core.focus_sessions
+                     WHERE user_id = :uid)
                 """
             ),
             {"uid": str(user_id)},
@@ -182,6 +184,32 @@ async def estudo(db: AsyncSession, user_id: UUID) -> Sequence[Row]:
     return rows.all()
 
 
+async def focos(db: AsyncSession, user_id: UUID) -> Sequence[Row]:
+    rows = await db.execute(
+        text(
+            """
+            SELECT f.item_kind, COALESCE(tp.name, lt.title, le.title),
+                   f.started_at, f.ended_at, f.seconds, f.completed
+            FROM core.focus_sessions f
+            LEFT JOIN core.study_sessions s
+                   ON f.item_kind = 'sessao_estudo' AND s.id::text = f.item_id
+                  AND s.user_id = f.user_id
+            LEFT JOIN core.study_topics tp ON tp.id = s.topic_id
+            LEFT JOIN core.local_tasks lt
+                   ON f.item_kind = 'tarefa' AND lt.id::text = f.item_id
+                  AND lt.user_id = f.user_id
+            LEFT JOIN core.local_events le
+                   ON f.item_kind = 'evento' AND le.id::text = f.item_id
+                  AND le.user_id = f.user_id
+            WHERE f.user_id = :uid
+            ORDER BY f.started_at, f.id
+            """
+        ),
+        {"uid": str(user_id)},
+    )
+    return rows.all()
+
+
 async def apagar_conversas(db: AsyncSession, user_id: UUID) -> int:
     result = await db.execute(
         text(
@@ -199,6 +227,10 @@ async def apagar_conversas(db: AsyncSession, user_id: UUID) -> int:
 async def encerrar_conta(db: AsyncSession, user_id: UUID) -> None:
     await db.execute(
         text("UPDATE core.users SET deleted_at = now() WHERE id = :uid"),
+        {"uid": str(user_id)},
+    )
+    await db.execute(
+        text("DELETE FROM core.pomodoro_tokens WHERE user_id = :uid"),
         {"uid": str(user_id)},
     )
     # Revoga as sessões na hora: a conta está encerrada do ponto de

@@ -72,6 +72,7 @@ class TaskOut(BaseModel):
     # O que faz esta rota diferente de um to-do qualquer (§5.9.5).
     reserved: list[ReservedOut]
     reserved_minutes: int
+    focused_minutes: int
     provider_name: str | None
     # Campos que o provedor não guarda (§3.3.2). A UI mostra isso no
     # item, não só na tela de conexão: o usuário precisa saber ao olhar
@@ -164,6 +165,7 @@ def _to_out(entry) -> TaskOut:
             for b in entry.reserved
         ],
         reserved_minutes=entry.reserved_minutes,
+        focused_minutes=entry.focused_minutes,
         provider_name=entry.provider_name,
         dropped_fields=list(task.dropped_fields),
     )

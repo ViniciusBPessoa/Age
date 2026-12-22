@@ -320,6 +320,84 @@
     "title": "CalendarOut",
     "type": "object"
    },
+   "ConcluidoOut": {
+    "properties": {
+     "concluido": {
+      "default": true,
+      "title": "Concluido",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoDeItem"
+     }
+    },
+    "required": [
+     "id",
+     "tipo"
+    ],
+    "title": "ConcluidoOut",
+    "type": "object"
+   },
+   "ConcluirIn": {
+    "properties": {
+     "segundos_reais": {
+      "anyOf": [
+       {
+        "maximum": 86400.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Segundos Reais"
+     }
+    },
+    "title": "ConcluirIn",
+    "type": "object"
+   },
+   "ConexaoOut": {
+    "properties": {
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     }
+    },
+    "required": [
+     "connected"
+    ],
+    "title": "ConexaoOut",
+    "type": "object"
+   },
    "ConversationList": {
     "properties": {
      "items": {
@@ -1169,6 +1247,10 @@
       "title": "Events",
       "type": "integer"
      },
+     "focus_sessions": {
+      "title": "Focus Sessions",
+      "type": "integer"
+     },
      "messages": {
       "title": "Messages",
       "type": "integer"
@@ -1197,7 +1279,8 @@
      "tasks",
      "routines",
      "study_subjects",
-     "plans"
+     "plans",
+     "focus_sessions"
     ],
     "title": "ExportCounts",
     "type": "object"
@@ -1386,6 +1469,74 @@
      "summary_text"
     ],
     "title": "ExternalChangesOut",
+    "type": "object"
+   },
+   "FocoIn": {
+    "properties": {
+     "completo": {
+      "title": "Completo",
+      "type": "boolean"
+     },
+     "fim": {
+      "format": "date-time",
+      "title": "Fim",
+      "type": "string"
+     },
+     "inicio": {
+      "format": "date-time",
+      "title": "Inicio",
+      "type": "string"
+     },
+     "item_id": {
+      "anyOf": [
+       {
+        "maxLength": 255,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Item Id"
+     },
+     "item_tipo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TipoDeItem"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "segundos": {
+      "maximum": 86400.0,
+      "minimum": 0.0,
+      "title": "Segundos",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "inicio",
+     "fim",
+     "segundos",
+     "completo"
+    ],
+    "title": "FocoIn",
+    "type": "object"
+   },
+   "FocoOut": {
+    "properties": {
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "FocoOut",
     "type": "object"
    },
    "FonteOut": {
@@ -1592,6 +1743,91 @@
     "title": "ItemFalhou",
     "type": "object"
    },
+   "ItemOut": {
+    "properties": {
+     "concluido": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Concluido"
+     },
+     "duracao_prevista_min": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duracao Prevista Min"
+     },
+     "fim": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fim"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "inicio": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Inicio"
+     },
+     "prazo": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prazo"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoDeItem"
+     },
+     "titulo": {
+      "title": "Titulo",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "tipo",
+     "titulo",
+     "inicio",
+     "fim",
+     "prazo",
+     "duracao_prevista_min",
+     "concluido"
+    ],
+    "title": "ItemOut",
+    "type": "object"
+   },
    "ItemRescheduleIn": {
     "description": "Novo horário para um item ainda não aplicado.",
     "properties": {
@@ -1611,6 +1847,32 @@
      "end"
     ],
     "title": "ItemRescheduleIn",
+    "type": "object"
+   },
+   "ItensOut": {
+    "properties": {
+     "fuso": {
+      "title": "Fuso",
+      "type": "string"
+     },
+     "itens": {
+      "items": {
+       "$ref": "#/components/schemas/ItemOut"
+      },
+      "title": "Itens",
+      "type": "array"
+     },
+     "usuario": {
+      "title": "Usuario",
+      "type": "string"
+     }
+    },
+    "required": [
+     "usuario",
+     "fuso",
+     "itens"
+    ],
+    "title": "ItensOut",
     "type": "object"
    },
    "KeySourceOut": {
@@ -2707,6 +2969,10 @@
       ],
       "title": "Deadline"
      },
+     "focused_min": {
+      "title": "Focused Min",
+      "type": "integer"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -2756,7 +3022,8 @@
      "sessions_skipped",
      "topics_total",
      "topics_completed",
-     "completion"
+     "completion",
+     "focused_min"
     ],
     "title": "ProgressOut",
     "type": "object"
@@ -2875,6 +3142,10 @@
       "title": "Events Total",
       "type": "integer"
      },
+     "focus_minutes": {
+      "title": "Focus Minutes",
+      "type": "integer"
+     },
      "patterns": {
       "items": {
        "type": "string"
@@ -2939,6 +3210,7 @@
      "study_completion",
      "routines",
      "events_total",
+     "focus_minutes",
      "patterns",
      "summary_text"
     ],
@@ -3682,6 +3954,10 @@
       ],
       "title": "Estimated Min"
      },
+     "focused_minutes": {
+      "title": "Focused Minutes",
+      "type": "integer"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -3786,6 +4062,7 @@
      "is_overdue",
      "reserved",
      "reserved_minutes",
+     "focused_minutes",
      "provider_name",
      "dropped_fields"
     ],
@@ -3903,6 +4180,35 @@
      }
     },
     "title": "TaskPatchIn",
+    "type": "object"
+   },
+   "TipoDeItem": {
+    "enum": [
+     "sessao_estudo",
+     "evento",
+     "tarefa"
+    ],
+    "title": "TipoDeItem",
+    "type": "string"
+   },
+   "TokenOut": {
+    "description": "A única vez em que o token aparece.",
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "created_at"
+    ],
+    "title": "TokenOut",
     "type": "object"
    },
    "TokenResponse": {
@@ -4606,6 +4912,178 @@
      }
     },
     "summary": "Root"
+   }
+  },
+  "/api/integracoes/pomodoro/v1/focos/{foco_id}": {
+   "put": {
+    "operationId": "registrar_foco_api_integracoes_pomodoro_v1_focos__foco_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "foco_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Foco Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FocoIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FocoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Registrar Foco",
+    "tags": [
+     "integracoes"
+    ]
+   }
+  },
+  "/api/integracoes/pomodoro/v1/itens": {
+   "get": {
+    "operationId": "itens_api_integracoes_pomodoro_v1_itens_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "inicio",
+      "required": true,
+      "schema": {
+       "format": "date-time",
+       "title": "Inicio",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "fim",
+      "required": true,
+      "schema": {
+       "format": "date-time",
+       "title": "Fim",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItensOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Itens",
+    "tags": [
+     "integracoes"
+    ]
+   }
+  },
+  "/api/integracoes/pomodoro/v1/itens/{tipo}/{item_id}/concluir": {
+   "post": {
+    "operationId": "concluir_api_integracoes_pomodoro_v1_itens__tipo___item_id__concluir_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tipo",
+      "required": true,
+      "schema": {
+       "enum": [
+        "sessao_estudo",
+        "tarefa"
+       ],
+       "title": "Tipo",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "maxLength": 255,
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConcluirIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConcluidoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Concluir",
+    "tags": [
+     "integracoes"
+    ]
    }
   },
   "/api/v1/attachments": {
@@ -6852,6 +7330,58 @@
     "summary": "Undo",
     "tags": [
      "plans"
+    ]
+   }
+  },
+  "/api/v1/pomodoro/connection": {
+   "delete": {
+    "operationId": "desconectar_api_v1_pomodoro_connection_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Desconectar",
+    "tags": [
+     "pomodoro"
+    ]
+   },
+   "get": {
+    "operationId": "ver_conexao_api_v1_pomodoro_connection_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConexaoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Ver Conexao",
+    "tags": [
+     "pomodoro"
+    ]
+   },
+   "post": {
+    "operationId": "conectar_api_v1_pomodoro_connection_post",
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Conectar",
+    "tags": [
+     "pomodoro"
     ]
    }
   },

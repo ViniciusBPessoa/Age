@@ -23,6 +23,7 @@ from app.domain.routines import (
 )
 from app.ports.calendar import Flexibility
 from app.repositories import routines as repo
+from app.repositories.pomodoro import segundos_no_periodo
 from app.repositories.routines import (
     ExternalChange,
     acknowledge_external_changes,
@@ -92,6 +93,9 @@ class PeriodReport:
     # recebê-lo de novo em cada chamador — e para ninguém esquecer de
     # passar e voltar a imprimir UTC.
     timezone_name: str = "America/Sao_Paulo"
+    # Medido pelo Pomodoro, em qualquer item ou em nenhum. Não entra na
+    # conta do estudo: a sessão concluída já traz o tempo dela.
+    focus_minutes: int = 0
 
     @property
     def has_anything(self) -> bool:
@@ -99,6 +103,7 @@ class PeriodReport:
             self.study.planned > 0
             or any(a.planned > 0 for a in self.routines)
             or self.events_total > 0
+            or self.focus_minutes > 0
         )
 
 
@@ -144,6 +149,8 @@ async def period_report(
         timezone_name=timezone_name,
     )
 
+    focado = await segundos_no_periodo(db, user_id, period_start, period_end)
+
     return PeriodReport(
         period_start=period_start,
         period_end=period_end,
@@ -151,6 +158,7 @@ async def period_report(
         routines=tuple(adherences),
         events_total=events_total,
         patterns=tuple(patterns),
+        focus_minutes=round(focado / 60),
         timezone_name=timezone_name,
     )
 
@@ -238,6 +246,9 @@ def describe_report(report: PeriodReport) -> str:
 
     if report.events_total:
         lines.append(f"Agenda      {report.events_total} compromissos")
+
+    if report.focus_minutes:
+        lines.append(f"Foco        {report.focus_minutes / 60:.1f}h no Pomodoro")
 
     if report.patterns:
         lines.append("")

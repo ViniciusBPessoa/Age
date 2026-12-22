@@ -436,6 +436,7 @@ class ReportOut(BaseModel):
     study_completion: float
     routines: list[AdherenceOut]
     events_total: int
+    focus_minutes: int
     patterns: list[str]
     summary_text: str
 
@@ -481,6 +482,7 @@ async def report_period(
         study_completion=round(data.study.completion, 3),
         routines=[_adherence_out(a) for a in data.routines],
         events_total=data.events_total,
+        focus_minutes=data.focus_minutes,
         patterns=list(data.patterns),
         summary_text=routines.describe_report(data),
     )

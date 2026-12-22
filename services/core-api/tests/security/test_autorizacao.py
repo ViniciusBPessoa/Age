@@ -65,6 +65,7 @@ def _corpo(**campos) -> Alheia:
 
 _SEM_CORPO = Alheia()
 V1 = "/api/v1"
+POMODORO = "/api/integracoes/pomodoro/v1"
 
 ROTAS: dict[str, object] = {
     "GET /": PUBLICA,
@@ -189,6 +190,22 @@ ROTAS: dict[str, object] = {
     f"GET {V1}/turns/{{turn_id}}/stream": _SEM_CORPO,
     f"GET {V1}/turns/{{turn_id}}": _SEM_CORPO,
     f"POST {V1}/turns/{{turn_id}}/cancel": _SEM_CORPO,
+    # --- Pomodoro: a tela, e o contrato com o token dele, em nome de B ---
+    f"GET {V1}/pomodoro/connection": PROPRIA,
+    f"POST {V1}/pomodoro/connection": PROPRIA,
+    f"DELETE {V1}/pomodoro/connection": PROPRIA,
+    f"GET {POMODORO}/itens": PROPRIA,
+    f"PUT {POMODORO}/focos/{{foco_id}}": Alheia(
+        corpo=lambda i: {
+            "item_id": i["session_id"],
+            "item_tipo": "sessao_estudo",
+            "inicio": HORARIO["start"],
+            "fim": HORARIO["end"],
+            "segundos": 60,
+            "completo": True,
+        }
+    ),
+    f"POST {POMODORO}/itens/{{tipo}}/{{item_id}}/concluir": _corpo(segundos_reais=60),
     # Diagnóstico, sem dado de ninguém. Não existe em produção:
     # `test_echo_nao_existe_em_producao`.
     f"POST {V1}/echo": PUBLICA,
@@ -335,6 +352,19 @@ def fila_parada(monkeypatch):
     monkeypatch.setattr("app.services.conversations.mensagens.get_arq", _arq)
 
 
+async def _credenciais(c, auth: dict, uid: str) -> Callable[[str], dict[str, str]]:
+    """O que B usa em cada rota: o login, o token do worker ou o do Pomodoro."""
+    r = await c.post(f"{V1}/pomodoro/connection", headers=auth)
+    pomodoro = {"Authorization": f"Bearer {r.json()['token']}"}
+
+    def escolhe(rota: str) -> dict[str, str]:
+        if "/internal/" in rota:
+            return _interno(uid)
+        return pomodoro if POMODORO in rota else auth
+
+    return escolhe
+
+
 def _interno(uid: str) -> dict[str, str]:
     token = jwt.encode(
         claims_de_servico(emissor=AI_WORKER, destino=CORE_API, user_id=uuid.UUID(uid)),
@@ -427,6 +457,8 @@ async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     i["session_id"] = await banco.um(
         i["user_id"], "SELECT id FROM core.study_sessions LIMIT 1"
     )
+    # O contrato do Pomodoro chama de `item_id`; aqui, a sessão de estudo.
+    i["foco_id"] = str(uuid.uuid4())
     i["login_session_id"] = await banco.um(
         i["user_id"], "SELECT id FROM core.sessions LIMIT 1"
     )
@@ -484,6 +516,8 @@ def _pedido(rota: str, tipo: Alheia, ids: dict[str, str]) -> tuple[str, str, dic
     do_caminho = dict(ids)
     if "/auth/" in caminho:
         do_caminho["session_id"] = ids["login_session_id"]
+    if POMODORO in caminho:
+        do_caminho |= {"tipo": "sessao_estudo", "item_id": ids["session_id"]}
     kw: dict = {}
     if tipo.corpo:
         kw["json"] = tipo.corpo(ids)
@@ -509,6 +543,7 @@ async def test_ids_de_outra_conta_nao_valem_em_rota_nenhuma(
         auth_a, auth_b = await _conta(c), await _conta(c)
         a = await _povoa(c, auth_a, banco)
         b = await _povoa(c, auth_b, banco)
+        credencial = await _credenciais(c, auth_b, b["user_id"])
         antes = await banco.tudo_de(a["user_id"])
         assert MARCA in json.dumps(antes)
 
@@ -516,7 +551,7 @@ async def test_ids_de_outra_conta_nao_valem_em_rota_nenhuma(
         for rota, tipo in ROTAS.items():
             if not isinstance(tipo, Alheia):
                 continue
-            auth = _interno(b["user_id"]) if "/internal/" in rota else auth_b
+            auth = credencial(rota)
             respostas = []
             for ids in (a, {k: str(uuid.uuid4()) for k in a}):
                 metodo, url, kw = _pedido(rota, tipo, ids)
@@ -553,17 +588,14 @@ async def test_nenhuma_leitura_de_b_traz_algo_de_a(banco, fila_parada) -> None:
         query = {**JANELA, "duration_min": 30, "from": JANELA["start"]}
         query["to"] = JANELA["end"]
         query["q"] = MARCA
+        query |= {"inicio": JANELA["start"], "fim": JANELA["end"]}
+        credencial = await _credenciais(c, auth_b, id_b)
         lidas = 0
         for rota, tipo in ROTAS.items():
             metodo, caminho = rota.split(" ")
             if metodo != "GET" or tipo != PROPRIA:
                 continue
-            interna = caminho.startswith("/internal/")
-            r = await c.get(
-                caminho,
-                params=query,
-                headers=_interno(id_b) if interna else auth_b,
-            )
+            r = await c.get(caminho, params=query, headers=credencial(rota))
             assert r.status_code == 200, f"{rota}: {r.text}"
             assert MARCA not in r.text, rota
             assert not [k for k, v in a.items() if v in r.text], rota

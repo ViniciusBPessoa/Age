@@ -20,9 +20,9 @@ o banco.
   IS NULL`, e quem não mudar linha nenhuma perdeu a corrida;
 - expira em `password_reset_ttl_seconds` (30 min);
 - pedir de novo invalida os links anteriores ainda não usados;
-- usado, derruba TODAS as sessões da conta. Quem pede reset costuma
-  suspeitar que alguém entrou, e trocar a senha sem expulsar esse
-  alguém não resolveria nada.
+- usado, derruba TODAS as sessões da conta e revoga o token do
+  Pomodoro. Quem pede reset costuma suspeitar que alguém entrou, e
+  trocar a senha sem expulsar esse alguém não resolveria nada.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from app.core.config import get_settings
 from app.core.db import system_session, user_session
 from app.core.security import hash_password, hash_token, new_opaque_token
 from app.repositories import accounts as repo
+from app.repositories import pomodoro
 
 log = logging.getLogger("core-api.auth")
 
@@ -115,6 +116,7 @@ async def reset_password(token: str, new_password: str) -> UUID:
             raise ResetError
 
         await repo.revogar_todas(db, user_id, now, "password_reset")
+        await pomodoro.revogar(db, user_id)
 
     log.info("senha redefinida por link user=%s, sessoes revogadas", user_id)
     return user_id

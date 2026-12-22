@@ -97,6 +97,8 @@ export type Conferidos = [
   Verdade<Confere<T.Adherence, Schemas["AdherenceOut"]>>,
   Verdade<Confere<T.RoutinePreview, Schemas["PreviewOut"]>>,
   Verdade<Confere<T.Preferences, Schemas["PreferencesOut"]>>,
+  Verdade<Confere<T.PomodoroConnection, Schemas["ConexaoOut"]>>,
+  Verdade<Confere<T.PomodoroToken, Schemas["TokenOut"]>>,
   Verdade<Confere<T.PrivacyLimits, Schemas["LimitsOut"]>>,
   Verdade<Confere<T.ExportCounts, Schemas["ExportCounts"]>>,
   Verdade<Confere<T.DeletionPreview, Schemas["DeletionPreviewOut"]>>,

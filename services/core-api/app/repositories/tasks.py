@@ -74,6 +74,8 @@ class TaskWithContext:
     ref_kind: str
     reserved: tuple[ReservedBlock, ...] = ()
     provider_name: str | None = None
+    # O que o Pomodoro mediu nesta tarefa (§7.4).
+    focused_minutes: int = 0
 
     @property
     def has_reserved_time(self) -> bool:
@@ -111,6 +113,7 @@ async def read_tasks(
     everything = local + shadow
 
     links = await _read_links(db, user_id)
+    focado = await _minutos_focados(db, user_id)
     out: list[TaskWithContext] = []
     for entry in everything:
         reserved = links.get((entry.ref_kind, entry.task.id or ""), ())
@@ -122,6 +125,7 @@ async def read_tasks(
                 ref_kind=entry.ref_kind,
                 reserved=reserved,
                 provider_name=entry.provider_name,
+                focused_minutes=focado.get(entry.task.id or "", 0),
             )
         )
 
@@ -271,6 +275,21 @@ async def _read_shadow(
             )
         )
     return out
+
+
+async def _minutos_focados(db: AsyncSession, user_id: UUID) -> dict[str, int]:
+    rows = await db.execute(
+        text(
+            """
+            SELECT item_id, round(sum(seconds) / 60.0)::integer
+            FROM core.focus_sessions
+            WHERE user_id = :uid AND item_kind = 'tarefa'
+            GROUP BY item_id
+            """
+        ),
+        {"uid": str(user_id)},
+    )
+    return {r[0]: r[1] for r in rows.all()}
 
 
 async def _read_links(

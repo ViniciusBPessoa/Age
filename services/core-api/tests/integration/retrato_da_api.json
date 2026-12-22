@@ -1296,6 +1296,7 @@
    "is_overdue": false,
    "reserved": [],
    "reserved_minutes": 0,
+   "focused_minutes": 0,
    "provider_name": "Lista do Age",
    "dropped_fields": []
   }
@@ -1320,6 +1321,7 @@
    "is_overdue": false,
    "reserved": [],
    "reserved_minutes": 0,
+   "focused_minutes": 0,
    "provider_name": "Lista do Age",
    "dropped_fields": []
   }
@@ -1353,6 +1355,7 @@
     "is_overdue": false,
     "reserved": [],
     "reserved_minutes": 0,
+    "focused_minutes": 0,
     "provider_name": "Lista do Age",
     "dropped_fields": []
    },
@@ -1373,6 +1376,7 @@
     "is_overdue": false,
     "reserved": [],
     "reserved_minutes": 0,
+    "focused_minutes": 0,
     "provider_name": "Lista do Age",
     "dropped_fields": []
    }
@@ -1524,6 +1528,7 @@
       }
      ],
      "reserved_minutes": 60,
+     "focused_minutes": 0,
      "provider_name": "Lista do Age",
      "dropped_fields": []
     }
@@ -1596,6 +1601,7 @@
      }
     ],
     "reserved_minutes": 60,
+    "focused_minutes": 0,
     "provider_name": "Lista do Age",
     "dropped_fields": []
    }
@@ -1704,7 +1710,8 @@
    "sessions_skipped": 0,
    "topics_total": 2,
    "topics_completed": 0,
-   "completion": 0.0
+   "completion": 0.0,
+   "focused_min": 0
   }
  },
  {
@@ -2197,6 +2204,7 @@
     }
    ],
    "events_total": 3,
+   "focus_minutes": 0,
    "patterns": [],
    "summary_text": "Período de 09/01 a 19/01:\n\nsegredo-da- 10 planejadas · 0 feitas\nAgenda      3 compromissos"
   }
@@ -2565,7 +2573,8 @@
     "tasks": 0,
     "routines": 0,
     "study_subjects": 0,
-    "plans": 0
+    "plans": 0,
+    "focus_sessions": 0
    },
    "will_preserve": [
     "3 eventos na sua agenda",
@@ -2596,7 +2605,8 @@
     "tasks": 1,
     "routines": 0,
     "study_subjects": 2,
-    "plans": 2
+    "plans": 2,
+    "focus_sessions": 0
    },
    "will_preserve": [],
    "limits": {
@@ -2860,6 +2870,7 @@
      ]
     }
    ],
+   "focus": [],
    "limits": {
     "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
     "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar."

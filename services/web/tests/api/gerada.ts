@@ -21,6 +21,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integracoes/pomodoro/v1/focos/{foco_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Registrar Foco */
+        put: operations["registrar_foco_api_integracoes_pomodoro_v1_focos__foco_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integracoes/pomodoro/v1/itens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Itens */
+        get: operations["itens_api_integracoes_pomodoro_v1_itens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integracoes/pomodoro/v1/itens/{tipo}/{item_id}/concluir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Concluir */
+        post: operations["concluir_api_integracoes_pomodoro_v1_itens__tipo___item_id__concluir_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments": {
         parameters: {
             query?: never;
@@ -958,6 +1009,25 @@ export interface paths {
          */
         post: operations["undo_api_v1_plans__plan_id__undo_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pomodoro/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Conexao */
+        get: operations["ver_conexao_api_v1_pomodoro_connection_get"];
+        put?: never;
+        /** Conectar */
+        post: operations["conectar_api_v1_pomodoro_connection_post"];
+        /** Desconectar */
+        delete: operations["desconectar_api_v1_pomodoro_connection_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2254,6 +2324,31 @@ export interface components {
             /** Writable */
             writable: boolean;
         };
+        /** ConcluidoOut */
+        ConcluidoOut: {
+            /**
+             * Concluido
+             * @default true
+             */
+            concluido: boolean;
+            /** Id */
+            id: string;
+            tipo: components["schemas"]["TipoDeItem"];
+        };
+        /** ConcluirIn */
+        ConcluirIn: {
+            /** Segundos Reais */
+            segundos_reais?: number | null;
+        };
+        /** ConexaoOut */
+        ConexaoOut: {
+            /** Connected */
+            connected: boolean;
+            /** Created At */
+            created_at?: string | null;
+            /** Last Used At */
+            last_used_at?: string | null;
+        };
         /** ConversationList */
         ConversationList: {
             /** Items */
@@ -2562,6 +2657,8 @@ export interface components {
             conversations: number;
             /** Events */
             events: number;
+            /** Focus Sessions */
+            focus_sessions: number;
             /** Messages */
             messages: number;
             /** Plans */
@@ -2634,6 +2731,34 @@ export interface components {
             conflict_count: number;
             /** Summary Text */
             summary_text: string;
+        };
+        /** FocoIn */
+        FocoIn: {
+            /** Completo */
+            completo: boolean;
+            /**
+             * Fim
+             * Format: date-time
+             */
+            fim: string;
+            /**
+             * Inicio
+             * Format: date-time
+             */
+            inicio: string;
+            /** Item Id */
+            item_id?: string | null;
+            item_tipo?: components["schemas"]["TipoDeItem"] | null;
+            /** Segundos */
+            segundos: number;
+        };
+        /** FocoOut */
+        FocoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * FonteOut
@@ -2719,6 +2844,24 @@ export interface components {
              */
             item_id: string;
         };
+        /** ItemOut */
+        ItemOut: {
+            /** Concluido */
+            concluido: boolean | null;
+            /** Duracao Prevista Min */
+            duracao_prevista_min: number | null;
+            /** Fim */
+            fim: string | null;
+            /** Id */
+            id: string;
+            /** Inicio */
+            inicio: string | null;
+            /** Prazo */
+            prazo: string | null;
+            tipo: components["schemas"]["TipoDeItem"];
+            /** Titulo */
+            titulo: string;
+        };
         /**
          * ItemRescheduleIn
          * @description Novo horário para um item ainda não aplicado.
@@ -2734,6 +2877,15 @@ export interface components {
              * Format: date-time
              */
             start: string;
+        };
+        /** ItensOut */
+        ItensOut: {
+            /** Fuso */
+            fuso: string;
+            /** Itens */
+            itens: components["schemas"]["ItemOut"][];
+            /** Usuario */
+            usuario: string;
         };
         /**
          * KeySourceOut
@@ -3089,6 +3241,8 @@ export interface components {
             completion: number;
             /** Deadline */
             deadline: string | null;
+            /** Focused Min */
+            focused_min: number;
             /** Name */
             name: string;
             /** Sessions Done */
@@ -3160,6 +3314,8 @@ export interface components {
         ReportOut: {
             /** Events Total */
             events_total: number;
+            /** Focus Minutes */
+            focus_minutes: number;
             /** Patterns */
             patterns: string[];
             /**
@@ -3431,6 +3587,8 @@ export interface components {
             due_date: string | null;
             /** Estimated Min */
             estimated_min: number | null;
+            /** Focused Minutes */
+            focused_minutes: number;
             /** Id */
             id: string;
             /** Is Overdue */
@@ -3476,6 +3634,24 @@ export interface components {
             priority?: ("low" | "normal" | "high" | "urgent") | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * TipoDeItem
+         * @enum {string}
+         */
+        TipoDeItem: "sessao_estudo" | "evento" | "tarefa";
+        /**
+         * TokenOut
+         * @description A única vez em que o token aparece.
+         */
+        TokenOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Token */
+            token: string;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -3717,6 +3893,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    registrar_foco_api_integracoes_pomodoro_v1_focos__foco_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                foco_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    itens_api_integracoes_pomodoro_v1_itens_get: {
+        parameters: {
+            query: {
+                inicio: string;
+                fim: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItensOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    concluir_api_integracoes_pomodoro_v1_itens__tipo___item_id__concluir_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tipo: "sessao_estudo" | "tarefa";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConcluirIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConcluidoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5279,6 +5558,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    ver_conexao_api_v1_pomodoro_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConexaoOut"];
+                };
+            };
+        };
+    };
+    conectar_api_v1_pomodoro_connection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+        };
+    };
+    desconectar_api_v1_pomodoro_connection_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

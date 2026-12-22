@@ -50,6 +50,8 @@ class SubjectProgress:
     sessions_skipped: int
     topics_total: int
     topics_completed: int
+    # O que o Pomodoro mediu. `total_done` é o registrado ao concluir.
+    focused: timedelta = timedelta(0)
 
     @property
     def completion(self) -> float:
@@ -213,9 +215,19 @@ async def mark_session(
         await db.execute(
             text(
                 """
-                UPDATE core.study_sessions
+                UPDATE core.study_sessions AS s
                 SET status = :status,
-                    actual_min = COALESCE(:actual, actual_min),
+                    -- Quem conclui sem dizer o tempo, mas focou nela no
+                    -- Pomodoro, já o mediu (§7.4). O informado vence.
+                    actual_min = COALESCE(
+                        CAST(:actual AS integer), actual_min,
+                        CASE WHEN :status = 'done' THEN
+                          (SELECT NULLIF(round(sum(f.seconds) / 60.0)::integer, 0)
+                           FROM core.focus_sessions f
+                           WHERE f.user_id = :uid
+                             AND f.item_kind = 'sessao_estudo'
+                             AND f.item_id = s.id::text)
+                        END),
                     difficulty_rating = COALESCE(:diff, difficulty_rating),
                     notes = COALESCE(:notes, notes),
                     recorded_at = now()
@@ -430,7 +442,13 @@ async def subject_progress(
                   (SELECT count(*) FROM core.study_topics tt
                    WHERE tt.subject_id = s.id),
                   (SELECT count(*) FROM core.study_topics tt
-                   WHERE tt.subject_id = s.id AND tt.status = 'completed')
+                   WHERE tt.subject_id = s.id AND tt.status = 'completed'),
+                  (SELECT COALESCE(sum(f.seconds), 0)::bigint
+                   FROM core.focus_sessions f
+                   JOIN core.study_sessions ss ON ss.id::text = f.item_id
+                   JOIN core.study_topics tt ON tt.id = ss.topic_id
+                   WHERE f.user_id = :uid AND f.item_kind = 'sessao_estudo'
+                     AND tt.subject_id = s.id)
                 FROM core.study_subjects s
                 WHERE s.id = :sid AND s.user_id = :uid
                 """
@@ -453,6 +471,7 @@ async def subject_progress(
         sessions_skipped=row[5] or 0,
         topics_total=row[7] or 0,
         topics_completed=row[8] or 0,
+        focused=timedelta(seconds=row[9]),
     )
 
 
@@ -504,7 +523,11 @@ async def pending_sessions(
         text(
             """
             SELECT s.id, t.name, sub.name, s.scheduled_start,
-                   s.scheduled_end, s.kind, s.part, s.of_parts
+                   s.scheduled_end, s.kind, s.part, s.of_parts,
+                   (SELECT COALESCE(round(sum(f.seconds) / 60.0), 0)::integer
+                    FROM core.focus_sessions f
+                    WHERE f.user_id = :uid AND f.item_kind = 'sessao_estudo'
+                      AND f.item_id = s.id::text)
             FROM core.study_sessions s
             JOIN core.study_topics t ON t.id = s.topic_id
             JOIN core.study_subjects sub ON sub.id = t.subject_id
@@ -527,6 +550,7 @@ async def pending_sessions(
             "kind": r[5],
             "part": r[6],
             "of_parts": r[7],
+            "focused_min": r[8],
         }
         for r in rows.all()
     ]

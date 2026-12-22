@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     max_concurrent_turns: int = 3
     max_concurrent_streams: int = 10
     rate_limit_upload_per_user: str = "30/300"
+    # O Pomodoro lê o dia de tempos em tempos e manda um foco a cada
+    # ciclo. Dois por segundo sobra até para reenviar o que juntou offline.
+    rate_limit_pomodoro_per_token: str = "120/60"
 
     # Teto da instância para valores em dinheiro. `false` esconde o
     # custo de TODA conta, inclusive das que têm `show_cost_usd`

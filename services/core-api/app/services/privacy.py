@@ -47,6 +47,7 @@ class Contagens:
     routines: int
     study_subjects: int
     plans: int
+    focus_sessions: int
 
 
 async def contar(db: AsyncSession, user_id: UUID) -> Contagens:
@@ -61,11 +62,14 @@ class Previa:
 
 
 def _ficam(counts: Contagens) -> list[str]:
-    return [
+    ficam = [
         f"{counts.events} eventos na sua agenda",
         f"{counts.tasks} tarefas",
         f"{counts.routines} rotinas",
     ]
+    if counts.focus_sessions:
+        ficam.append(f"{counts.focus_sessions} registros de foco do Pomodoro")
+    return ficam
 
 
 async def previa_da_exclusao(db: AsyncSession, user_id: UUID, escopo: str) -> Previa:
@@ -76,7 +80,13 @@ async def previa_da_exclusao(db: AsyncSession, user_id: UUID, escopo: str) -> Pr
     if escopo == "history":
         return Previa(
             apaga=replace(
-                counts, events=0, tasks=0, routines=0, study_subjects=0, plans=0
+                counts,
+                events=0,
+                tasks=0,
+                routines=0,
+                study_subjects=0,
+                plans=0,
+                focus_sessions=0,
             ),
             preserva=[
                 *_ficam(counts),
@@ -105,6 +115,7 @@ async def exportar(db: AsyncSession, user_id: UUID) -> dict:
         "tasks": [],
         "routines": [],
         "study": [],
+        "focus": [],
         "limits": {
             "llm": LIMIT_LLM,
             "backup": LIMIT_BACKUP,
@@ -196,6 +207,18 @@ async def exportar(db: AsyncSession, user_id: UUID) -> dict:
             "topics": r[3],
         }
         for r in study
+    ]
+
+    out["focus"] = [
+        {
+            "item_type": r[0],
+            "item_title": r[1],
+            "start": r[2].isoformat(),
+            "end": r[3].isoformat(),
+            "seconds": r[4],
+            "completed": r[5],
+        }
+        for r in await repo.focos(db, user_id)
     ]
 
     return out

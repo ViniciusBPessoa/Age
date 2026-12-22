@@ -60,6 +60,7 @@ function tarefa(over: Partial<Task> = {}): Task {
     is_overdue: false,
     reserved: [],
     reserved_minutes: 0,
+    focused_minutes: 0,
     provider_name: null,
     dropped_fields: [],
     ...over,
