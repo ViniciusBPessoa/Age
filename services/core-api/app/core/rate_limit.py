@@ -23,17 +23,19 @@ ser uma unidade: entre contar e registrar, duas requisições paralelas
 leriam a mesma contagem e as duas passariam. `pipeline(transaction=True)`
 embala num `MULTI/EXEC`, que o Redis executa sem intercalar.
 
-**Falha do Redis não fecha a porta.** Se o Redis cair, `allow()` devolve
-permissão em vez de erro: o rate limit é uma salvaguarda, e transformar
-a queda dele em indisponibilidade do login seria trocar um risco por uma
-falha garantida. A decisão é registrada em log — perder o limite em
-silêncio é o que não serve.
+**Falha do Redis não fecha a porta, nem a escancara.** Se o Redis cair, o
+login continua funcionando, e o limite passa a ser contado na memória
+deste processo. É pior que o Redis (cada processo conta o seu, e um
+reinício zera), mas força bruta continua barrada. A queda é registrada em
+log.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 
 from fastapi import HTTPException, status
@@ -70,6 +72,60 @@ class Verdict:
     retry_after: int
 
 
+# ---------------------------------------------------------------
+# Reserva local, para quando o Redis está fora
+# ---------------------------------------------------------------
+# Quantos sujeitos cabem na memória. Passou disso, sai o que está parado
+# há mais tempo: quem varia o sujeito para encher a tabela não consegue
+# derrubar o processo.
+_MAXIMO_LOCAL = 20_000
+_local: OrderedDict[str, deque[int]] = OrderedDict()
+
+# Cada tentativa num Redis morto custa segundos, e um login faz várias.
+_ESPERA_PELO_REDIS = 1.0
+_PAUSA_APOS_QUEDA = 10.0
+_queda: tuple[object, float] | None = None
+
+
+def _redis_em_pausa(redis: object) -> bool:
+    return (
+        _queda is not None and _queda[0] is redis and time.monotonic() < _queda[1]
+    )
+
+
+def _registra_queda(redis: object) -> None:
+    global _queda
+    _queda = (redis, time.monotonic() + _PAUSA_APOS_QUEDA)
+
+
+def _allow_local(key: str, limit: Limit, now_ms: int) -> Verdict:
+    """A mesma janela deslizante, sem Redis."""
+    janela = limit.seconds * 1000
+    marcas = _local.pop(key, None)
+    if marcas is None:
+        # Uma a mais que o limite basta para decidir; o resto é memória
+        # que o atacante controlaria.
+        marcas = deque(maxlen=limit.times + 1)
+    _local[key] = marcas
+    while len(_local) > _MAXIMO_LOCAL:
+        _local.popitem(last=False)
+
+    while marcas and marcas[0] <= now_ms - janela:
+        marcas.popleft()
+    usadas = len(marcas)
+    marcas.append(now_ms)
+    if usadas < limit.times:
+        return Verdict(
+            allowed=True, remaining=limit.times - usadas - 1, retry_after=0
+        )
+    restante = (marcas[0] + janela - now_ms + 999) // 1000
+    return Verdict(
+        allowed=False,
+        remaining=0,
+        retry_after=max(1, min(limit.seconds, restante)),
+    )
+
+
 async def allow(bucket: str, subject: str, limit: Limit) -> Verdict:
     """Registra uma tentativa e diz se ela cabe no limite.
 
@@ -93,8 +149,11 @@ async def allow(bucket: str, subject: str, limit: Limit) -> Verdict:
     window_ms = limit.seconds * 1000
     cutoff = now_ms - window_ms
 
+    redis = get_redis()
+    if _redis_em_pausa(redis):
+        return _allow_local(key, limit, now_ms)
+
     try:
-        redis = get_redis()
         pipe = redis.pipeline(transaction=True)
         pipe.zremrangebyscore(key, 0, cutoff)
         pipe.zcard(key)
@@ -106,17 +165,18 @@ async def allow(bucket: str, subject: str, limit: Limit) -> Verdict:
         # Para o `Retry-After`: quando bloqueado, o que libera vaga é a
         # tentativa mais ANTIGA da janela sair dela.
         pipe.zrange(key, 0, 0, withscores=True)
-        _, used, _, _, oldest = await pipe.execute()
+        async with asyncio.timeout(_ESPERA_PELO_REDIS):
+            _, used, _, _, oldest = await pipe.execute()
     except Exception as exc:
-        # Ver o docstring do módulo: salvaguarda indisponível não vira
-        # porta fechada, mas também não vira silêncio.
+        _registra_queda(redis)
         log.error(
-            "rate limit indisponível (bucket=%s); liberando: %s: %s",
+            "rate limit indisponível no Redis (bucket=%s); contando na "
+            "memória deste processo: %s: %s",
             bucket,
             type(exc).__name__,
             exc,
         )
-        return Verdict(allowed=True, remaining=limit.times, retry_after=0)
+        return _allow_local(key, limit, now_ms)
 
     # `used` é a contagem ANTES do `zadd` desta tentativa, então a
     # tentativa atual é a de número `used + 1`.
@@ -143,9 +203,16 @@ async def reset(bucket: str, subject: str) -> None:
     testar a conta) bloqueariam como se fossem ataque. Quem acertou a
     senha provou que não é força bruta.
     """
+    key = f"rl:{bucket}:{subject}"
+    _local.pop(key, None)
+    redis = get_redis()
+    if _redis_em_pausa(redis):
+        return
     try:
-        await get_redis().delete(f"rl:{bucket}:{subject}")
+        async with asyncio.timeout(_ESPERA_PELO_REDIS):
+            await redis.delete(key)
     except Exception as exc:
+        _registra_queda(redis)
         log.warning("falha ao limpar rate limit %s/%s: %s", bucket, subject, exc)
 
 
