@@ -277,6 +277,20 @@ type Ctx = { params: Promise<{ path: string[] }> };
 export async function GET(req: NextRequest, ctx: Ctx) {
   return proxy(req, (await ctx.params).path);
 }
+/**
+ * HEAD responde aqui mesmo, sem falar com o core-api.
+ *
+ * Sem este export, o Next atende HEAD chamando o `GET`. No stream isso
+ * significaria abrir uma conexão SSE para uma resposta que não tem
+ * corpo; nas outras rotas, um GET que promove rascunho ou drena turno.
+ * Nada no Age usa HEAD em `/api`.
+ */
+export function HEAD() {
+  return new Response(null, {
+    status: 405,
+    headers: { Allow: "GET, POST, PATCH, PUT, DELETE" },
+  });
+}
 export async function POST(req: NextRequest, ctx: Ctx) {
   return proxy(req, (await ctx.params).path);
 }
