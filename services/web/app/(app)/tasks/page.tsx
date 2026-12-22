@@ -6,7 +6,12 @@ import type { Me } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function TasksPage() {
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { nova, tarefa } = await searchParams;
   let me: Me;
   try {
     me = await apiGet<Me>("/auth/me");
@@ -15,5 +20,9 @@ export default async function TasksPage() {
     throw err;
   }
 
-  return <TasksScreen timezone={me.timezone} />;
+  const pedido =
+    nova || tarefa
+      ? { nova: nova === "1", tarefa: typeof tarefa === "string" ? tarefa : undefined }
+      : undefined;
+  return <TasksScreen timezone={me.timezone} pedido={pedido} />;
 }

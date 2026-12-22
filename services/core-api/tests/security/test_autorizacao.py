@@ -94,6 +94,7 @@ ROTAS: dict[str, object] = {
     # --- agenda ---
     f"GET {V1}/calendar/calendars": PROPRIA,
     f"GET {V1}/calendar/events": PROPRIA,
+    f"GET {V1}/calendar/events/search": PROPRIA,
     f"POST {V1}/calendar/events": Alheia(
         corpo=lambda i: {"title": "x", "calendar_id": i["calendar_id"], **HORARIO}
     ),
@@ -551,6 +552,7 @@ async def test_nenhuma_leitura_de_b_traz_algo_de_a(banco, fila_parada) -> None:
         id_b = (await c.get(f"{V1}/auth/me", headers=auth_b)).json()["id"]
         query = {**JANELA, "duration_min": 30, "from": JANELA["start"]}
         query["to"] = JANELA["end"]
+        query["q"] = MARCA
         lidas = 0
         for rota, tipo in ROTAS.items():
             metodo, caminho = rota.split(" ")

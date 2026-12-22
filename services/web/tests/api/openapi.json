@@ -5075,6 +5075,63 @@
     ]
    }
   },
+  "/api/v1/calendar/events/search": {
+   "get": {
+    "description": "Eventos pelo título, em qualquer data (a paleta de busca).",
+    "operationId": "search_events_api_v1_calendar_events_search_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "minLength": 2,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 8,
+       "maximum": 20,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search Events",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
   "/api/v1/calendar/events/{event_id}": {
    "delete": {
     "operationId": "delete_event_api_v1_calendar_events__event_id__delete",

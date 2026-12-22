@@ -39,6 +39,7 @@ import { RequestFailed, api } from "@/lib/api-client";
 import { mensagemDeFalha, versoesVistas } from "@/lib/resultado-do-apply";
 import { guardarAgrupamentoTarefas, lerAgrupamentoTarefas } from "@/lib/ultimo-lugar";
 import { duration, range } from "@/lib/format";
+import { usePedido } from "@/lib/pedido";
 import type {
   ApplyResult,
   Plan,
@@ -51,7 +52,19 @@ import type {
 
 type GroupBy = "due" | "list" | "priority" | "horario" | "tema";
 
-export function TasksScreen({ timezone }: { timezone: string }) {
+/** O que a busca pediu para abrir (`lib/pedido.ts`). */
+export interface PedidoDeTarefas {
+  nova?: boolean;
+  tarefa?: string;
+}
+
+export function TasksScreen({
+  timezone,
+  pedido,
+}: {
+  timezone: string;
+  pedido?: PedidoDeTarefas;
+}) {
   const queryClient = useQueryClient();
   const [groupBy, setGroupByState] = useState<GroupBy>("due");
   /* Guarda quem está FECHADO, não quem está aberto: grupo novo (sessão
@@ -87,6 +100,26 @@ export function TasksScreen({ timezone }: { timezone: string }) {
   const [reserving, setReserving] = useState<Task | null>(null);
   const [editando, setEditando] = useState<Task | null>(null);
   const [creating, setCreating] = useState(false);
+  async function abrirTarefa(id: string) {
+    try {
+      const todas = await queryClient.fetchQuery({
+        queryKey: ["tasks", "todas"],
+        queryFn: () => api.get<Task[]>("/tasks", { status: "all" }),
+        staleTime: 30_000,
+      });
+      const achada = todas.find((t) => t.id === id);
+      if (achada) setEditando(achada);
+      else setApplyError("Essa tarefa não existe mais.");
+    } catch (err) {
+      setApplyError(
+        err instanceof RequestFailed ? err.message : "Não consegui abrir essa tarefa.",
+      );
+    }
+  }
+  usePedido(pedido, ({ nova, tarefa }) => {
+    if (nova) setCreating(true);
+    if (tarefa) void abrirTarefa(tarefa);
+  });
   // O plano que a reserva acabou de gerar, à espera de aprovação. Vive
   // aqui e não no diálogo porque o diálogo fecha: a revisão tem de
   // continuar na tela depois dele (§5.8 — nada entra sem aprovação, e

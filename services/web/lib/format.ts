@@ -39,6 +39,25 @@ export function dayOf(iso: string, timezone: string): string {
   return format(inZone(iso, timezone), "EEE dd/MM", LOCALE);
 }
 
+/**
+ * `ter 22/12, 08:00`, para uma linha estreita. Em outro ano, o ano entra
+ * no lugar do dia da semana: `03/01/2027, 10:00`.
+ */
+export function momentoCurto(
+  iso: string,
+  timezone: string,
+  now: Date = new Date(),
+): string {
+  const quando = inZone(iso, timezone);
+  const esteAno = isSameYear(quando, new TZDate(now, timezone));
+  return format(quando, esteAno ? "EEEEEE dd/MM, HH:mm" : "dd/MM/yyyy, HH:mm", LOCALE);
+}
+
+/** `2026-10-09`, o dia no fuso da conta, para endereço e campo de data. */
+export function diaIso(iso: string, timezone: string): string {
+  return format(inZone(iso, timezone), "yyyy-MM-dd");
+}
+
 /** `qua 09/10 · 14:00` */
 export function moment(iso: string, timezone: string): string {
   return `${dayOf(iso, timezone)} · ${timeOf(iso, timezone)}`;

@@ -70,6 +70,7 @@ Todos em `components/ui`. Não crie uma segunda versão.
 - `Button`: `primary`, `aprovar` (só para aprovar proposta), `secondary`, `ghost`, `quiet`, `danger`.
 - `Alerta`: erro, aviso, sucesso e informação. `Segmented`: poucas opções à vista. `Numero`: valor com rótulo na linha do texto. `Checkbox`: com `luz` para o que está proposto. `Badge`: texto, não pílula.
 - `Dialog` e `Gaveta`: `<dialog>` nativo. `Marca` e `NomeDoAge`: a única marca do produto.
+- `components/busca`: a paleta de busca (Ctrl+K, ou a lupa no celular). Tela nova entra como ação em `acoes.ts`.
 - `components/parede`: a parede com janelas, na proposta e na conversa vazia.
 
 Alvo de toque de 40 px ou mais. Nenhuma ação existe só no hover.

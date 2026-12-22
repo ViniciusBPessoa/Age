@@ -126,6 +126,65 @@ async def eventos_externos(
     return out
 
 
+async def buscar_por_titulo(
+    db: AsyncSession, user_id: UUID, palavras: Sequence[str], limite: int
+) -> list[Event]:
+    """Eventos cujo título tem todas as palavras, do mais perto de agora.
+
+    Primeiro o que ainda vem, depois o que já passou. As palavras chegam
+    minúsculas e sem acento, e o título é comparado do mesmo jeito:
+    "calculo" acha "Cálculo". `strpos` e não `LIKE`, para `%` e `_`
+    digitados valerem por si.
+    """
+    rows = await db.execute(
+        text(
+            """
+            WITH meus AS (
+                SELECT id::text AS id, local_calendar_id::text AS cal, title,
+                       start_at, end_at, all_day, flexibility, created_by_age,
+                       color
+                FROM core.local_events
+                WHERE user_id = :uid AND deleted_at IS NULL
+                UNION ALL
+                SELECT s.external_event_id, s.external_calendar_id, s.title,
+                       s.start_at, s.end_at, s.all_day, s.flexibility,
+                       s.created_by_age, NULL
+                FROM core.events_shadow s
+                JOIN core.calendar_selections sel
+                  ON sel.connection_id = s.connection_id
+                 AND sel.external_calendar_id = s.external_calendar_id
+                WHERE s.user_id = :uid AND s.deleted_at IS NULL
+                  AND sel.read_enabled AND sel.send_titles_to_llm
+            )
+            SELECT * FROM meus
+            WHERE (
+                SELECT bool_and(strpos(
+                    translate(lower(title), 'áàâãäéèêëíìîïóòôõöúùûüç',
+                                            'aaaaaeeeeiiiiooooouuuuc'), p) > 0)
+                FROM unnest(CAST(:palavras AS text[])) AS p
+            )
+            ORDER BY end_at < now(), abs(extract(epoch FROM start_at - now()))
+            LIMIT :limite
+            """
+        ),
+        {"uid": str(user_id), "palavras": list(palavras), "limite": limite},
+    )
+    return [
+        Event(
+            id=r.id,
+            calendar_id=r.cal,
+            title=r.title,
+            start=r.start_at,
+            end=r.end_at,
+            all_day=r.all_day,
+            flexibility=Flexibility(r.flexibility),
+            source="age" if r.created_by_age else None,
+            color=r.color,
+        )
+        for r in rows.all()
+    ]
+
+
 async def ocupacao_externa(
     db: AsyncSession, user_id: UUID, start: datetime, end: datetime
 ) -> Sequence[Row]:

@@ -3,8 +3,8 @@
  *
  * Coluna à esquerda a partir de 768px, barra embaixo no celular. São só
  * palavras: as seis áreas cabem inteiras e legíveis em 360px sem ícone,
- * e nenhuma fica escondida atrás de um "Mais". Os Ajustes, que não são
- * parada do dia a dia, ficam no topo de cada tela no celular.
+ * e nenhuma fica escondida atrás de um "Mais". A busca e os Ajustes, que
+ * não são áreas, ficam no topo de cada tela no celular.
  *
  * A área atual tem peso E sublinhado, não só cor.
  */
@@ -23,6 +23,7 @@ import {
   IconLogout,
   IconReport,
   IconRoutine,
+  IconSearch,
   IconSettings,
   IconStudy,
   IconTasks,
@@ -30,6 +31,7 @@ import {
   cx,
 } from "@/components/ui";
 import { auth } from "@/lib/api-client";
+import { abrirBusca } from "@/lib/busca";
 import { lerUltimaConversa } from "@/lib/ultimo-lugar";
 import type { Me } from "@/lib/types";
 
@@ -88,6 +90,19 @@ export function AppNav({ me }: { me: Me }) {
         <Link href="/chat" className="mb-7 w-fit rounded-lg px-3">
           <NomeDoAge />
         </Link>
+
+        <button
+          type="button"
+          onClick={abrirBusca}
+          aria-keyshortcuts="Control+K Meta+K"
+          className="mb-3 flex h-10 items-center gap-3 rounded-lg border border-line-strong bg-surface px-3 text-base text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+        >
+          <IconSearch className="h-[18px] w-[18px]" />
+          Buscar
+          <kbd aria-hidden className="ml-auto font-sans text-xs text-muted">
+            Ctrl K
+          </kbd>
+        </button>
 
         <ul className="flex-1 space-y-0.5">
           {AREAS.map(({ href, label, Icon }) => {

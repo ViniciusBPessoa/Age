@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AppNav } from "@/components/app-nav";
+import { Busca } from "@/components/busca/busca";
 import { Unauthenticated, apiGet, hasSessionCookie } from "@/lib/api-server";
 import type { Me } from "@/lib/types";
 
@@ -35,6 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col md:flex-row">
       <AppNav me={me} />
       <div className="min-w-0 flex-1">{children}</div>
+      <Busca timezone={me.timezone} />
     </div>
   );
 }

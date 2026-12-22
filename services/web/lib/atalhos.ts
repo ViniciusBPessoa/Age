@@ -11,6 +11,7 @@ export const ATALHOS_DA_AGENDA: { teclas: string; o_que: string }[] = [
   { teclas: "T", o_que: "voltar para hoje" },
   { teclas: "D · S · M · L", o_que: "dia, semana, mês, lista" },
   { teclas: "← →  ou  J K", o_que: "período anterior e seguinte" },
+  { teclas: "Ctrl K", o_que: "buscar em todo o Age" },
   { teclas: "?", o_que: "mostrar esta ajuda" },
 ];
 

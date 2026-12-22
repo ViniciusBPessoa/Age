@@ -44,7 +44,7 @@ import { ReserveTimeDialog } from "@/components/tasks/reserve-time-dialog";
 import { CriacaoRapida } from "@/components/calendar/criacao-rapida";
 import { DetalhesDoEvento } from "@/components/calendar/detalhes-do-evento";
 import {
-  AtalhoDeAjustes,
+  AtalhosDoTopo,
   Button,
   Gaveta,
   IconChevronLeft,
@@ -55,6 +55,8 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { useAtalhos } from "@/lib/atalhos";
+import { usePedido } from "@/lib/pedido";
+import { lerUltimaVista } from "@/lib/ultimo-lugar";
 import type { AgeEvent, EventColor, Task } from "@/lib/types";
 
 import { AjudaDeAtalhos } from "@/components/calendar/ajuda-de-atalhos";
@@ -84,7 +86,21 @@ type CriandoCompleto = {
   cor?: EventColor | null;
 };
 
-export function CalendarScreen({ timezone }: { timezone: string }) {
+/** O que a busca pediu para abrir (`lib/pedido.ts`). */
+export interface PedidoDaAgenda {
+  novo?: boolean;
+  /** `YYYY-MM-DD` */
+  dia?: string;
+  evento?: string;
+}
+
+export function CalendarScreen({
+  timezone,
+  pedido,
+}: {
+  timezone: string;
+  pedido?: PedidoDaAgenda;
+}) {
   const queryClient = useQueryClient();
   const agenda = useAgenda();
   const { view, setView, cursor, setCursor, shift, periodLabel, events } = agenda;
@@ -94,9 +110,10 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
   // ---------------------------------------------------------------
   // Estado da tela
   // ---------------------------------------------------------------
-  const [selecionado, setSelecionado] = useState<{ id: string; ancora: Ancora } | null>(
-    null,
-  );
+  const [selecionado, setSelecionado] = useState<{
+    id: string;
+    ancora: Ancora | null;
+  } | null>(null);
   const evento = selecionado ? (byId.get(selecionado.id) ?? null) : null;
   const [editando, setEditando] = useState<AgeEvent | null>(null);
   const [criandoRapido, setCriandoRapido] = useState<Criando | null>(null);
@@ -155,6 +172,16 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
     setCriandoCompleto({ inicio, fim: new Date(inicio.getTime() + 3600_000) });
   }, [cursor]);
 
+  usePedido(pedido, ({ novo: criar, dia, evento: id }) => {
+    if (criar) novo();
+    if (dia) {
+      setCursor(new Date(`${dia}T00:00:00`));
+      // No mês o compromisso pode estar atrás de um "+3".
+      if ((lerUltimaVista() ?? view) === "month") setView("day");
+    }
+    if (id) setSelecionado({ id, ancora: null });
+  });
+
   const atalhos = useMemo(
     () => ({
       n: novo,
@@ -176,7 +203,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
   const algoAberto =
     ferramentas ||
     reservando !== null ||
-    selecionado !== null ||
+    evento !== null ||
     criandoRapido !== null ||
     criandoCompleto !== null ||
     editando !== null ||
@@ -227,7 +254,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
             Carregando…
           </p>
         ) : null}
-        <AtalhoDeAjustes className="-mr-2" />
+        <AtalhosDoTopo className="-mr-2" />
 
         <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto">
           <div className="flex items-center">

@@ -7,7 +7,7 @@
 
 "use client";
 
-import { AtalhoDeAjustes, IconMenu, IconPlus } from "@/components/ui";
+import { AtalhosDoTopo, IconMenu, IconPlus } from "@/components/ui";
 
 const BOTAO =
   "flex h-10 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink";
@@ -35,9 +35,9 @@ export function BarraDaConversa({
         className={BOTAO}
       >
         <IconPlus />
-        Nova
+        <span className="max-[400px]:hidden">Nova</span>
       </button>
-      <AtalhoDeAjustes />
+      <AtalhosDoTopo />
     </div>
   );
 }

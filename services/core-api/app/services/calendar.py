@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -20,7 +21,7 @@ from app.domain.scheduler import (
     summarize_workload,
 )
 from app.ports.calendar import CalendarRef, Event, Flexibility
-from app.repositories.calendar import definir_flexibilidade
+from app.repositories.calendar import buscar_por_titulo, definir_flexibilidade
 from app.repositories.tasks import resolve_events
 from app.services.calendar_access import (
     classify_flexibility,
@@ -52,6 +53,19 @@ async def eventos(
         return await read_events(db, user_id, start, end)
     except ValueError as exc:
         raise _janela_invalida(exc) from exc
+
+
+async def procurar(
+    db: AsyncSession, user_id: UUID, termo: str, limite: int
+) -> list[Event]:
+    """Eventos pelo título, sem ligar para acento, caixa ou ordem."""
+    decomposto = unicodedata.normalize("NFD", termo.lower())
+    palavras = "".join(
+        c for c in decomposto if not unicodedata.combining(c)
+    ).split()
+    if not palavras:
+        return []
+    return await buscar_por_titulo(db, user_id, palavras, limite)
 
 
 async def criar_evento(

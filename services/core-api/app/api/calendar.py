@@ -188,6 +188,18 @@ async def list_events(
     return EventList(events=[_to_out(e) for e in events], count=len(events))
 
 
+@router.get("/events/search")
+async def search_events(
+    user: CurrentUser,
+    db: DbSession,
+    q: str = Query(min_length=2, max_length=100),
+    limit: int = Query(default=8, ge=1, le=20),
+) -> EventList:
+    """Eventos pelo título, em qualquer data (a paleta de busca)."""
+    achados = await calendar.procurar(db, user.id, q, limit)
+    return EventList(events=[_to_out(e) for e in achados], count=len(achados))
+
+
 @router.post("/events", status_code=status.HTTP_201_CREATED)
 async def create_event(
     body: CreateEventIn, user: CurrentUser, db: DbSession

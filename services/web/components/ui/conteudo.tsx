@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { type ReactNode } from "react";
-import { IconLock, IconSettings } from "./icons";
+import { abrirBusca } from "@/lib/busca";
+import { IconLock, IconSearch, IconSettings } from "./icons";
 import { cx } from "./cx";
 
 /**
@@ -79,7 +80,7 @@ export function Panel({
  * Cabeçalho de tela: o título, uma linha de resumo e a ação.
  *
  * Alinha à esquerda com o corpo (`.pagina`) e rola junto com ele. No
- * celular traz o atalho para os Ajustes, que saiu da barra de baixo.
+ * celular traz a busca e os Ajustes, que não cabem na barra de baixo.
  */
 export function PageHeader({
   title,
@@ -98,7 +99,7 @@ export function PageHeader({
           <p className="mt-1 text-sm leading-relaxed text-muted">{subtitle}</p>
         ) : null}
       </div>
-      <AtalhoDeAjustes className="-mr-2" />
+      <AtalhosDoTopo className="-mr-2" />
       {/* No celular a ação desce para a própria linha: ao lado do título
           ela o cobria. */}
       {action ? (
@@ -110,19 +111,25 @@ export function PageHeader({
   );
 }
 
-/** Só no celular: no computador os Ajustes ficam na coluna da esquerda. */
-export function AtalhoDeAjustes({ className }: { className?: string }) {
+const ATALHO_DO_TOPO =
+  "grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink";
+
+/** Só no celular: no computador os dois ficam na coluna da esquerda. */
+export function AtalhosDoTopo({ className }: { className?: string }) {
   return (
-    <Link
-      href="/settings"
-      aria-label="Ajustes"
-      className={cx(
-        "grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink md:hidden",
-        className,
-      )}
-    >
-      <IconSettings className="h-5 w-5" />
-    </Link>
+    <div className={cx("flex shrink-0 md:hidden", className)}>
+      <button
+        type="button"
+        onClick={abrirBusca}
+        aria-label="Buscar"
+        className={ATALHO_DO_TOPO}
+      >
+        <IconSearch className="h-5 w-5" />
+      </button>
+      <Link href="/settings" aria-label="Ajustes" className={ATALHO_DO_TOPO}>
+        <IconSettings className="h-5 w-5" />
+      </Link>
+    </div>
   );
 }
 
