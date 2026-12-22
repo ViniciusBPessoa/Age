@@ -30,6 +30,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.db import system_session
 from app.core.erros import Conflito, NaoEncontrado
 from app.core.security import (
     create_access_token,
@@ -230,9 +231,12 @@ async def rotate_refresh_token(
             session.token_family_id,
             session.user_id,
         )
-        await repo.revogar_familia(
-            db, session.token_family_id, now, "reuse_detected"
-        )
+        # Em transação própria: o erro logo abaixo desfaz a de quem chamou,
+        # e levava a revogação junto.
+        async with system_session() as propria:
+            await repo.revogar_familia(
+                propria, session.token_family_id, now, "reuse_detected"
+            )
         raise AuthError(
             "refresh_reused",
             "Detectamos uso suspeito desta sessão. Entre novamente.",
