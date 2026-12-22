@@ -115,9 +115,9 @@ export default function Page() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12 md:px-7">
+    <main className="pagina pb-20 pt-8">
       <header className="mb-8">
-        <h1 className="text-2xl font-semibold">Age · diagnóstico</h1>
+        <h1 className="text-3xl">Age · diagnóstico</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           Diagnóstico da plumbing distribuída. Um POST deve atravessar os três serviços
           e voltar por SSE.
@@ -147,15 +147,13 @@ export default function Page() {
 
       {text && (
         <Panel className="mb-4 p-4">
-          <h2 className="text-sm font-semibold text-ink-2 mb-2">
-            Resposta (streaming)
-          </h2>
+          <h2 className="mb-2 text-lg">Resposta (streaming)</h2>
           <p className="text-sm leading-relaxed">{text}</p>
         </Panel>
       )}
 
       <Panel className="p-4">
-        <h2 className="text-sm font-semibold text-ink-2 mb-2">Eventos</h2>
+        <h2 className="mb-2 text-lg">Eventos</h2>
         {log.length === 0 ? (
           <p className="text-sm text-muted">Nada ainda. Clique em enviar.</p>
         ) : (

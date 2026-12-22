@@ -35,10 +35,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="animate-fade-in">
+    <div>
       {/* O título principal da tela, e diz de longe que aqui se ENTRA. */}
-      <h1 className="text-3xl font-semibold tracking-[-0.025em]">Entrar</h1>
-      <p className="mt-1.5 text-sm text-muted">Que bom te ver de novo.</p>
+      <h1 className="text-4xl">Entrar</h1>
+      <p className="mt-1 text-base text-muted">Que bom te ver de novo.</p>
 
       {error ? <Alerta className="mt-6">{error}</Alerta> : null}
 
@@ -72,11 +72,8 @@ export default function LoginPage() {
           />
         </Field>
 
-        <p className="-mt-1 text-right text-sm">
-          <Link
-            href="/esqueci-senha"
-            className="font-medium text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
-          >
+        <p className="-mt-1 text-sm">
+          <Link href="/esqueci-senha" className="elo">
             Esqueci a senha
           </Link>
         </p>
@@ -93,12 +90,9 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-6 text-sm text-muted">
         Ainda não tem conta?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-        >
+        <Link href="/register" className="elo font-semibold">
           Criar conta
         </Link>
       </p>

@@ -37,7 +37,6 @@ import {
   IconTasks,
   Input,
   NomeDoAge,
-  Panel,
   Select,
   cx,
 } from "@/components/ui";
@@ -101,7 +100,7 @@ export function OnboardingFlow({
   }
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-10 md:py-14">
+    <main className="mx-auto w-full max-w-[38rem] px-5 pb-16 pt-6 md:pt-12">
       <div className="mb-8 flex items-center gap-2.5">
         <NomeDoAge />
       </div>
@@ -136,45 +135,23 @@ export function OnboardingFlow({
 function Stepper({ current }: { current: number }) {
   return (
     <ol
-      className="mb-8 flex items-center gap-2"
+      className="mb-10 mt-8 grid grid-cols-3 gap-1 rounded-xl bg-wall p-1"
       aria-label={`Passo ${current + 1} de ${STEPS.length}`}
     >
       {STEPS.map((label, index) => {
         const done = index < current;
         const active = index === current;
         return (
-          <li key={label} className="flex flex-1 items-center gap-2.5">
-            <span
-              aria-current={active ? "step" : undefined}
-              className={cx(
-                "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold",
-                "transition-all duration-300",
-                active
-                  ? "bg-brand text-brand-ink"
-                  : done
-                    ? "bg-ok text-canvas"
-                    : "bg-surface-2 text-muted ring-1 ring-inset ring-line-strong",
-              )}
-            >
-              {done ? <IconCheck className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
-            </span>
-            <span
-              className={cx(
-                "text-xs font-medium transition-colors",
-                active ? "text-ink" : "text-muted",
-              )}
-            >
-              {label}
-            </span>
-            {index < STEPS.length - 1 ? (
-              <span
-                aria-hidden
-                className={cx(
-                  "h-0.5 flex-1 rounded-full transition-colors duration-300",
-                  done ? "bg-ok" : "bg-line",
-                )}
-              />
-            ) : null}
+          <li
+            key={label}
+            aria-current={active ? "step" : undefined}
+            className={cx(
+              "flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm transition-colors duration-300",
+              active ? "bg-surface font-semibold text-ink" : "text-ink-2",
+            )}
+          >
+            {done ? <IconCheck /> : null}
+            {label}
           </li>
         );
       })}
@@ -273,8 +250,8 @@ function StepModel({
 
   if (providers === null) {
     return (
-      <Panel className="p-6 shadow-raised">
-        <h1 className="text-xl font-semibold">Escolha de onde vem a inteligência</h1>
+      <section>
+        <h1 className="text-3xl">Escolha de onde vem a inteligência</h1>
         <Alerta className="mt-4">
           Não consegui carregar a lista de provedores — o serviço de IA pode estar
           subindo ainda.
@@ -282,16 +259,16 @@ function StepModel({
         <Button variant="secondary" className="mt-4" onClick={() => location.reload()}>
           Tentar de novo
         </Button>
-      </Panel>
+      </section>
     );
   }
 
   return (
-    <Panel className="p-6 shadow-raised">
-      <h1 className="text-xl font-semibold">
+    <section>
+      <h1 className="text-3xl">
         {casaPaga ? "Você já pode começar" : "Escolha de onde vem a inteligência"}
       </h1>
-      <p className="mt-2.5 text-sm leading-relaxed text-muted">
+      <p className="mt-2 text-base leading-relaxed text-muted">
         {casaPaga
           ? "O uso já está incluído, não precisa configurar nada para conversar. Se preferir usar sua própria chave de API, pode colar abaixo e aí não há limite de uso."
           : "O Age usa sua própria chave de API. Você paga só pelo que usar, direto no provedor. Nós não cobramos nada e não vemos suas conversas."}
@@ -302,7 +279,7 @@ function StepModel({
           continua logo abaixo, para quem a quer — mas deixa de ser a
           única porta. */}
       {casaPaga && !verified ? (
-        <div className="mt-5 rounded-xl bg-brand/[0.07] px-4 py-4 ring-1 ring-inset ring-brand/20">
+        <div className="mt-6 rounded-xl bg-surface px-5 py-5">
           <p className="text-sm leading-relaxed">
             <strong>Uso incluído</strong>
             {/* O teto em dinheiro só aparece se a exibição de custo
@@ -320,13 +297,8 @@ function StepModel({
       ) : null}
 
       {verified ? (
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-ok/10 px-4 py-3.5 ring-1 ring-inset ring-ok/25">
-          <span
-            aria-hidden
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok text-canvas"
-          >
-            <IconCheck className="h-4 w-4" strokeWidth={3} />
-          </span>
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-surface px-5 py-4">
+          <IconCheck className="h-5 w-5 text-ok" />
           <p className="min-w-0 flex-1 text-sm">
             Você já configurou <strong>{verified.provider_key}</strong>.
           </p>
@@ -360,10 +332,10 @@ function StepModel({
             <label
               key={p.key}
               className={cx(
-                "flex cursor-pointer gap-3 rounded-xl border px-4 py-3.5 transition-all duration-150",
+                "flex cursor-pointer gap-3 rounded-xl px-4 py-3.5 transition-colors",
                 checked
-                  ? "border-brand bg-brand/[0.07] ring-[3px] ring-brand/15"
-                  : "border-line bg-surface-2 hover:border-line-strong hover:bg-surface-3",
+                  ? "bg-surface ring-1 ring-inset ring-ink"
+                  : "ring-1 ring-inset ring-line-strong hover:bg-surface-2",
               )}
             >
               <input
@@ -376,7 +348,7 @@ function StepModel({
                   setModel("");
                   setError(null);
                 }}
-                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand"
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
               />
               <span className="flex-1">
                 <span className="flex flex-wrap items-center gap-2">
@@ -393,7 +365,7 @@ function StepModel({
                   ) : null}
                 </span>
                 {info.note ? (
-                  <span className="mt-1 block text-xs leading-relaxed text-muted">
+                  <span className="mt-1 block text-sm leading-relaxed text-muted">
                     {info.note}
                   </span>
                 ) : null}
@@ -410,7 +382,7 @@ function StepModel({
               href={presentation.keyUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-2 text-sm font-medium text-brand transition-colors hover:bg-surface-3"
+              className="elo inline-flex min-h-[2.5rem] items-center gap-1.5 text-sm"
             >
               <IconKey className="h-4 w-4" />
               Criar chave no {provider.name}
@@ -465,7 +437,7 @@ function StepModel({
           </Button>
         </div>
       ) : null}
-    </Panel>
+    </section>
   );
 }
 
@@ -484,56 +456,40 @@ function StepCalendar({
   onDone: () => void;
 }) {
   return (
-    <Panel className="p-6 shadow-raised">
-      <h1 className="text-xl font-semibold">Onde o Age vai escrever</h1>
-      <p className="mt-2.5 text-sm leading-relaxed text-muted">
+    <section>
+      <h1 className="text-3xl">Onde o Age vai escrever</h1>
+      <p className="mt-2 text-base leading-relaxed text-muted">
         Já existe uma agenda e uma lista aqui dentro, prontas para usar. Dá para
         conectar o Google depois, sem perder nada do que você criar agora.
       </p>
 
-      <ul className="mt-5 space-y-2">
+      <ul className="mt-6 border-t border-line">
         {calendars.map((c) => (
-          <li
-            key={c.id}
-            className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3"
-          >
-            <span
-              aria-hidden
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand"
-            >
-              <IconCalendar className="h-4 w-4" />
-            </span>
+          <li key={c.id} className="flex items-center gap-3 border-b border-line py-3">
+            <IconCalendar className="h-5 w-5 text-muted" />
             <span className="min-w-0 flex-1 text-sm font-medium">
               {c.name}
               {c.is_primary ? (
-                <span className="ml-2 text-xs font-normal text-muted">principal</span>
+                <span className="ml-2 text-sm font-normal text-muted">principal</span>
               ) : null}
             </span>
             <Badge tone="ok">conectada</Badge>
           </li>
         ))}
         {taskLists.map((l) => (
-          <li
-            key={l.id}
-            className="flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3"
-          >
-            <span
-              aria-hidden
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand"
-            >
-              <IconTasks className="h-4 w-4" />
-            </span>
+          <li key={l.id} className="flex items-center gap-3 border-b border-line py-3">
+            <IconTasks className="h-5 w-5 text-muted" />
             <span className="min-w-0 flex-1 text-sm font-medium">{l.name}</span>
             <Badge tone="ok">conectada</Badge>
           </li>
         ))}
       </ul>
 
-      <div className="mt-4 rounded-xl border border-dashed border-line-strong px-4 py-3.5">
+      <div className="mt-5">
         <p className="text-sm font-medium text-ink-2">Google Calendar</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          Ainda não disponível nesta versão. Quando estiver, aparece em Configurações →
-          Conexões, e o que você já tiver criado continua onde está.
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Ainda não disponível nesta versão. Quando estiver, aparece em Configurações,
+          em Conexões, e o que você já tiver criado continua onde está.
         </p>
       </div>
 
@@ -551,7 +507,7 @@ function StepCalendar({
           Voltar
         </Button>
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -573,22 +529,18 @@ const EXAMPLES = [
 
 function StepReady({ onFinish }: { onFinish: () => void }) {
   return (
-    <Panel className="p-6 shadow-raised">
-      <h1 className="text-2xl font-semibold">Pronto.</h1>
-      <p className="mt-2.5 text-sm leading-relaxed text-muted">
+    <section>
+      <h1 className="text-3xl">Pronto.</h1>
+      <p className="mt-2 text-base leading-relaxed text-muted">
         O Age conversa — você escreve o que precisa organizar, ele propõe, e nada entra
         na sua agenda sem você aprovar.
       </p>
 
-      <p className="text-sm font-semibold text-ink-2 mt-6">Experimente dizer</p>
+      <p className="mt-7 text-sm font-semibold">Experimente dizer</p>
       <ul className="mt-2 space-y-2">
-        {EXAMPLES.map((example, i) => (
-          <li
-            key={example}
-            style={{ ["--i" as string]: i }}
-            className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink-2"
-          >
-            &ldquo;{example}&rdquo;
+        {EXAMPLES.map((example) => (
+          <li key={example} className="font-voz text-lg">
+            {example}
           </li>
         ))}
       </ul>
@@ -596,6 +548,6 @@ function StepReady({ onFinish }: { onFinish: () => void }) {
       <Button variant="primary" size="lg" full className="mt-6" onClick={onFinish}>
         Começar
       </Button>
-    </Panel>
+    </section>
   );
 }

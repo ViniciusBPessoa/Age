@@ -47,7 +47,6 @@ import {
   LoadError,
   Numero,
   PageHeader,
-  Panel,
   Spinner,
 } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
@@ -115,28 +114,28 @@ export function PrivacyScreen({
   });
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-12">
       <PageHeader
         title="Privacidade"
         subtitle="O que sai, o que fica, e o que não volta."
       />
 
-      <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 md:px-7">
+      <div className="pagina max-w-[46rem] space-y-10 pt-4">
         {notice ? <Alerta tom="ok">{notice}</Alerta> : null}
         {error ? <Alerta>{error}</Alerta> : null}
 
         {/* --- Histórico --- */}
         <section>
-          <h2 className="text-base font-semibold">Histórico de conversas</h2>
+          <h2 className="text-xl">Histórico de conversas</h2>
 
-          <Panel className="mt-2 space-y-4 px-4 py-4">
+          <div className="mt-3 space-y-5">
             {preview.isError ? (
               <LoadError
                 message="Não consegui contar seus dados."
                 onRetry={() => void preview.refetch()}
               />
             ) : preview.isLoading ? (
-              <p className="flex items-center gap-2 text-xs text-muted">
+              <p className="flex items-center gap-2 text-sm text-muted">
                 <Spinner /> contando…
               </p>
             ) : preview.data ? (
@@ -162,7 +161,7 @@ export function PrivacyScreen({
                   <a
                     href="/api/privacy/export"
                     download="age-export.json"
-                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface-2 px-4 text-sm font-medium transition-colors hover:border-muted/50 hover:bg-surface-3"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-surface px-4 text-sm font-semibold ring-1 ring-inset ring-line-strong transition-colors hover:bg-surface-2"
                   >
                     <IconDownload />
                     Exportar tudo (JSON)
@@ -174,50 +173,49 @@ export function PrivacyScreen({
 
                 {/* O que FICA. É a informação que a pessoa procura antes
                     de apertar o botão. */}
-                <div className="rounded-xl bg-surface-2 px-4 py-3.5">
-                  <p className="text-xs font-semibold">Apagar conversas NÃO apaga:</p>
+                <div className="border-t border-line pt-5">
+                  <p className="text-sm font-semibold">Apagar conversas NÃO apaga:</p>
                   <ul className="mt-2 space-y-1">
                     {preview.data.will_preserve.map((item) => (
                       <li
                         key={item}
-                        className="flex items-start gap-2 text-xs leading-relaxed text-muted"
+                        className="flex items-start gap-2 text-sm leading-relaxed text-muted"
                       >
                         <IconCheck className="mt-0.5 h-3 w-3 shrink-0 text-ok" />
                         {item}
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2.5 border-t border-line pt-2.5 text-xs leading-relaxed text-muted">
+                  <p className="mt-2.5 border-t border-line pt-2.5 text-sm leading-relaxed text-muted">
                     Só o diálogo sai. Dá para desfazer até{" "}
                     {dateOf(preview.data.undo_until, timezone)}.
                   </p>
                 </div>
               </>
             ) : null}
-          </Panel>
+          </div>
         </section>
 
         {/* --- Os limites honestos --- */}
         <section>
-          <h2 className="text-base font-semibold">O que apagar aqui não alcança</h2>
+          <h2 className="text-xl">O que apagar aqui não alcança</h2>
 
           {limits.data ? (
-            <ul className="mt-2 space-y-2">
+            <ul className="mt-3 space-y-3">
               {[limits.data.llm, limits.data.backup, limits.data.external_events].map(
                 (text) => (
-                  <Panel as="li" key={text} className="px-4 py-3">
-                    <p className="text-xs leading-relaxed">
-                      <span aria-hidden className="mr-1.5 text-warn">
-                        <IconAlert className="h-3.5 w-3.5 shrink-0" />
-                      </span>
-                      {text}
-                    </p>
-                  </Panel>
+                  <li
+                    key={text}
+                    className="flex items-start gap-3 text-base leading-relaxed"
+                  >
+                    <IconAlert className="mt-1 text-warn" />
+                    {text}
+                  </li>
                 ),
               )}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-muted">
+            <p className="mt-2 text-sm text-muted">
               <Spinner /> carregando…
             </p>
           )}
@@ -225,17 +223,17 @@ export function PrivacyScreen({
 
         {/* --- Conta --- */}
         <section>
-          <h2 className="text-base font-semibold">Conta</h2>
+          <h2 className="text-xl">Conta</h2>
 
-          <Panel className="mt-2 space-y-3 px-4 py-4">
-            <p className="text-xs leading-relaxed text-muted">
+          <div className="mt-2 space-y-4">
+            <p className="text-sm leading-relaxed text-muted">
               Encerrar a conta agenda a exclusão com{" "}
               {limits.data?.undo_window_days ?? 30} dias de janela — entrar de novo
               dentro desse prazo cancela. Depois disso, não tem volta.
             </p>
 
             {accountPreview.data ? (
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Sai tudo: {accountPreview.data.will_delete.conversations} conversas,{" "}
                 {accountPreview.data.will_delete.events} eventos,{" "}
                 {accountPreview.data.will_delete.tasks} tarefas,{" "}
@@ -253,7 +251,7 @@ export function PrivacyScreen({
             <Button variant="danger" onClick={() => setConfirmAccount(true)}>
               Encerrar minha conta
             </Button>
-          </Panel>
+          </div>
         </section>
       </div>
 
@@ -337,7 +335,7 @@ export function PrivacyScreen({
           </Field>
 
           {(accountPreview.data?.external_events_created ?? 0) > 0 ? (
-            <label className="flex items-start gap-2 text-xs leading-relaxed">
+            <label className="flex items-start gap-2 text-sm leading-relaxed">
               <Checkbox
                 checked={understood}
                 onChange={(e) => setUnderstood(e.target.checked)}

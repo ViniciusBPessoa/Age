@@ -57,39 +57,33 @@ export default function RedefinirSenhaPage() {
   }
 
   const linkEntrar = (
-    <Link
-      href="/login"
-      className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-    >
+    <Link href="/login" className="elo font-semibold">
       Entrar
     </Link>
   );
 
   if (pronto) {
     return (
-      <div className="animate-fade-in">
-        <h1 className="text-3xl font-semibold tracking-[-0.025em]">Senha trocada</h1>
-        <p className="mt-3 text-sm text-muted">
+      <div>
+        <h1 className="text-4xl">Senha trocada</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted">
           Por segurança, todos os dispositivos conectados à sua conta saíram. Entre de
           novo com a senha nova.
         </p>
-        <p className="mt-8 text-center text-sm text-muted">{linkEntrar}</p>
+        <p className="mt-6 text-sm text-muted">{linkEntrar}</p>
       </div>
     );
   }
 
   if (token === null) {
     return (
-      <div className="animate-fade-in">
-        <h1 className="text-3xl font-semibold tracking-[-0.025em]">Link incompleto</h1>
-        <p className="mt-3 text-sm text-muted">
+      <div>
+        <h1 className="text-4xl">Link incompleto</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted">
           Abra o link exatamente como chegou no e-mail, ou peça um novo.
         </p>
-        <p className="mt-8 text-center text-sm text-muted">
-          <Link
-            href="/esqueci-senha"
-            className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-          >
+        <p className="mt-6 text-sm text-muted">
+          <Link href="/esqueci-senha" className="elo font-semibold">
             Pedir outro link
           </Link>
         </p>
@@ -98,9 +92,9 @@ export default function RedefinirSenhaPage() {
   }
 
   return (
-    <div className="animate-fade-in">
-      <h1 className="text-3xl font-semibold tracking-[-0.025em]">Criar senha nova</h1>
-      <p className="mt-1.5 text-sm text-muted">
+    <div>
+      <h1 className="text-4xl">Criar senha nova</h1>
+      <p className="mt-1 text-base text-muted">
         Pelo menos {MINIMO} caracteres. Ao trocar, todos os dispositivos saem da conta.
       </p>
 
@@ -139,7 +133,7 @@ export default function RedefinirSenhaPage() {
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">Lembrou? {linkEntrar}</p>
+      <p className="mt-6 text-sm text-muted">Lembrou? {linkEntrar}</p>
     </div>
   );
 }

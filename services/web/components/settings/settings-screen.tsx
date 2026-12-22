@@ -21,7 +21,7 @@ import { SeletorDeTema } from "@/components/seletor-de-tema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   Checkbox,
@@ -30,15 +30,15 @@ import {
   Field,
   IconCalendar,
   IconChevronRight,
-  IconShield,
   IconTasks,
   IconTrash,
   Input,
   LoadError,
   PageHeader,
-  Panel,
+  Progress,
   Select,
   Spinner,
+  cx,
 } from "@/components/ui";
 import { RequestFailed, api, auth } from "@/lib/api-client";
 import { moment } from "@/lib/format";
@@ -73,10 +73,10 @@ const AUTONOMY_LABEL: Record<AutonomyLevel, string> = {
 
 export function SettingsScreen({ me }: { me: Me }) {
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-12">
       <PageHeader title="Configurações" />
 
-      <div className="mx-auto max-w-2xl space-y-8 px-4 py-6 md:px-7">
+      <div className="pagina pt-3">
         <ProfileSection me={me} />
         <AppearanceSection />
         <CredentialsSection />
@@ -96,16 +96,27 @@ function Section({
 }: {
   title: string;
   description?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <section>
-      <h2 className="text-base font-semibold">{title}</h2>
-      {description ? (
-        <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
-      ) : null}
-      <div className="mt-2">{children}</div>
+    <section className="grid gap-x-10 gap-y-3 border-b border-line py-8 last:border-0 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="text-lg">{title}</h2>
+        {description ? (
+          <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>
+        ) : null}
+      </div>
+      <div className="min-w-0">{children}</div>
     </section>
+  );
+}
+
+/** Um item da seção: linha com divisória, sem caixa. */
+function Bloco({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cx("border-b border-line first:pt-0 last:border-0", className)}>
+      {children}
+    </div>
   );
 }
 
@@ -122,9 +133,9 @@ function AppearanceSection() {
       title="Aparência"
       description="O Age segue o tema do seu aparelho, ou fica sempre claro ou sempre escuro."
     >
-      <Panel className="px-4 py-4">
+      <Bloco>
         <SeletorDeTema className="w-full sm:w-auto" />
-      </Panel>
+      </Bloco>
     </Section>
   );
 }
@@ -159,7 +170,7 @@ function ProfileSection({ me }: { me: Me }) {
 
   return (
     <Section title="Perfil">
-      <Panel className="space-y-3 px-4 py-4">
+      <div className="space-y-5">
         <Field label="Nome" htmlFor="s-name">
           <Input
             id="s-name"
@@ -187,7 +198,7 @@ function ProfileSection({ me }: { me: Me }) {
           </Select>
         </Field>
 
-        <p className="text-xs text-muted">{me.email}</p>
+        <p className="text-sm text-muted">{me.email}</p>
 
         <div className="flex items-center gap-3">
           <Button
@@ -199,12 +210,12 @@ function ProfileSection({ me }: { me: Me }) {
             Salvar
           </Button>
           {saved ? (
-            <span role="status" className="text-xs font-medium text-ok">
+            <span role="status" className="text-sm font-semibold text-ok">
               salvo
             </span>
           ) : null}
         </div>
-      </Panel>
+      </div>
     </Section>
   );
 }
@@ -290,15 +301,15 @@ function CredentialsSection() {
           : "Sua chave, seu custo. O Age não cobra nada e não vê suas conversas. A chave é cifrada antes de ir para o banco e nunca volta numa resposta da API."
       }
     >
-      <div className="space-y-2">
+      <div>
         {/* O estado da cota, quando é a casa que paga. Vem antes da
             lista de credenciais porque é a informação que explica por
             que a lista pode estar vazia e o chat funcionar mesmo
             assim. */}
         {keySource.data?.source === "instance" ? (
-          <Panel className="px-4 py-3.5">
-            <p className="text-sm font-medium">Uso incluído</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+          <Bloco className="py-3.5">
+            <p className="text-sm font-semibold">Uso incluído</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
               Você está usando o modelo fornecido pelo Age
               {keySource.data.model ? ` (${keySource.data.model})` : ""}, sem precisar
               de chave própria.
@@ -316,23 +327,24 @@ function CredentialsSection() {
                     tela anuncia o valor sozinho, e o rótulo em texto
                     fica ao lado para quem lê a tela. */}
                 <div className="mt-3 flex items-center gap-3">
-                  <progress
-                    className="h-1.5 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-brand"
+                  <Progress
                     value={keySource.data.used_usd ?? 0}
                     max={keySource.data.limit_usd}
+                    label="Uso incluído no mês"
+                    className="flex-1"
                   />
-                  <span className="tnum shrink-0 text-xs text-muted">
+                  <span className="tnum shrink-0 text-sm text-muted">
                     US$ {(keySource.data.used_usd ?? 0).toFixed(2)} de US${" "}
                     {keySource.data.limit_usd.toFixed(2)}
                   </span>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-faint">
+                <p className="mt-2 text-sm leading-relaxed text-faint">
                   A cota renova no dia 1º. Para não ter limite, cole sua própria chave
                   abaixo.
                 </p>
               </>
             ) : null}
-          </Panel>
+          </Bloco>
         ) : null}
 
         {credentials.isError ? (
@@ -345,13 +357,13 @@ function CredentialsSection() {
         {credentials.data?.map((credential) => {
           const info = presentationFor(credential.provider_key);
           return (
-            <Panel key={credential.id} className="px-4 py-3">
+            <Bloco key={credential.id} className="py-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">
+                <span className="text-sm font-semibold">
                   {providers.data?.find((p) => p.key === credential.provider_key)
                     ?.name ?? credential.provider_key}
                 </span>
-                <span className="text-xs text-muted">••••{credential.key_last4}</span>
+                <span className="text-sm text-muted">••••{credential.key_last4}</span>
                 {/* `is_active` vem na API desde sempre e era ignorado
                     aqui, o que produzia uma tela que se contradiz: o
                     painel acima diz "sem precisar de chave própria" e
@@ -372,12 +384,12 @@ function CredentialsSection() {
                   <Badge tone="warn">não verificada</Badge>
                 )}
                 {credential.default_model ? (
-                  <span className="text-xs text-muted">{credential.default_model}</span>
+                  <span className="text-sm text-muted">{credential.default_model}</span>
                 ) : null}
               </div>
 
               {credential.last_error ? (
-                <p className="mt-1 text-xs text-danger">{credential.last_error}</p>
+                <p className="mt-1 text-sm text-danger">{credential.last_error}</p>
               ) : null}
 
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -394,27 +406,27 @@ function CredentialsSection() {
                     href={info.keyUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-xs font-medium text-brand hover:underline"
+                    className="elo text-sm "
                   >
-                    gerenciar no provedor →
+                    gerenciar no provedor
                   </a>
                 ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="ml-auto text-danger hover:bg-danger/10 hover:text-danger"
+                  className="ml-auto text-danger hover:bg-danger/15 hover:text-danger"
                   onClick={() => remove.mutate(credential.id)}
                 >
                   <IconTrash className="h-3.5 w-3.5" />
                   remover
                 </Button>
               </div>
-            </Panel>
+            </Bloco>
           );
         })}
 
         {adding ? (
-          <Panel className="space-y-3 px-4 py-4">
+          <div className="space-y-5">
             <Field label="Provedor" htmlFor="c-provider">
               <Select
                 id="c-provider"
@@ -454,7 +466,7 @@ function CredentialsSection() {
                 Cancelar
               </Button>
             </div>
-          </Panel>
+          </div>
         ) : (
           <Button size="sm" onClick={() => setAdding(true)}>
             + Adicionar credencial
@@ -479,13 +491,13 @@ function ConnectionsSection() {
 
   return (
     <Section title="Conexões">
-      <div className="space-y-2">
+      <div>
         {(calendars.data ?? []).map((calendar) => (
-          <Panel
+          <Bloco
             key={calendar.id}
-            className="flex flex-wrap items-center gap-2 px-4 py-3"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5"
           >
-            <span className="flex items-center gap-2 text-sm font-medium">
+            <span className="flex items-center gap-2 text-sm font-semibold">
               <IconCalendar className="text-muted" />
               {calendar.name}
             </span>
@@ -495,31 +507,34 @@ function ConnectionsSection() {
             ) : (
               <Badge tone="warn">só leitura</Badge>
             )}
-          </Panel>
+          </Bloco>
         ))}
 
         {(lists.data ?? []).map((list) => (
-          <Panel key={list.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
-            <span className="flex items-center gap-2 text-sm font-medium">
+          <Bloco
+            key={list.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
               <IconTasks className="text-muted" />
               {list.name}
             </span>
             {list.is_default ? <Badge>padrão</Badge> : null}
-          </Panel>
+          </Bloco>
         ))}
 
         {/* Dito na cara em vez de um botão que não funciona: §8.1 põe
             "conectar Google →" na tela, mas o adaptador foi adiado de
             propósito (a suíte de contrato existe e o espera). Um botão
             morto seria pior que a ausência honesta. */}
-        <Panel className="px-4 py-3">
+        <Bloco className="py-3.5">
           <p className="text-sm">Google Calendar e Google Tasks</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             Ainda não nesta versão. A agenda e a lista do Age já fazem tudo o que o
             produto descreve, e quando o Google entrar, o que você criou continua onde
             está.
           </p>
-        </Panel>
+        </Bloco>
       </div>
     </Section>
   );
@@ -548,7 +563,7 @@ function SchedulingSection() {
   if (preferences.isLoading) {
     return (
       <Section title="Agendamento">
-        <p className="text-xs text-muted">
+        <p className="text-sm text-muted">
           <Spinner /> carregando…
         </p>
       </Section>
@@ -569,7 +584,7 @@ function SchedulingSection() {
 
   return (
     <Section title="Agendamento">
-      <Panel className="space-y-3 px-4 py-4">
+      <div className="space-y-5">
         {/* Camada 1 de §5.7.2. */}
         <Field
           label="Destino padrão"
@@ -694,7 +709,7 @@ function SchedulingSection() {
             />
             <span>
               Mostrar custo em dinheiro
-              <span className="mt-0.5 block text-xs text-muted">
+              <span className="mt-0.5 block text-sm text-muted">
                 Desligado, o Relatório e o chat continuam mostrando o consumo em tokens
                 — só o valor em dólar some.
               </span>
@@ -709,7 +724,7 @@ function SchedulingSection() {
           />
           <span>
             Modo privado
-            <span className="mt-0.5 block text-xs text-muted">
+            <span className="mt-0.5 block text-sm text-muted">
               Manda só o necessário ao provedor de LLM: títulos de evento viram
               &ldquo;ocupado&rdquo; (§9.3).
             </span>
@@ -717,11 +732,11 @@ function SchedulingSection() {
         </label>
 
         {saved ? (
-          <p role="status" className="text-xs font-medium text-ok">
+          <p role="status" className="text-sm font-semibold text-ok">
             salvo
           </p>
         ) : null}
-      </Panel>
+      </div>
     </Section>
   );
 }
@@ -743,20 +758,20 @@ function SessionsSection() {
 
   return (
     <Section title="Sessões ativas">
-      <div className="space-y-2">
+      <div>
         {sessions.data?.map((session) => (
-          <Panel
+          <Bloco
             key={session.id}
-            className="flex flex-wrap items-center gap-2 px-4 py-3"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5"
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm">
                 {session.device_label ?? "Dispositivo desconhecido"}
                 {session.is_current ? (
-                  <span className="ml-2 text-xs font-medium text-ok">este</span>
+                  <span className="ml-2 text-sm font-semibold text-ok">este</span>
                 ) : null}
               </p>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {session.ip ?? "sem IP"} · criada {moment(session.created_at, "UTC")}
               </p>
             </div>
@@ -769,7 +784,7 @@ function SessionsSection() {
                 encerrar
               </Button>
             ) : null}
-          </Panel>
+          </Bloco>
         ))}
 
         <Button
@@ -790,24 +805,15 @@ function SessionsSection() {
 function PrivacyLink() {
   return (
     <Section title="Privacidade">
-      <Link
-        href="/settings/privacy"
-        className="card group flex items-center gap-3.5 px-4 py-4"
-      >
-        <span
-          aria-hidden
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted ring-1 ring-inset ring-line"
-        >
-          <IconShield className="h-[18px] w-[18px]" />
-        </span>
+      <Link href="/settings/privacy" className="flex items-center gap-3.5 rounded-lg">
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Exportar e apagar dados</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+          <span className="block text-sm font-semibold">Exportar e apagar dados</span>
+          <span className="mt-0.5 block text-sm leading-relaxed text-muted">
             Export completo, apagar histórico, encerrar a conta — e o que cada uma
             dessas coisas não alcança.
           </span>
         </span>
-        <IconChevronRight className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
+        <IconChevronRight className="shrink-0 text-muted" />
       </Link>
     </Section>
   );

@@ -52,9 +52,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="animate-fade-in">
-      <h1 className="text-3xl font-semibold tracking-[-0.025em]">Criar conta</h1>
-      <p className="mt-1.5 text-sm text-muted">
+    <div>
+      <h1 className="text-4xl">Criar conta</h1>
+      <p className="mt-1 text-base text-muted">
         Leva um minuto. Depois o Age pergunta como você estuda.
       </p>
 
@@ -125,12 +125,9 @@ export default function RegisterPage() {
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-6 text-sm text-muted">
         Já tem conta?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-        >
+        <Link href="/login" className="elo font-semibold">
           Entrar
         </Link>
       </p>

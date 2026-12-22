@@ -44,7 +44,7 @@ export const CampoSenha = forwardRef<
           aria-label={visivel ? "Esconder senha" : "Mostrar senha"}
           aria-pressed={visivel}
           aria-controls={id}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         >
           {visivel ? (
             <IconEyeOff className="h-4 w-4" />

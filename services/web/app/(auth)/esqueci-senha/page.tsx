@@ -41,23 +41,18 @@ export default function EsqueciSenhaPage() {
 
   if (enviado) {
     return (
-      <div className="animate-fade-in">
-        <h1 className="text-3xl font-semibold tracking-[-0.025em]">
-          Confira seu e-mail
-        </h1>
-        <p className="mt-3 text-sm text-muted">
+      <div>
+        <h1 className="text-4xl">Confira seu e-mail</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted">
           Se existir uma conta com <strong className="text-ink">{email.trim()}</strong>,
           mandamos um link para criar uma senha nova. Ele vale por 30 minutos e funciona
           uma vez só.
         </p>
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3 text-base leading-relaxed text-muted">
           Não chegou em alguns minutos? Olhe a pasta de spam.
         </p>
-        <p className="mt-8 text-center text-sm text-muted">
-          <Link
-            href="/login"
-            className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-          >
+        <p className="mt-6 text-sm text-muted">
+          <Link href="/login" className="elo font-semibold">
             Voltar para entrar
           </Link>
         </p>
@@ -66,9 +61,9 @@ export default function EsqueciSenhaPage() {
   }
 
   return (
-    <div className="animate-fade-in">
-      <h1 className="text-3xl font-semibold tracking-[-0.025em]">Esqueci a senha</h1>
-      <p className="mt-1.5 text-sm text-muted">
+    <div>
+      <h1 className="text-4xl">Esqueci a senha</h1>
+      <p className="mt-1 text-base text-muted">
         Digite o e-mail da sua conta e mandamos um link para criar outra.
       </p>
 
@@ -102,12 +97,9 @@ export default function EsqueciSenhaPage() {
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-6 text-sm text-muted">
         Lembrou?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-brand underline-offset-4 transition-opacity hover:underline"
-        >
+        <Link href="/login" className="elo font-semibold">
           Entrar
         </Link>
       </p>
