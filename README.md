@@ -109,6 +109,7 @@ bash infra/smoke-m3.sh     # estudo
 bash infra/smoke-m4.sh     # tarefas
 bash infra/smoke-m5.sh     # rotinas
 bash infra/smoke-ui.sh     # interface
+bash infra/e2e-pomodoro.sh # da conversa ao Pomodoro, com HTTPS
 ```
 
 Os dois expõem os mesmos comandos; `.\age.ps1 help` ou `make help` lista
@@ -130,6 +131,7 @@ sem gastar token) e <http://localhost:8000/docs> (API).
 | confiar na CA local | `.\age.ps1 trust-cert` | — |
 | backup cifrado | `.\age.ps1 backup` | — |
 | restaurar backup | `.\age.ps1 restore <arquivo> [banco]` | — |
+| planos de estudo antigos | `.\age.ps1 convert-study` | — |
 | segue os logs | `.\age.ps1 logs` | `make logs` |
 | suíte completa | `.\age.ps1 test` | `make test` |
 | lint + typecheck | `.\age.ps1 lint` | `make lint` |

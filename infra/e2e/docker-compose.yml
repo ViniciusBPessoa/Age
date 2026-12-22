@@ -1,0 +1,30 @@
+# Por cima do docker-compose.prod.yml, só para o teste de ponta a ponta.
+#
+# Nada de porta publicada: o cliente roda dentro da rede do Caddy e chega
+# por `https://age.localhost`, como o aplicativo. O projeto tem outro nome,
+# então banco, imagens e volumes não são os do Age em uso.
+# Caminho relativo aqui conta a partir de `infra/`, a pasta do primeiro -f.
+services:
+  caddy:
+    ports: !override []
+    networks: !override
+      entrada:
+      borda: { aliases: ["${AGE_DOMAIN:-age.localhost}"] }
+
+  # Faz o papel do DeepSeek. O endereço vem do operador, como manda §9.
+  modelo:
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["python", "/e2e/modelo.py"]
+    volumes: ["./e2e:/e2e:ro"]
+    networks: [saida_worker]
+
+  cliente:
+    profiles: ["cliente"]
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["python", "/e2e/pomodoro.py"]
+    volumes: ["./e2e:/e2e:ro", "caddydata:/caddy:ro"]
+    # A autoridade local do Caddy só é legível por root.
+    user: "0"
+    networks: [borda]
