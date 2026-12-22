@@ -13,6 +13,7 @@ import json
 import os
 import re
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from tests.security.test_autorizacao import (  # noqa: F401
@@ -22,7 +23,7 @@ from tests.security.test_autorizacao import (  # noqa: F401
     _interno,
     _povoa,
     banco,
-    fila_parada,
+    fila_parada,  # noqa: F811
     pytestmark,
 )
 from tests.security.test_seguranca_api import (  # noqa: F401
@@ -258,7 +259,31 @@ async def _roteiro(f: Retrato, i: dict[str, str]) -> None:
     await f("POST", "/privacy/delete-account", json={"confirm_email": "a@b.c"})
 
 
-async def test_a_api_responde_como_antes(banco: Banco, fila_parada) -> None:  # noqa: F811
+# Aderência, próxima ocorrência e atraso contam a partir de agora: com o
+# relógio de verdade, o retrato valia só até o dia seguinte. As sessões e o
+# login ficam de fora, porque o token tem de valer na hora do teste.
+AGORA = datetime(2026, 12, 22, 7, 46, tzinfo=UTC)
+COM_RELOGIO = (
+    "app.api.routines",
+    "app.api.internal.routines",
+    "app.services.study",
+    "app.services.tasks",
+)
+
+
+class _RelogioParado(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return AGORA.astimezone(tz)
+
+
+async def test_a_api_responde_como_antes(
+    banco: Banco,  # noqa: F811
+    fila_parada,  # noqa: F811
+    monkeypatch,
+) -> None:
+    for modulo in COM_RELOGIO:
+        monkeypatch.setattr(f"{modulo}.datetime", _RelogioParado)
     async with _cliente() as c:
         auth = await _conta(c)
         i = await _povoa(c, auth, banco)
