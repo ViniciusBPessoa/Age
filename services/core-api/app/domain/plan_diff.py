@@ -15,7 +15,9 @@ do `PlanExecutor`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+import hashlib
+import json
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
 from uuid import UUID, uuid4
@@ -205,6 +207,27 @@ class DiffItem:
                     f"`{slot}` deveria ser {expected.__name__}, "
                     f"veio {type(value).__name__}"
                 )
+
+    @property
+    def versao(self) -> str:
+        """Impressão digital do que a pessoa vê deste item.
+
+        A aprovação devolve a versão que estava na tela. Se outra aba (ou
+        a conversa) mudou o horário nesse meio tempo, a versão não bate e
+        nada é aplicado.
+        """
+        visto = (
+            self.target.value,
+            self.op.value,
+            self.target_ref,
+            asdict(self.before) if self.before is not None else None,
+            asdict(self.after) if self.after is not None else None,
+            [(c.kind.value, c.message, c.severity) for c in self.conflicts],
+            self.event_refs,
+            self.reorder_ids,
+        )
+        bruto = json.dumps(visto, default=str, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(bruto.encode()).hexdigest()[:16]
 
     @property
     def is_blocking(self) -> bool:

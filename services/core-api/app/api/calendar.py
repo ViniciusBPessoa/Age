@@ -988,20 +988,16 @@ async def internal_apply_proposals(
     - conflito bloqueante NÃO entra por palavra: volta como pergunta
       nomeando o choque, e o usuário decide sabendo qual é.
 
-    Reusa `apply_plan`, o mesmo executor da rota pública: duplicar a
+    Usa `aprovar_plano`, o mesmo caminho da rota pública: duplicar a
     ordem de aplicação, a revalidação e o registro de undo em duas
     versões seria a forma mais cara de divergir.
     """
-    from app.adapters.tasks.local import LocalTasks
-    from app.domain.plan_executor import (
-        PlanExpired,
-        RevalidationFailed,
-        apply_plan,
-    )
-    from app.services.plan_store import (
-        load_plan,
-        mark_applied,
-        record_undo_log,
+    from app.domain.plan_executor import PlanExpired, RevalidationFailed
+    from app.services.aprovacao import (
+        PlanoJaDecidido,
+        PlanoNaoEncontrado,
+        PropostaMudou,
+        aprovar_plano,
     )
 
     janela_inicio = body.get("start")
@@ -1066,30 +1062,24 @@ async def internal_apply_proposals(
                 "message": "Nada pendente para confirmar nessa janela.",
             }
 
-        provider = LocalCalendar(db=db, user_id=user_id)
-        tasks = LocalTasks(db=db, user_id=user_id)
-
         total = 0
         recusados: list[str] = []
         for plan_id, item_ids in por_plano.items():
-            plano = await load_plan(db, user_id, UUID(plan_id))
-            if plano is None:
-                continue
             try:
-                resultado = await apply_plan(
-                    plano,
-                    provider,
-                    tasks=tasks,
+                resultado = await aprovar_plano(
+                    db,
+                    user_id,
+                    UUID(plan_id),
                     item_ids=item_ids,
                     confirm_blocking=confirmar_bloqueante,
                 )
             except (PlanExpired, RevalidationFailed) as exc:
                 recusados.append(str(exc))
                 continue
-
-            if not resultado.refused_upfront:
-                await mark_applied(db, user_id, UUID(plan_id), resultado)
-                await record_undo_log(db, user_id, UUID(plan_id), resultado)
+            except (PlanoNaoEncontrado, PlanoJaDecidido, PropostaMudou):
+                # Decidida pelo cartão neste mesmo instante.
+                recusados.append("essa proposta já tinha sido decidida")
+                continue
 
             # O motivo entra na lista venha ele de onde vier.
             #

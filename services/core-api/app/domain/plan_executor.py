@@ -552,9 +552,11 @@ async def _revalidate(
 
 
 def _select_items(plan: Plan, item_ids: list[UUID] | None) -> list[DiffItem]:
+    # Só o que ainda espera decisão. Era "tudo que não foi rejeitado", e o
+    # item já aplicado entrava de novo: repetir o pedido duplicava o evento.
+    pendentes = [i for i in plan.items if i.status == ItemStatus.PENDING]
     if item_ids is None:
-        # Sem seleção explícita: tudo que não foi rejeitado.
-        return [i for i in plan.items if i.status != ItemStatus.REJECTED]
+        return pendentes
 
     wanted = set(item_ids)
     # Aceitar um item arrasta os ligados a ele (§5.7.1).
@@ -562,7 +564,7 @@ def _select_items(plan: Plan, item_ids: list[UUID] | None) -> list[DiffItem]:
         for linked in plan.linked_group(item_id):
             wanted.add(linked.id)
 
-    return [i for i in plan.items if i.id in wanted]
+    return [i for i in pendentes if i.id in wanted]
 
 
 def _group_linked(plan: Plan, items: list[DiffItem]) -> list[list[DiffItem]]:

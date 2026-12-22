@@ -19,7 +19,7 @@
  * foi pedido, a tela diz.
  */
 
-import type { ApplyResult } from "./types";
+import type { ApplyResult, Plan } from "./types";
 
 export function mensagemDeFalha(result: ApplyResult): string | null {
   /*
@@ -37,4 +37,17 @@ export function mensagemDeFalha(result: ApplyResult): string | null {
   }
 
   return null;
+}
+
+/**
+ * A versão de cada item como a pessoa está vendo agora.
+ *
+ * Vai junto do `apply`. Se outra aba ou a conversa mudou um horário
+ * nesse meio tempo, o servidor recusa em vez de aplicar o que ela não
+ * viu.
+ */
+export function versoesVistas(plano: Plan): Record<string, string> {
+  return Object.fromEntries(
+    plano.items.flatMap((i) => (i.versao ? [[i.id, i.versao]] : [])),
+  );
 }

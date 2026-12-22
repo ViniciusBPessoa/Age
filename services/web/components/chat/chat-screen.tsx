@@ -58,7 +58,7 @@ import { Alerta, Gaveta, IconX, LoadError } from "@/components/ui";
 import { useAnexos } from "./anexos-do-composer";
 import { SobreposicaoDeArraste, useArrastarImagem } from "./arrastar-imagem";
 import { RequestFailed, api } from "@/lib/api-client";
-import { mensagemDeFalha } from "@/lib/resultado-do-apply";
+import { mensagemDeFalha, versoesVistas } from "@/lib/resultado-do-apply";
 import { subscribeToTurn, toolLabel, type StreamEvent } from "@/lib/sse";
 import {
   esquecerUltimaConversa,
@@ -745,6 +745,7 @@ export function ChatScreen({
       const result = await api.post<ApplyResult>(rotaDoPlano(plano, "apply"), {
         item_ids: itemIds,
         confirm_blocking: confirmBlocking,
+        versoes: versoesVistas(plano),
       });
       if (result.applied_count > 0) {
         // O plano deixa de ser `proposed` e some da consulta. A cópia
@@ -786,6 +787,8 @@ export function ChatScreen({
       setTurnError(
         err instanceof RequestFailed ? err.message : "Não consegui aplicar.",
       );
+      // Recusado porque a proposta mudou: a tela mostra a de agora.
+      void queryClient.invalidateQueries({ queryKey: ["plan"] });
     } finally {
       setApplying(false);
     }

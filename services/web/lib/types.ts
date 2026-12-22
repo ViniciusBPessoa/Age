@@ -290,6 +290,8 @@ export interface PlanItem {
   links: string[];
   status: string;
   is_blocking: boolean;
+  /** O que está na tela. Volta no `apply` (ver `versoesVistas`). */
+  versao?: string;
 }
 
 export interface Plan {

@@ -22,17 +22,15 @@ from app.core.deps import CurrentUser, DbSession
 from app.domain.plan_executor import (
     PlanExpired,
     RevalidationFailed,
-    apply_plan,
 )
 from app.ports.tasks import Task
-from app.services.plan_store import (
-    load_plan,
-    mark_applied,
-    mark_rejected,
-    promote_drafts,
-    record_undo_log,
+from app.services.aprovacao import (
+    PlanoJaDecidido,
+    PlanoNaoEncontrado,
+    PropostaMudou,
+    aprovar_plano,
 )
-from app.services.study_store import link_sessions_to_events
+from app.services.plan_store import load_plan, mark_rejected, promote_drafts
 
 log = logging.getLogger("core-api.plans")
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -60,6 +58,8 @@ class PlanItemOut(BaseModel):
     event_refs: list[list[str]] = Field(default_factory=list)
     status: str
     is_blocking: bool
+    # O que esta tela está vendo. Volta em `ApplyIn.versoes`.
+    versao: str
 
 
 class PlanOut(BaseModel):
@@ -80,6 +80,9 @@ class ApplyIn(BaseModel):
     item_ids: list[UUID] | None = None
     # Confirmação separada para itens com conflito bloqueante (§5.6).
     confirm_blocking: bool = False
+    # A versão de cada item como estava na tela (`PlanItemOut.versao`).
+    # Se algum item aprovado mudou desde então, nada é aplicado.
+    versoes: dict[UUID, str] | None = None
 
 
 class ApplyOut(BaseModel):
@@ -96,6 +99,15 @@ def _not_found() -> HTTPException:
         detail={
             "error": {"code": "plan_not_found", "message": "Plano não encontrado."}
         },
+    )
+
+
+def _conflito(code: str, message: str, details: dict | None = None) -> HTTPException:
+    erro: dict = {"code": code, "message": message}
+    if details:
+        erro["details"] = details
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail={"error": erro}
     )
 
 
@@ -153,11 +165,9 @@ async def apply(
     plan_id: UUID, body: ApplyIn, user: CurrentUser, db: DbSession
 ) -> ApplyOut:
     """Aplica o plano. É o único caminho que escreve na agenda."""
-    plan = await load_plan(db, user.id, plan_id)
-    if plan is None:
-        raise _not_found()
-
     if body.item_ids is not None and not body.item_ids:
+        if await load_plan(db, user.id, plan_id) is None:
+            raise _not_found()
         await mark_rejected(db, user.id, plan_id)
         return ApplyOut(
             status="rejected",
@@ -165,99 +175,43 @@ async def apply(
             message="Plano rejeitado. Nada foi alterado na sua agenda.",
         )
 
-    provider = LocalCalendar(db=db, user_id=user.id)
-    # A porta de tarefa vai sempre, mesmo em plano só de agenda: o
-    # executor só a usa se houver item `Target.TASK`, e instanciar é
-    # barato. A alternativa — decidir aqui se o plano tem tarefa —
-    # duplicaria no router uma regra que é do executor.
-    tasks = LocalTasks(db=db, user_id=user.id)
-
     try:
-        result = await apply_plan(
-            plan,
-            provider,
-            tasks=tasks,
+        result = await aprovar_plano(
+            db,
+            user.id,
+            plan_id,
             item_ids=body.item_ids,
-            skip_revalidation=False,
+            versoes=body.versoes,
             confirm_blocking=body.confirm_blocking,
         )
+    except PlanoNaoEncontrado as exc:
+        raise _not_found() from exc
+    except PlanoJaDecidido as exc:
+        raise _conflito(
+            "plan_already_decided",
+            "Esta proposta já foi decidida. Nada foi aplicado de novo.",
+        ) from exc
+    except PropostaMudou as exc:
+        raise _conflito(
+            "plan_changed",
+            "Esta proposta mudou depois que você a abriu. Confira o que "
+            "está na tela e aprove de novo.",
+        ) from exc
     except PlanExpired as exc:
-        await db.execute(
-            text(
-                "UPDATE core.plans SET status = 'expired' "
-                "WHERE id = :pid AND user_id = :uid"
-            ),
-            {"pid": str(plan_id), "uid": str(user.id)},
-        )
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "plan_expired",
-                    "message": (
-                        "Este plano expirou e sua agenda pode ter mudado. "
-                        "Quer que eu recalcule?"
-                    ),
-                    "details": {"plan_id": str(plan_id)},
-                }
-            },
+        raise _conflito(
+            "plan_expired",
+            "Este plano expirou e sua agenda pode ter mudado. "
+            "Quer que eu recalcule?",
+            {"plan_id": str(plan_id)},
         ) from exc
     except RevalidationFailed as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "agenda_changed",
-                    "message": (
-                        "Sua agenda mudou desde que eu propus isso: "
-                        + "; ".join(exc.conflicts)
-                        + ". Quer que eu recalcule?"
-                    ),
-                    "details": {"conflicts": exc.conflicts},
-                }
-            },
+        raise _conflito(
+            "agenda_changed",
+            "Sua agenda mudou desde que eu propus isso: "
+            + "; ".join(exc.conflicts)
+            + ". Quer que eu recalcule?",
+            {"conflicts": exc.conflicts},
         ) from exc
-
-    # Recusa de pré-voo NÃO encerra a proposta.
-    #
-    # Isto rodava incondicionalmente, e era o que tornava o defeito
-    # permanente: uma recusa por conflito bloqueante marcava o plano
-    # como `failed`, tirando-o de `proposed`. A partir daí nem recarregar
-    # a página trazia o cartão de volta, porque `GET /plans?status=
-    # proposed` não o listava mais, e `applied_at` ficava preenchido num
-    # plano em que nada foi aplicado.
-    #
-    # Recusa por conflito é um PEDIDO de confirmação, não um desfecho:
-    # nada foi tentado, nada foi escrito, e a proposta segue esperando.
-    if not result.refused_upfront:
-        await mark_applied(db, user.id, plan_id, result)
-        await record_undo_log(db, user.id, plan_id, result)
-
-    # Liga as sessões de estudo aos eventos recém-criados (§5.5). Até
-    # aqui as sessões existem em `study_sessions` sem `event_ref`;
-    # agora passam a apontar para o evento real, o que habilita o
-    # acompanhamento de §5.9.8 ("pulei o estudo de ontem").
-    #
-    # Falha aqui não derruba a aplicação: os eventos já estão na agenda,
-    # e perder o vínculo é degradação (o painel de estudo fica
-    # incompleto), não corrupção.
-    try:
-        linked = await link_sessions_to_events(db, user.id, plan_id)
-        if linked:
-            log.info("%d sessões de estudo vinculadas", linked)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível vincular sessões de estudo: %s", exc)
-
-    # Persiste o par tarefa↔evento (§5.7.1). Mesma política de
-    # degradação: o par já está aplicado nas duas portas, e perder o
-    # vínculo significa o Age não saber dizer "3h reservadas quinta" —
-    # incômodo, não corrupção.
-    try:
-        pairs = await _persist_task_event_links(db, user.id, plan, result)
-        if pairs:
-            log.info("%d pares tarefa/evento vinculados", pairs)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível vincular tarefa e evento: %s", exc)
 
     # Erro tecnico fica no log; o usuario recebe linguagem util
     # (secao 5.9.13). Vazar stack de driver de banco na UI nao ajuda
@@ -275,101 +229,6 @@ async def apply(
         manual_fix_needed=result.manual_fix_needed,
         message=_message_for(result),
     )
-
-
-async def _persist_task_event_links(db, user_id, plan, result) -> int:
-    """Grava em `task_event_links` os pares que acabaram de ser aplicados.
-
-    São DUAS origens, e a diferença entre elas é a razão de o segundo
-    laço existir:
-
-    1. **`item.links`** — o par proposto junto, em que os dois lados são
-       itens DESTE plano (`reserve_time_for_task`). O vínculo só é
-       gravado quando os dois foram aplicados com sucesso: gravar com
-       meio par seria pior que não gravar, porque o Age afirmaria ter
-       reservado tempo para uma tarefa que não existe. Como o executor
-       reverte o grupo inteiro na falha parcial (§5.8), "os dois
-       aplicados" é a situação normal, e a checagem cobre o caso em que
-       a reversão também falhou.
-
-    2. **`item.event_refs`** — o bloco que JÁ ESTAVA na agenda. Aqui o
-       lado do evento não é item de plano nenhum, e era exatamente isso
-       que o código perdia: o laço de `links` resolve cada id com
-       `plan.item(...)`, que devolve `None` para quem não é item deste
-       plano, e o vínculo morria num `continue`. Medido na conta de
-       verdade: 8 tarefas pedidas "vinculadas a esses horários", 8
-       linhas de `plan_items` com `links = []`, zero vínculos, e uma
-       resposta afirmando "todos ligados ao bloco em que cada um cabe".
-
-    A garantia é a mesma nas duas, com provas diferentes: do lado da
-    tarefa, `applied_ref` só existe se a linha foi criada agora; do lado
-    do evento, `event_refs` só chega aqui depois de `promote_drafts`
-    resolver o id contra a agenda sob RLS.
-    """
-    from app.domain.plan_diff import Target
-    from app.services.task_store import (
-        LOCAL_EVENTS,
-        LOCAL_TASKS,
-        create_link,
-    )
-
-    applied_ref = {r.item_id: r.applied_ref for r in result.applied}
-    pairs = 0
-
-    for item in plan.items:
-        if item.target != Target.TASK or not item.links:
-            continue
-        task_ref = applied_ref.get(item.id)
-        if not task_ref:
-            continue
-
-        for linked_id in item.links:
-            other = plan.item(linked_id)
-            if other is None or other.target != Target.EVENT:
-                continue
-            event_ref = applied_ref.get(other.id)
-            if not event_ref:
-                # O evento não foi aplicado: não há bloco para apontar.
-                continue
-
-            await create_link(
-                db,
-                user_id,
-                task_ref_kind=LOCAL_TASKS,
-                task_ref_id=str(task_ref),
-                event_ref_kind=LOCAL_EVENTS,
-                event_ref_id=str(event_ref),
-                plan_id=plan.id,
-            )
-            pairs += 1
-
-    for item in plan.items:
-        if item.target != Target.TASK or not item.event_refs:
-            continue
-        task_ref = applied_ref.get(item.id)
-        if not task_ref:
-            continue
-
-        for kind, event_ref in item.event_refs:
-            # `plan_id` vai junto para o desfazer achar estes vínculos
-            # por `remove_links_for_plan`, igual aos do par proposto.
-            #
-            # `create_link` é idempotente pelo índice único parcial,
-            # então religar um par que já existe não duplica nem falha —
-            # o que importa porque a mesma tarefa pode cobrir o mesmo
-            # bloco em dois planos diferentes.
-            await create_link(
-                db,
-                user_id,
-                task_ref_kind=LOCAL_TASKS,
-                task_ref_id=str(task_ref),
-                event_ref_kind=kind,
-                event_ref_id=str(event_ref),
-                plan_id=plan.id,
-            )
-            pairs += 1
-
-    return pairs
 
 
 @router.post("/{plan_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
@@ -522,6 +381,9 @@ async def undo(plan_id: UUID, user: CurrentUser, db: DbSession) -> dict:
             FROM core.plan_undo_log
             WHERE plan_id = :pid AND user_id = :uid AND undone_at IS NULL
             ORDER BY created_at DESC
+            -- Dois cliques em desfazer: o segundo espera e não acha nada,
+            -- em vez de apagar o que o primeiro acabou de restaurar.
+            FOR UPDATE
             """
         ),
         {"pid": str(plan_id), "uid": str(user.id)},
@@ -701,6 +563,7 @@ def _to_out(plan) -> PlanOut:
                 event_refs=[[kind, ref] for kind, ref in i.event_refs],
                 status=i.status.value,
                 is_blocking=i.is_blocking,
+                versao=i.versao,
             )
             for i in plan.items
         ],

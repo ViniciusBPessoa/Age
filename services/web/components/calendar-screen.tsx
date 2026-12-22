@@ -72,7 +72,7 @@ import {
 import { RequestFailed, api } from "@/lib/api-client";
 import { ATALHOS_DA_AGENDA, useAtalhos } from "@/lib/atalhos";
 import { range } from "@/lib/format";
-import { mensagemDeFalha } from "@/lib/resultado-do-apply";
+import { mensagemDeFalha, versoesVistas } from "@/lib/resultado-do-apply";
 import { guardarUltimaVista, lerUltimaVista } from "@/lib/ultimo-lugar";
 import type {
   AgeEvent,
@@ -454,6 +454,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
       const result = await api.post<ApplyResult>(`/plans/${plano.id}/apply`, {
         item_ids: itemIds,
         confirm_blocking: confirmBlocking,
+        versoes: versoesVistas(plano),
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["plans"] }),
@@ -470,6 +471,8 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
       }
     } catch (err) {
       setErroDescarte(mensagem(err, "Não consegui aplicar."));
+      // Recusado porque a proposta mudou: a tela mostra a de agora.
+      void queryClient.invalidateQueries({ queryKey: ["plans"] });
     } finally {
       setOcupado(false);
     }

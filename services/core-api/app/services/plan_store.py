@@ -1178,15 +1178,22 @@ def _json(value) -> str | None:
 
 
 async def load_plan(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
+    db: AsyncSession, user_id: UUID, plan_id: UUID, *, travar: bool = False
 ) -> Plan | None:
+    """Carrega um plano do usuário.
+
+    `travar=True` segura as linhas até o fim da transação: quem decide o
+    plano (aplicar, rejeitar) precisa que ninguém decida ao mesmo tempo.
+    """
+    trava = "FOR UPDATE" if travar else ""
     row = (
         await db.execute(
             text(
-                """
+                f"""
                 SELECT conversation_id, origin_note, status, summary,
                        created_at, expires_at
                 FROM core.plans WHERE id = :pid AND user_id = :uid
+                {trava}
                 """
             ),
             {"pid": str(plan_id), "uid": str(user_id)},
@@ -1209,13 +1216,14 @@ async def load_plan(
 
     items = await db.execute(
         text(
-            """
+            f"""
             SELECT id, target, op, target_ref, before, after, reason,
                    confidence, conflicts, links, sequence, status,
                    reorder_ids, event_refs
             FROM core.plan_items
             WHERE plan_id = :pid AND user_id = :uid
             ORDER BY sequence
+            {trava}
             """
         ),
         {"pid": str(plan_id), "uid": str(user_id)},
@@ -1305,15 +1313,19 @@ async def mark_rejected(
 ) -> None:
     await db.execute(
         text(
+            # Só o que ainda espera decisão: rejeitar depois de aplicar
+            # marcava como rejeitado um plano que já está na agenda.
             "UPDATE core.plans SET status = 'rejected' "
-            "WHERE id = :pid AND user_id = :uid"
+            "WHERE id = :pid AND user_id = :uid AND status = 'proposed'"
         ),
         {"pid": str(plan_id), "uid": str(user_id)},
     )
     await db.execute(
         text(
             "UPDATE core.plan_items SET status = 'rejected' "
-            "WHERE plan_id = :pid AND user_id = :uid AND status = 'pending'"
+            "WHERE plan_id = :pid AND user_id = :uid AND status = 'pending' "
+            "AND EXISTS (SELECT 1 FROM core.plans p WHERE p.id = :pid "
+            "AND p.user_id = :uid AND p.status = 'rejected')"
         ),
         {"pid": str(plan_id), "uid": str(user_id)},
     )

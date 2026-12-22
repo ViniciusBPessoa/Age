@@ -318,7 +318,7 @@ async def _aplicar(factory, user_id: uuid.UUID, turn_id: uuid.UUID):
             confirm_blocking=True,
         )
         # A gravação do vínculo é feita pela rota, depois do executor.
-        from app.api.plans import _persist_task_event_links
+        from app.services.aprovacao import _persist_task_event_links
 
         pares = await _persist_task_event_links(
             s, user_id, plano, resultado

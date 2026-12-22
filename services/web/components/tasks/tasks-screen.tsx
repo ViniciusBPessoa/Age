@@ -36,7 +36,7 @@ import {
   cx,
 } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
-import { mensagemDeFalha } from "@/lib/resultado-do-apply";
+import { mensagemDeFalha, versoesVistas } from "@/lib/resultado-do-apply";
 import { guardarAgrupamentoTarefas, lerAgrupamentoTarefas } from "@/lib/ultimo-lugar";
 import { duration, range } from "@/lib/format";
 import type {
@@ -156,6 +156,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
       const result = await api.post<ApplyResult>(`/plans/${pendingPlanId}/apply`, {
         item_ids: itemIds,
         confirm_blocking: confirmBlocking,
+        versoes: plan.data ? versoesVistas(plan.data) : undefined,
       });
       /*
        * O cartao so sai quando algo REALMENTE entrou.
@@ -180,6 +181,8 @@ export function TasksScreen({ timezone }: { timezone: string }) {
           ? err.message
           : "Não consegui aplicar a reserva. Tente de novo.",
       );
+      // Recusado porque a proposta mudou: a tela mostra a de agora.
+      void queryClient.invalidateQueries({ queryKey: ["plan"] });
     } finally {
       setApplying(false);
     }
