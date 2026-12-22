@@ -34,7 +34,9 @@ export const config = {
   runtime: "nodejs",
   // Páginas só. O `/api/*` já renova no próprio repasse; estático e
   // ícone não precisam de sessão.
-  matcher: ["/((?!api/|_next/|icon\\.svg|favicon\\.ico|status).*)"],
+  matcher: [
+    "/((?!api/|_next/|icones/|status|(?:icon\\.svg|favicon\\.ico|manifest\\.webmanifest|sw\\.js|offline\\.html)$).*)",
+  ],
 };
 
 async function renovar(

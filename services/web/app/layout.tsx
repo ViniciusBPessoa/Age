@@ -31,7 +31,9 @@ const hanken = Hanken_Grotesk({
 export const metadata: Metadata = {
   title: "Age",
   description: "Assistente de agenda conversacional",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/icones/apple-180.png" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Age", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

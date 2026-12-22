@@ -44,6 +44,7 @@ import type {
   VerifyResult,
 } from "@/lib/types";
 import { Section, Bloco } from "@/components/settings/secao";
+import { InstalarSection } from "@/components/settings/instalar";
 import { ProfileSection, SessionsSection } from "@/components/settings/conta";
 import {
   AppearanceSection,
@@ -63,6 +64,7 @@ export function SettingsScreen({ me }: { me: Me }) {
         <ConnectionsSection />
         <SchedulingSection />
         <SessionsSection />
+        <InstalarSection />
         <PrivacyLink />
       </div>
     </div>

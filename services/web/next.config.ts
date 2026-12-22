@@ -50,7 +50,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: SECURITY_HEADERS },
       // Os caminhos que o `matcher` do middleware pula.
       {
-        source: "/(api|_next|status|icon.svg|favicon.ico)/:path*",
+        source:
+          "/(api|_next|status|icones|icon.svg|favicon.ico|manifest.webmanifest|sw.js|offline.html)/:path*",
         headers: [{ key: "Content-Security-Policy", value: CSP_SEM_SCRIPT }],
       },
       // O link de reset traz o token na URL. A página o tira da barra no

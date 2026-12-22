@@ -14,9 +14,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { RequestFailed } from "@/lib/api-client";
+import { useAppInstalavel } from "@/lib/instalar";
 
 export function Providers({ children }: { children: ReactNode }) {
   const router = useRouter();
+  useAppInstalavel();
 
   // `useState` e não módulo: um QueryClient em escopo de módulo seria
   // compartilhado entre requisições no servidor, e com ele o cache de

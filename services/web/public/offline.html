@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Sem internet, Age</title>
+    <style>
+      /* As cores são as do DESIGN.md: aqui não há o CSS do app. */
+      :root {
+        --canvas: #eff0f1;
+        --ink: #262627;
+        --muted: #525254;
+        --brand: #1f2023;
+        --brand-ink: #fdfeff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #1d1e1f;
+          --ink: #ebecee;
+          --muted: #b7b9ba;
+          --brand: #eceded;
+          --brand-ink: #141416;
+        }
+      }
+      body {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 100dvh;
+        max-width: 36rem;
+        margin: 0 auto;
+        padding: 4rem 1.25rem;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 2.125rem/1.2 Georgia,
+          serif;
+      }
+      p {
+        margin: 0.75rem 0 0;
+        color: var(--muted);
+      }
+      a {
+        align-self: flex-start;
+        margin-top: 1.5rem;
+        padding: 0.625rem 1.25rem;
+        border-radius: 0.625rem;
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sem internet.</h1>
+    <p>
+      O Age precisa de conexão para mostrar sua agenda como ela está agora. Nada foi
+      perdido.
+    </p>
+    <!-- Endereço vazio: tenta de novo a mesma página que falhou. -->
+    <a href="">Tentar de novo</a>
+  </body>
+</html>
