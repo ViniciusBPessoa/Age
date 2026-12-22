@@ -1419,6 +1419,42 @@ navegador — não apenas em teste.
 
 ---
 
+## Endurecimento, rodada 3 — 22/12/2026
+
+Branch `endurecimento/rodada-3`, a partir de `redesign/interface`. Um commit
+por item; as provas e o detalhe de cada falha ficam no `SEGURANCA.md`.
+
+**Fase 1 · Urgente**
+
+- [x] SSRF por `base_url` da credencial, provedor fora do catálogo, mock em produção
+- [x] Corpo cru do provedor não chega à tela, ao banco nem ao log
+- [x] Next 15.5.31, React 19.0.9, `HEAD` no BFF
+- [x] Migrations em serviço próprio, que termina; portas do dev em 127.0.0.1
+
+**Fase 2 · Endurecer**
+
+- [x] Dependências travadas (`uv.lock`, `npm ci`, actions por SHA, scan das imagens)
+- [x] CSP com nonce, sem `unsafe-inline` em script
+- [x] Turno que leu conteúdo de fora propõe em vez de gravar
+- [x] Aprovação de plano: uma vez, do dono, na versão vista
+- [x] Limites de turno, conta, entrada, PDF e recorrência
+- [x] Token entre serviços com usuário, `iss`, `aud` e uma chave por direção
+- [x] Verificação de chave só com o id
+- [x] Troca da `MASTER_KEY` (`.\age.ps1 rotate-key`)
+- [x] Login com o Redis fora: limite em memória
+- [x] Toda rota atacada com a conta de outra pessoa
+- [x] Uma rede por conversa no Compose
+- [x] Logs sem texto da pessoa
+
+**Fase 3 · Organização**
+
+- [x] Cofre em `packages/age-cofre` (adiantado para a troca de chave)
+
+A migration `0017_registro_com_aprovacao` ainda não foi aplicada nos dados
+de uso: `.\age.ps1 prod` aplica ao subir, depois de um `.\age.ps1 backup`.
+
+---
+
 ## Pontos de parada seguros
 
 - **Após M2** (~mês 4): agenda por conversa, Google conectado. Já se usa todo dia.

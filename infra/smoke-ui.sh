@@ -31,8 +31,11 @@ uuid_() { grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 # `-b/-c` no mesmo jar: o curl passa a se comportar como browser, o que
 # é o ponto — a sessão desta UI vive em cookie, não em header.
-web()   { curl -s -b "$JAR" -c "$JAR" "$@"; }
-code_() { curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" "$@"; }
+# E manda `Sec-Fetch-Site`, como todo navegador: sem ele o BFF recusa
+# qualquer pedido que escreve (proteção contra CSRF).
+MESMA=(-H "Sec-Fetch-Site: same-origin")
+web()   { curl -s "${MESMA[@]}" -b "$JAR" -c "$JAR" "$@"; }
+code_() { curl -s "${MESMA[@]}" -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" "$@"; }
 
 cleanup() { rm -f "$JAR"; }
 trap cleanup EXIT
@@ -67,7 +70,7 @@ for route in /login /register; do
 done
 
 # A raiz decide para onde ir: sem sessão, login.
-ROOT=$(curl -s -o /dev/null -w '%{redirect_url}' "$WEB/")
+ROOT=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{redirect_url}' "$WEB/")
 if [[ "$ROOT" == *"/login"* ]]; then
   ok "a raiz manda ao login quando não há sessão"
 else
@@ -75,7 +78,7 @@ else
 fi
 
 # Tela de app sem sessão não deve renderizar: tem de redirecionar.
-APP=$(curl -s -o /dev/null -w '%{redirect_url}' "$WEB/chat")
+APP=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{redirect_url}' "$WEB/chat")
 if [[ "$APP" == *"/login"* ]]; then
   ok "/chat sem sessão redireciona em vez de renderizar vazio"
 else
@@ -92,7 +95,7 @@ fi
 # de `Unauthenticated` segue normal. Só aqui o `authHeaders()` lança
 # ANTES do fetch — e foi assim que uma retentativa que engolia essa
 # exceção produziu três erros de tela cheia no lugar do redirect.
-VENCIDA=$(curl -s -o /dev/null -w '%{http_code}' \
+VENCIDA=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{http_code}' \
   -H 'Cookie: age_refresh=sessao-de-ontem' "$WEB/chat")
 if [[ "$VENCIDA" == "307" || "$VENCIDA" == "302" ]]; then
   ok "/chat com refresh sem access redireciona (não dá 500)"
@@ -156,7 +159,7 @@ fi
 # O cliente não pode escolher a própria credencial: mandar um Bearer
 # forjado daria a ele uma segunda forma de autenticar, e duas é uma a
 # mais do que §4.1.1 define.
-FORGED=$(curl -s -o /dev/null -w '%{http_code}' \
+FORGED=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{http_code}' \
   -H "Authorization: Bearer nao-e-um-token-valido" "$WEB/api/auth/me")
 if [ "$FORGED" = "401" ]; then
   ok "Bearer forjado sem cookie é recusado"
@@ -185,7 +188,7 @@ fi
 
 # Quem não terminou o onboarding é mandado para lá, em vez de cair num
 # chat que não responde — a falha de produto mais provável aqui (§8.1).
-ONB=$(curl -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/chat")
+ONB=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/chat")
 if [[ "$ONB" == *"/onboarding"* ]]; then
   ok "chat sem onboarding redireciona para o onboarding"
 else
@@ -218,7 +221,7 @@ else
 fi
 
 # Quem já terminou não vê o onboarding de novo.
-DONE_ONB=$(curl -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/onboarding")
+DONE_ONB=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/onboarding")
 if [[ "$DONE_ONB" == *"/chat"* ]]; then
   ok "onboarding concluído manda ao chat em vez de repetir"
 else
@@ -623,7 +626,7 @@ else
 fi
 
 # Lê o stream PELO BFF, na porta 3000.
-STREAM=$(timeout 25 curl -sN -b "$JAR" "$WEB/api/turns/$TID/stream" 2>/dev/null | head -60)
+STREAM=$(timeout 25 curl "${MESMA[@]}" -sN -b "$JAR" "$WEB/api/turns/$TID/stream" 2>/dev/null | head -60)
 
 if echo "$STREAM" | grep -q "^event: token"; then
   ok "eventos SSE chegam pelo BFF"
@@ -696,7 +699,7 @@ else
   bad "depois do logout, /me devolveu $AFTER"
 fi
 
-GONE=$(curl -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/chat")
+GONE=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "$WEB/chat")
 if [[ "$GONE" == *"/login"* ]]; then
   ok "e a tela volta ao login"
 else
@@ -721,7 +724,7 @@ ALVO="forca-bruta-$RANDOM@exemplo.com"
 RL_HDR=$(mktemp)
 BLOQUEIO=0
 for i in $(seq 1 7); do
-  C=$(curl -s -o /dev/null -w '%{http_code}' -D "$RL_HDR" \
+  C=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{http_code}' -D "$RL_HDR" \
       -X POST "$WEB/api/auth/login" -H 'Content-Type: application/json' \
       -d "{\"email\":\"$ALVO\",\"password\":\"senha-errada-123456\"}")
   if [ "$C" = "429" ] && [ "$BLOQUEIO" = "0" ]; then BLOQUEIO=$i; fi
@@ -750,7 +753,7 @@ else
 fi
 
 # E o corpo no formato de erro de §7.3, para o front poder mapear o code.
-CORPO=$(curl -s -X POST "$WEB/api/auth/login" -H 'Content-Type: application/json' \
+CORPO=$(curl "${MESMA[@]}" -s -X POST "$WEB/api/auth/login" -H 'Content-Type: application/json' \
         -d "{\"email\":\"$ALVO\",\"password\":\"senha-errada-123456\"}")
 if [ "$(echo "$CORPO" | jq_ "d['detail']['error']['code']")" = "rate_limited" ]; then
   ok "o corpo traz code=rate_limited no formato de §7.3"
@@ -764,14 +767,14 @@ fi
 # acesso legítimo.
 rl_limpa_
 for i in 1 2 3 4; do
-  curl -s -o /dev/null -X POST "$WEB/api/auth/login" \
+  curl "${MESMA[@]}" -s -o /dev/null -X POST "$WEB/api/auth/login" \
     -H 'Content-Type: application/json' \
     -d "{\"email\":\"$EMAIL\",\"password\":\"errada-123456\"}"
 done
-CERTA=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$WEB/api/auth/login" \
+CERTA=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{http_code}' -X POST "$WEB/api/auth/login" \
         -H 'Content-Type: application/json' \
         -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}")
-DEPOIS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$WEB/api/auth/login" \
+DEPOIS=$(curl "${MESMA[@]}" -s -o /dev/null -w '%{http_code}' -X POST "$WEB/api/auth/login" \
          -H 'Content-Type: application/json' \
          -d "{\"email\":\"$EMAIL\",\"password\":\"errada-123456\"}")
 if [ "$CERTA" = "200" ] && [ "$DEPOIS" != "429" ]; then
@@ -793,7 +796,7 @@ head_ "17. O trace_id atravessa os serviços (§12, §14.2)"
 # deixaria de fora justamente o salto que ele atravessa primeiro.
 TRACE_SMOKE="smoke-trace-$RANDOM-$RANDOM"
 
-TR_HDR=$(curl -s -D - -o /dev/null -X POST "$WEB/api/auth/login"          -H 'Content-Type: application/json'          -H "x-trace-id: $TRACE_SMOKE"          -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}"          | grep -i '^x-trace-id:' | tr -d '
+TR_HDR=$(curl "${MESMA[@]}" -s -D - -o /dev/null -X POST "$WEB/api/auth/login"          -H 'Content-Type: application/json'          -H "x-trace-id: $TRACE_SMOKE"          -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}"          | grep -i '^x-trace-id:' | tr -d '
 ' | awk '{print $2}')
 
 if [ "$TR_HDR" = "$TRACE_SMOKE" ]; then

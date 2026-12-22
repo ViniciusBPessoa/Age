@@ -151,6 +151,9 @@ else
 fi
 
 # Materializar de novo é idempotente — roda a cada abertura da timeline.
+# A rota cobre os próximos 28 dias a partir de HOJE, e a série é de
+# novembro: a primeira chamada pode criar as semanas de agora.
+curl -s -o /dev/null -X POST "$API/routines/$RID/materialize?days=28" "${AUTH[@]}"
 AGAIN=$(curl -s -X POST "$API/routines/$RID/materialize?days=28" "${AUTH[@]}" | jq_ "d['created']")
 if [ "$AGAIN" = "0" ]; then
   ok "rematerializar não duplica (índice único faz o trabalho)"
@@ -195,7 +198,7 @@ fi
 # ---------------------------------------------------------------
 head_ "5. Aderência, sem streak (§5.9.4)"
 
-AD=$(curl -s "$API/routines/$RID/adherence?days=60" "${AUTH[@]}")
+AD=$(curl -s "$API/routines/$RID/adherence?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z" "${AUTH[@]}")
 echo "$AD" | python -c "
 import json,sys
 d=json.load(sys.stdin)
@@ -238,7 +241,7 @@ else
   bad "pausa não registrada"
 fi
 
-STILL=$(curl -s "$API/routines/$RID/adherence?days=60" "${AUTH[@]}" | jq_ "d['done']")
+STILL=$(curl -s "$API/routines/$RID/adherence?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z" "${AUTH[@]}" | jq_ "d['done']")
 if [ "$STILL" = "1" ]; then
   ok "a aderência histórica sobrevive à pausa"
 else

@@ -164,9 +164,12 @@ def validar_recorrencia(texto: str, inicio: datetime) -> None:
     O Age marca compromisso; de hora em hora é lembrete, e uma série
     dessas começada há anos deixaria lenta toda leitura da conta.
     """
-    _regra(texto, inicio)
-    if "FREQ=HOURLY" in texto.upper():
-        raise ValueError(_FREQUENCIA_MINIMA)
+    try:
+        _regra(texto, inicio)
+        if "FREQ=HOURLY" in texto.upper():
+            raise ValueError(_FREQUENCIA_MINIMA)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"rrule inválida: {exc}") from exc
 
 
 def _exige_ocorrencia(partes: dict[str, str], inicio: datetime) -> None:
