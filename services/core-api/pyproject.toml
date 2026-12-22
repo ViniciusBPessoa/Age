@@ -16,7 +16,6 @@ dependencies = [
     "sse-starlette>=2.1",
     "argon2-cffi>=23.1",
     "pyjwt>=2.10",
-    "cryptography>=44.0",
     "email-validator>=2.2",
     # RRULE (RFC 5545) para rotinas recorrentes (§5.9.4). Escrever um
     # expansor próprio seria um mau negócio: a especificação tem casos
@@ -36,6 +35,7 @@ dependencies = [
     # Runtime, não só teste: `api/conversations.py` chama o ai-worker com
     # ele. Estava só em `dev`, e a imagem de produção nem subia.
     "httpx>=0.28",
+    "age-cofre",
     "age-contracts",
 ]
 
@@ -51,6 +51,7 @@ dev = [
 ]
 
 [tool.uv.sources]
+age-cofre = { path = "../../packages/age-cofre", editable = true }
 age-contracts = { path = "../../packages/age-contracts", editable = true }
 
 [build-system]

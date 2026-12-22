@@ -14,8 +14,8 @@ dependencies = [
     "redis>=5.2",
     "arq>=0.26",
     "httpx>=0.28",
-    "cryptography>=44.0",
     "pyjwt>=2.10",
+    "age-cofre",
     "age-contracts",
 ]
 
@@ -27,6 +27,7 @@ dev = [
 ]
 
 [tool.uv.sources]
+age-cofre = { path = "../../packages/age-cofre", editable = true }
 age-contracts = { path = "../../packages/age-contracts", editable = true }
 
 [build-system]

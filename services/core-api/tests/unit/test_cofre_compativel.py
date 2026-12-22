@@ -1,13 +1,13 @@
 """O cofre do core-api e o do ai-worker leem o mesmo formato.
 
-As duas cópias de `SecretBox` são duplicadas de propósito (ver o
-cabeçalho de `ai-worker/app/crypto.py`). O risco de duplicar é uma
-mudar e a outra não: o worker gravaria uma resposta que o core-api não
-lê, e a conversa mostraria `[conteúdo ilegível]` sem erro nenhum.
+O código é um só, `packages/age-cofre`, mas cada serviço o carrega pelo
+seu `crypto.py` e na sua imagem. Se o formato mudar, o worker gravaria
+uma resposta que o core-api não lê, e a conversa mostraria
+`[conteúdo ilegível]` sem erro nenhum.
 
-Este arquivo existe IGUAL nos dois serviços, com os mesmos blobs. Os
-blobs foram gerados uma vez pelo core-api; se qualquer uma das cópias
-mudar o formato, o teste do lado que mudou falha.
+Este arquivo existe IGUAL nos dois serviços, com os mesmos blobs, que
+foram gerados uma vez, antes de o pacote existir. Eles representam o que
+já está no banco de quem usa o Age: nunca regenere.
 """
 
 from __future__ import annotations

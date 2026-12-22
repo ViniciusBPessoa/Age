@@ -253,7 +253,7 @@ Custo assumido: cinco peças a operar (três serviços + Postgres + Redis) e mig
 
 ### 2.5 Estrutura de pastas
 
-Monorepo com três serviços e dois pacotes compartilhados. Um repositório porque é uma pessoa mantendo: PR atravessa os três serviços de uma vez, e o contrato entre eles não pode divergir por descuido.
+Monorepo com três serviços e três pacotes compartilhados. Um repositório porque é uma pessoa mantendo: PR atravessa os três serviços de uma vez, e o contrato entre eles não pode divergir por descuido.
 
 ```
 age/
@@ -337,6 +337,7 @@ age/
 ├── packages/
 │   ├── age-contracts/            # Python: payloads de fila e eventos
 │   │   └── src/age_contracts/    # Pydantic versionado, usado pelos dois
+│   ├── age-cofre/                # Python: a cifra em repouso (§4.3)
 │   └── age-types/                # TS: tipos gerados do OpenAPI
 │
 ├── infra/
@@ -350,7 +351,8 @@ age/
 Três observações sobre esta estrutura:
 
 - **`domain/` aparece nos dois serviços de backend, sem sobreposição.** `core-api` tem Scheduler, PlanDiff, PlanExecutor e Policy; `ai-worker` tem Orchestrator, Planner e history. Cada peça vive onde é executada — nada é duplicado. O que é comum (entidades `Event`, `DiffItem`) está em `age-contracts`.
-- **`age-contracts` é a única dependência compartilhada**, e é intencionalmente pequena: só os tipos que atravessam a fronteira. Se ela começar a crescer, é sinal de que a linha de corte entre os serviços está no lugar errado.
+- **`age-contracts` é intencionalmente pequeno**: só o que atravessa a fronteira entre os serviços, isto é, payloads da fila, eventos e a forma do token de serviço. Se começar a crescer, é sinal de que a linha de corte entre os serviços está no lugar errado.
+- **`age-cofre` é a cifra, e mais nada.** O core-api cifra a chave de API e o worker a decifra, então os dois precisam do mesmo código. Eram duas cópias idênticas, mantidas em acordo por um teste. O pacote não conhece configuração nem banco: a chave chega por parâmetro, pelo `crypto.py` de cada serviço, e o vetor fixo de `test_cofre_compativel.py` continua rodando nos dois.
 - **`age-types` é gerado**, não escrito: `make gen-types` lê o OpenAPI do `core-api` e produz os tipos TypeScript. Assinatura de endpoint não pode divergir entre back e front sem o build quebrar.
 
 ---
@@ -900,7 +902,7 @@ Três regras que tornam o desacoplamento real, não decorativo:
 
 > **1.** Nenhum arquivo em `domain/` — em nenhum dos dois serviços de backend — pode conter `import httpx`, `google`, `openai`, `anthropic`, `sqlalchemy`, `redis` ou qualquer SDK.
 >
-> **2.** `core-api` e `ai-worker` não importam código um do outro. O único compartilhado é `age-contracts` (§2.5).
+> **2.** `core-api` e `ai-worker` não importam código um do outro. O que é comum vive em `packages/`: `age-contracts` e `age-cofre` (§2.5).
 >
 > **3.** `web/` não contém regra de negócio nem acesso a banco nem SDK de provedor — o BFF só repassa (§2.4.1).
 
@@ -1080,7 +1082,7 @@ Cada usuário cadastra **suas próprias** chaves de API de LLM. Consequências d
 Chaves são cifradas em repouso com AES-256-GCM, chave derivada de um `MASTER_KEY` do ambiente via HKDF com salt por registro. Depois de salva, uma chave **nunca** é devolvida pela API — só os 4 últimos caracteres, para o usuário reconhecer qual é.
 
 ```python
-# app/core/crypto.py
+# packages/age-cofre
 class SecretBox:
     def encrypt(self, plaintext: str, context: str) -> bytes: ...
     def decrypt(self, blob: bytes, context: str) -> str: ...

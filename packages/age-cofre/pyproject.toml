@@ -1,0 +1,13 @@
+[project]
+name = "age-cofre"
+version = "0.1.0"
+description = "Cifra em repouso usada pelo core-api e pelo ai-worker"
+requires-python = ">=3.12"
+dependencies = ["cryptography>=44.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/age_cofre"]

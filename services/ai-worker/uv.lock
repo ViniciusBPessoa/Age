@@ -12,11 +12,11 @@ name = "age-ai-worker"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "age-cofre" },
     { name = "age-contracts" },
     { name = "alembic" },
     { name = "arq" },
     { name = "asyncpg" },
-    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pydantic" },
@@ -36,11 +36,11 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "age-cofre", editable = "../../packages/age-cofre" },
     { name = "age-contracts", editable = "../../packages/age-contracts" },
     { name = "alembic", specifier = ">=1.14" },
     { name = "arq", specifier = ">=0.26" },
     { name = "asyncpg", specifier = ">=0.30" },
-    { name = "cryptography", specifier = ">=44.0" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.9" },
@@ -54,6 +54,17 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
 provides-extras = ["dev"]
+
+[[package]]
+name = "age-cofre"
+version = "0.1.0"
+source = { editable = "../../packages/age-cofre" }
+dependencies = [
+    { name = "cryptography" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "cryptography", specifier = ">=44.0" }]
 
 [[package]]
 name = "age-contracts"

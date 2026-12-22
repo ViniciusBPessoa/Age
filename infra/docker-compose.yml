@@ -113,6 +113,7 @@ services:
     volumes:
       - ../services/core-api:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
 
   # --- Tarefas que rodam e terminam ---
   # A credencial do dono das tabelas (`age_owner`) vive SÓ aqui. Ela já
@@ -137,6 +138,7 @@ services:
     volumes:
       - ../services/core-api:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
 
   migrate-ai:
     profiles: ["migrate"]
@@ -152,6 +154,7 @@ services:
     volumes:
       - ../services/ai-worker:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
 
   # A suíte do core-api. Os testes de integração preparam e conferem dados
   # como `age_owner`, então também não podem rodar dentro do serviço.
@@ -173,6 +176,7 @@ services:
     volumes:
       - ../services/core-api:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
       # `tests/test_infra.py` confere os arquivos do compose.
       - .:/infra:ro
 
@@ -195,6 +199,7 @@ services:
     volumes:
       - ../services/ai-worker:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
 
   # API interna do worker (cancelamento e readyz), mesma imagem.
   # Separada porque é outro processo: consumidor e HTTP não compartilham
@@ -220,6 +225,7 @@ services:
     volumes:
       - ../services/ai-worker:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
     # SEM ports: fora do ingress, só rede interna (§7.3).
 
   web:
