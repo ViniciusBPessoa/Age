@@ -49,7 +49,7 @@
         color: var(--muted);
       }
       a {
-        align-self: flex-start;
+        display: inline-block;
         margin-top: 1.5rem;
         padding: 0.625rem 1.25rem;
         border-radius: 0.625rem;
@@ -65,12 +65,14 @@
     </style>
   </head>
   <body>
-    <h1>Sem internet.</h1>
-    <p>
-      O Age precisa de conexão para mostrar sua agenda como ela está agora. Nada foi
-      perdido.
-    </p>
-    <!-- Endereço vazio: tenta de novo a mesma página que falhou. -->
-    <a href="">Tentar de novo</a>
+    <main>
+      <h1>Sem internet.</h1>
+      <p>
+        O Age precisa de conexão para mostrar sua agenda como ela está agora. Nada foi
+        perdido.
+      </p>
+      <!-- Endereço vazio: tenta de novo a mesma página que falhou. -->
+      <a href="">Tentar de novo</a>
+    </main>
   </body>
 </html>

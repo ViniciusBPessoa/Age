@@ -311,9 +311,9 @@ export function CalendarScreen({
               type="button"
               onClick={() => setGerenciando(true)}
               className="age-luz h-9 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors hover:bg-proposed/85"
-              aria-label={`Gerenciar ${proposals.length} propostas`}
             >
               {proposals.length} proposto{proposals.length === 1 ? "" : "s"}
+              <span className="sr-only">. Gerenciar {proposals.length} propostas</span>
             </button>
           ) : null}
           <Button

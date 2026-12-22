@@ -69,7 +69,7 @@ export type AnexoLocal = {
  * O que `useAnexos` devolve.
  *
  * Nomeado porque o estado SOBE para o `chat-screen`: quem recebe o
- * arraste é a `<main>` inteira, e as miniaturas vivem no composer. Com
+ * arraste é a coluna da conversa inteira, e as miniaturas vivem no composer. Com
  * o hook chamado dentro do composer, os dois teriam listas separadas e
  * soltar a imagem no meio da conversa não apareceria em lugar nenhum.
  */

@@ -79,7 +79,7 @@ export function Composer({
   /**
    * O estado dos anexos, quando quem o possui é o pai.
    *
-   * Existe porque a zona de arrastar é a `<main>` inteira, e uma
+   * Existe porque a zona de arrastar é a coluna da conversa inteira, e uma
    * imagem solta no meio da conversa precisa cair na MESMA lista que
    * as miniaturas daqui mostram. Omitido, o composer cria o seu — o
    * que mantém o componente usável sozinho, como os testes o montam.

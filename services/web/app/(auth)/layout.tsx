@@ -56,12 +56,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <Coluna n={0} />
       <Coluna n={1} />
       <div className="mx-auto flex w-full max-w-[34rem] flex-col rounded-2xl bg-surface px-5 pb-5 pt-5 sm:px-10 lg:max-w-none">
-        <div className="flex items-center justify-between">
+        <header className="flex items-center justify-between">
           <Link href="/" className="-my-1 rounded-lg py-1">
             <NomeDoAge />
           </Link>
           <BotaoDeTema className="-mr-2" />
-        </div>
+        </header>
         <main className="mx-auto flex w-full max-w-[23rem] flex-1 flex-col justify-center py-10">
           {children}
         </main>
@@ -71,9 +71,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </footer>
       </div>
       <Coluna n={2}>
-        <p className="age-luz age-hatch absolute inset-x-0 top-[34%] rounded-xl px-3.5 py-3 font-voz text-lg leading-snug">
+        <aside className="age-luz age-hatch absolute inset-x-0 top-[34%] rounded-xl px-3.5 py-3 font-voz text-lg leading-snug">
           {PROMESSA}
-        </p>
+        </aside>
       </Coluna>
       <Coluna n={3} />
     </div>

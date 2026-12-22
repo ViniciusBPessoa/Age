@@ -1,7 +1,7 @@
 /**
  * Arrastar imagem ou PDF para qualquer lugar da conversa (§5.1.1).
  *
- * A zona de soltura é a `<main>` inteira — mensagens, cabeçalho e
+ * A zona de soltura é a coluna da conversa inteira — mensagens, cabeçalho e
  * composer —, não só o campo de texto. Quem arrasta uma foto mira "o
  * chat", não um retângulo de 40px de altura.
  *
@@ -99,7 +99,7 @@ export function useArrastarImagem({
   // navegador abrir o arquivo e sair da aplicação — o turno em
   // andamento morre junto. Cancelar no documento inteiro é a única
   // forma de impedir, e é por isso que isto é um efeito global e não
-  // um handler da `<main>`.
+  // um handler da coluna da conversa.
   useEffect(() => {
     if (!ativo) return;
     const impedir = (e: DragEvent) => {
@@ -166,7 +166,7 @@ export function SobreposicaoDeArraste({
       /*
        * `pointer-events-none` é obrigatório: uma sobreposição que
        * recebe eventos vira ela mesma o alvo do arraste, dispara
-       * `dragleave` na `<main>` e o `drop` se perde. O elemento é
+       * `dragleave` na coluna da conversa e o `drop` se perde. O elemento é
        * puramente visual.
        */
       className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-canvas/90"

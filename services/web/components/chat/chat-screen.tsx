@@ -187,7 +187,7 @@ export function ChatScreen({
   /*
    * Os anexos vivem AQUI, nao no composer.
    *
-   * A zona de arrastar e a `<main>` inteira, e as miniaturas ficam no
+   * A zona de arrastar e a coluna da conversa inteira, e as miniaturas ficam no
    * composer: com o hook dentro dele, soltar uma imagem no meio da
    * conversa cairia numa lista que ninguem mostra.
    */
@@ -277,10 +277,11 @@ export function ChatScreen({
       </Gaveta>
 
       {/* `relative` ancora a sobreposicao de arraste no `inset-0`. */}
-      <main
+      <div
         className="relative flex min-w-0 flex-1 flex-col pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0"
         {...arraste.props}
       >
+        <h1 className="sr-only">{active?.title ?? "Nova conversa"}</h1>
         <BarraDaConversa
           titulo={active?.title ?? null}
           onConversas={() => setGaveta(true)}
@@ -431,7 +432,7 @@ export function ChatScreen({
             void conversas.mudar(idAtivo, { target_default: target });
           }}
         />
-      </main>
+      </div>
     </div>
   );
 }

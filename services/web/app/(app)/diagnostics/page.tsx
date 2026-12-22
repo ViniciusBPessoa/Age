@@ -115,7 +115,7 @@ export default function Page() {
   }
 
   return (
-    <main className="pagina pb-20 pt-8">
+    <div className="pagina pb-20 pt-8">
       <header className="mb-8">
         <h1 className="text-3xl">Age · diagnóstico</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -171,6 +171,6 @@ export default function Page() {
             .join(" · ")}
         </p>
       )}
-    </main>
+    </div>
   );
 }

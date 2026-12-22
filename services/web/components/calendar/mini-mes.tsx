@@ -86,7 +86,7 @@ export function MiniMes({
       </div>
       <div
         className="grid grid-cols-7 gap-y-0.5 text-center"
-        role="grid"
+        role="group"
         aria-label="Escolher dia"
       >
         {dias.map((d) => {

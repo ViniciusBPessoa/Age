@@ -40,7 +40,9 @@ import {
   forwardRef,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -98,6 +100,17 @@ interface Payload {
 }
 
 type Entry = RBCEvent & { payload: Payload };
+
+const PAPEIS_DE_TABELA = [
+  "table",
+  "rowgroup",
+  "row",
+  "columnheader",
+  "cell",
+  "gridcell",
+]
+  .map((papel) => `[role="${papel}"]`)
+  .join();
 
 /** As horas que a grade mostra: das 6h às 23h30. */
 const INICIO = 6;
@@ -435,10 +448,31 @@ export function CalendarTimeline({
     [entries, carregando, onCriarNoGrid],
   );
 
+  /*
+   * A lib marca pedaços da grade como tabela (`row`, `columnheader`,
+   * `gridcell`) sem a tabela em volta e com linhas sem célula. O leitor de
+   * tela anuncia uma estrutura que não existe; sem os papéis, ele lê os
+   * dias e os compromissos na ordem. Sem dependências: cada visão monta
+   * nós novos.
+   */
+  const grade = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    grade.current?.querySelectorAll(PAPEIS_DE_TABELA).forEach((el) => {
+      el.removeAttribute("role");
+    });
+    grade.current
+      ?.querySelectorAll("[aria-sort]")
+      .forEach((el) => el.removeAttribute("aria-sort"));
+  });
+
   return (
     <Ocupado.Provider value={ocupado}>
       <CargaPorDia.Provider value={carga ?? SEM_CARGA}>
-        <div className="age-timeline h-full" aria-busy={carregando || undefined}>
+        <div
+          ref={grade}
+          className="age-timeline h-full"
+          aria-busy={carregando || undefined}
+        >
           <DnDCalendar
             localizer={localizer}
             culture="pt-BR"
