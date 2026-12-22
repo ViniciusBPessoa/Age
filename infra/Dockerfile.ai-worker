@@ -41,6 +41,10 @@ CMD ["arq", "app.worker.WorkerSettings", "--watch", "/app/app"]
 
 # ---------------------------------------------------------------
 FROM deps AS prod
+# Correções de segurança do Debian que saíram depois da imagem base. O
+# scan da CI reprova a imagem que não as tiver.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 COPY services/ai-worker/ .
 USER age
 EXPOSE 8001

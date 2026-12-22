@@ -38,6 +38,13 @@ RUN npm run build
 
 # ---------------------------------------------------------------
 FROM base AS prod
+# Correções de segurança do Alpine posteriores à imagem base. E sem npm nem
+# yarn: quem roda é o `node`, e as dependências deles é que traziam as
+# falhas que o scan acusava nesta imagem.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production
 RUN addgroup -S age && adduser -S age -G age
 # `output: "standalone"` no next.config.ts é o que permite copiar só
