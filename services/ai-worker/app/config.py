@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     instance_llm_base_url: str = ""
 
     @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
     def has_instance_key(self) -> bool:
         return bool(self.instance_llm_api_key.strip())
 

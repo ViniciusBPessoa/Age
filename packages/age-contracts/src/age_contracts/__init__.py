@@ -21,6 +21,7 @@ from age_contracts.events import (
     parse_stream_event,
 )
 from age_contracts.jobs import (
+    PROVEDORES_SO_DE_TESTE,
     JobName,
     SyncCalendarPayload,
     TitleConversationPayload,
@@ -30,6 +31,7 @@ from age_contracts.version import CONTRACT_VERSION
 
 __all__ = [
     "CONTRACT_VERSION",
+    "PROVEDORES_SO_DE_TESTE",
     "DoneEvent",
     "ErrorEvent",
     "JobName",

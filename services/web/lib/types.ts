@@ -133,7 +133,6 @@ export interface Credential {
   provider_key: string;
   key_last4: string;
   default_model: string | null;
-  base_url: string | null;
   label: string | null;
   is_active: boolean;
   last_verified_at: string | null;

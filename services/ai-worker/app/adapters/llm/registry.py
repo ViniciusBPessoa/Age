@@ -9,6 +9,9 @@ Adicionar um provedor novo = criar um arquivo neste diretório com
 
 from __future__ import annotations
 
+from age_contracts import PROVEDORES_SO_DE_TESTE
+
+from app.config import get_settings
 from app.ports.llm import LLMProvider, NotSupported
 
 _REGISTRY: dict[str, type[LLMProvider]] = {}
@@ -23,6 +26,17 @@ def register_llm(cls: type[LLMProvider]) -> type[LLMProvider]:
     return cls
 
 
+def disponivel(key: str) -> bool:
+    """Se este provedor pode atender AGORA, neste ambiente.
+
+    O mock segue registrado em produção (o import é o mesmo), mas não é
+    oferecido nem construído lá.
+    """
+    if key not in _REGISTRY:
+        return False
+    return not (get_settings().is_production and key in PROVEDORES_SO_DE_TESTE)
+
+
 def build_llm(
     key: str,
     *,
@@ -30,8 +44,14 @@ def build_llm(
     model: str | None = None,
     base_url: str | None = None,
 ) -> LLMProvider:
+    """Constrói o provedor.
+
+    `base_url` só pode vir de `INSTANCE_LLM_BASE_URL`, que é do operador.
+    Já veio do usuário, e era um SSRF: a conta apontava o endereço para
+    dentro da rede e o worker chamava.
+    """
     cls = _REGISTRY.get(key)
-    if cls is None:
+    if cls is None or not disponivel(key):
         raise NotSupported(f"provedor desconhecido: {key}")
     return cls(  # type: ignore[call-arg]
         api_key=api_key,
@@ -44,6 +64,8 @@ def available_providers() -> list[dict]:
     """Catálogo para a tela de onboarding e o seletor (§8.1)."""
     out = []
     for cls in _REGISTRY.values():
+        if not disponivel(cls.key):
+            continue
         out.append(
             {
                 "key": cls.key,

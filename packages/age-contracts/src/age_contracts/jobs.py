@@ -16,6 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from age_contracts.version import CONTRACT_VERSION
 
 
+# Provedores de LLM que só existem para teste. Em produção eles não
+# entram no catálogo, não podem ser salvos e não atendem turno. Fica no
+# contrato porque os DOIS serviços decidem com base nisto: o core-api diz
+# de quem é a chave, e o worker escolhe a chave. Divergir faria a tela
+# mentir.
+PROVEDORES_SO_DE_TESTE = frozenset({"mock"})
+
+
 class JobName(StrEnum):
     """Nomes de job registrados no worker.
 

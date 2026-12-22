@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import httpx
+from age_contracts import PROVEDORES_SO_DE_TESTE
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text, update
@@ -72,10 +73,17 @@ class KeySourceOut(BaseModel):
 
 
 class CredentialIn(BaseModel):
+    """O que a pessoa manda ao salvar uma chave.
+
+    Sem `base_url`, de propósito: o worker chama o endereço do provedor
+    de dentro da rede, e um endereço escolhido pela conta era um SSRF.
+    Quem precisa de outro endereço é o operador, por
+    `INSTANCE_LLM_BASE_URL`.
+    """
+
     provider_key: str = Field(min_length=1, max_length=50)
     api_key: str = Field(min_length=8, max_length=500)
     default_model: str | None = Field(default=None, max_length=100)
-    base_url: str | None = Field(default=None, max_length=300)
     label: str | None = Field(default=None, max_length=80)
 
 
@@ -86,7 +94,6 @@ class CredentialOut(BaseModel):
     provider_key: str
     key_last4: str
     default_model: str | None
-    base_url: str | None
     label: str | None
     is_active: bool
     last_verified_at: datetime | None
@@ -107,7 +114,7 @@ async def _worker_call(path: str, payload: dict | None = None) -> dict:
     url = f"{settings.ai_worker_internal_url}{path}"
     headers = {"Authorization": f"Bearer {create_service_token('ai-worker')}"}
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
         try:
             response = (
                 await client.post(url, json=payload, headers=headers)
@@ -139,6 +146,28 @@ async def _worker_call(path: str, payload: dict | None = None) -> dict:
     return response.json()
 
 
+def _provedores_proibidos() -> list[str]:
+    return sorted(PROVEDORES_SO_DE_TESTE) if get_settings().is_production else []
+
+
+async def _exigir_provedor_do_catalogo(provider_key: str) -> None:
+    """Só salva chave de provedor que o worker sabe atender.
+
+    O catálogo é do worker (§3.1), que já esconde o mock em produção.
+    """
+    catalogo = {p["key"] for p in await _worker_call("/internal/llm/providers")}
+    if provider_key not in catalogo:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "error": {
+                    "code": "unknown_provider",
+                    "message": "Este provedor não existe no Age.",
+                }
+            },
+        )
+
+
 @router.get("/providers")
 async def list_providers(user: CurrentUser) -> list[ProviderInfo]:
     """Catálogo vindo do registry do worker (§3.1)."""
@@ -168,6 +197,9 @@ async def key_source(user: CurrentUser, db: DbSession) -> KeySourceOut:
             .where(
                 LLMCredential.user_id == user.id,
                 LLMCredential.is_active.is_(True),
+                # O worker ignora o mock em produção; contar com ele aqui
+                # faria a tela dizer "sua chave" num turno pago pela casa.
+                LLMCredential.provider_key.not_in(_provedores_proibidos()),
             )
             .limit(1)
         )
@@ -223,10 +255,16 @@ async def list_credentials(user: CurrentUser, db: DbSession) -> list[CredentialO
         .where(LLMCredential.user_id == user.id)
         .order_by(LLMCredential.created_at.asc())
     )
-    return [
-        CredentialOut.model_validate(c, from_attributes=True)
-        for c in rows.scalars()
-    ]
+    proibidos = _provedores_proibidos()
+    saida = []
+    for c in rows.scalars():
+        item = CredentialOut.model_validate(c, from_attributes=True)
+        # Uma chave mock salva no dev não atende em produção. Dizer que
+        # está ativa faria a tela anunciar um modelo que não vai rodar.
+        if item.provider_key in proibidos:
+            item.is_active = False
+        saida.append(item)
+    return saida
 
 
 @router.post("/credentials", status_code=status.HTTP_201_CREATED)
@@ -238,6 +276,8 @@ async def upsert_credential(
     Upsert em vez de erro no conflito: trocar uma chave que expirou é o
     caso comum, e obrigar a apagar antes seria atrito sem motivo.
     """
+    await _exigir_provedor_do_catalogo(body.provider_key)
+
     settings = get_settings()
     blob = SecretBox(settings.master_key).encrypt(
         body.api_key, llm_context(user.id)
@@ -261,7 +301,7 @@ async def upsert_credential(
                 encrypted_api_key=blob,
                 key_last4=last4,
                 default_model=body.default_model or existing.default_model,
-                base_url=body.base_url,
+                base_url=None,
                 label=body.label,
                 is_active=True,
                 last_verified_at=None,  # chave nova precisa reverificar
@@ -279,7 +319,6 @@ async def upsert_credential(
                 encrypted_api_key=blob,
                 key_last4=last4,
                 default_model=body.default_model,
-                base_url=body.base_url,
                 label=body.label,
             )
         )
@@ -343,7 +382,6 @@ async def verify_credential(
             "provider_key": cred.provider_key,
             "api_key": api_key,
             "model": cred.default_model,
-            "base_url": cred.base_url,
         },
     )
 

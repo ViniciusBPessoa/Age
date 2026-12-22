@@ -13,6 +13,7 @@ from sqlalchemy import text
 from app import tracing
 from app.adapters.llm.registry import build_llm
 from app.config import get_settings
+from app.credential_resolver import provedores_proibidos
 from app.crypto import ILEGIVEL, SecretBox, decifrar_texto, llm_context
 from app.db import user_session
 from app.ports.llm import LLMError, Message
@@ -83,13 +84,14 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
             await db.execute(
                 text(
                     """
-                    SELECT provider_key, encrypted_api_key, default_model, base_url
+                    SELECT provider_key, encrypted_api_key, default_model
                     FROM core.llm_credentials
                     WHERE user_id = :uid AND is_active = true
+                      AND NOT (provider_key = ANY(CAST(:proibidos AS text[])))
                     ORDER BY last_verified_at DESC NULLS LAST LIMIT 1
                     """
                 ),
-                {"uid": str(user_id)},
+                {"uid": str(user_id), "proibidos": provedores_proibidos()},
             )
         ).first()
 
@@ -113,7 +115,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
     # descartado e o custo do título era invisível.
     escolhida = None
     if cred is not None:
-        provider_key, blob, model, base_url = cred
+        provider_key, blob, model = cred
         try:
             escolhida = (
                 provider_key,
@@ -121,7 +123,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
                     bytes(blob), llm_context(user_id)
                 ),
                 model,
-                base_url,
+                None,  # endereço é do operador, nunca da linha salva
             )
         except Exception as exc:
             log.warning("falha ao decifrar credencial de %s: %s", user_id, exc)

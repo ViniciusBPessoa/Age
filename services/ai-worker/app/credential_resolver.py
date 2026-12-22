@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
+from age_contracts import PROVEDORES_SO_DE_TESTE
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,6 +94,11 @@ class ResolvedCredential:
     @property
     def is_instance(self) -> bool:
         return self.source == "instance"
+
+
+def provedores_proibidos() -> list[str]:
+    """Provedores que não atendem turno neste ambiente (o mock, em prod)."""
+    return sorted(PROVEDORES_SO_DE_TESTE) if get_settings().is_production else []
 
 
 async def month_usage_usd(db: AsyncSession, user_id: UUID) -> Decimal:
@@ -142,9 +148,10 @@ async def resolve(
         await db.execute(
             text(
                 """
-                SELECT provider_key, encrypted_api_key, default_model, base_url
+                SELECT provider_key, encrypted_api_key, default_model
                 FROM core.llm_credentials
                 WHERE user_id = :uid AND is_active = true
+                  AND NOT (provider_key = ANY(CAST(:proibidos AS text[])))
                   AND provider_key = COALESCE(
                       (SELECT provider_key FROM core.conversations
                        WHERE id = :cid),
@@ -153,19 +160,25 @@ async def resolve(
                 LIMIT 1
                 """
             ),
-            {"uid": str(user_id), "cid": str(conversation_id)},
+            {
+                "uid": str(user_id),
+                "cid": str(conversation_id),
+                "proibidos": provedores_proibidos(),
+            },
         )
     ).first()
 
     if cred is not None:
-        provider_key, blob, default_model, base_url = cred
+        provider_key, blob, default_model = cred[:3]
         return ResolvedCredential(
             api_key=SecretBox(settings.master_key).decrypt(
                 bytes(blob), llm_context(user_id)
             ),
             provider_key=provider_key,
             model=default_model,
-            base_url=base_url,
+            # Nunca o que está salvo na linha: `base_url` já foi campo
+            # livre do usuário, e valores antigos podem estar no banco.
+            base_url=None,
             source="user",
         )
 

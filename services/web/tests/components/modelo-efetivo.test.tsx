@@ -63,7 +63,6 @@ function credencial(provider_key: string, default_model: string): Credential {
     provider_key,
     key_last4: "1234",
     default_model,
-    base_url: null,
     label: null,
     is_active: true,
     last_error: null,

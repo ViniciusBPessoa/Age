@@ -143,7 +143,7 @@ class CalendarClient:
         """
         url = f"{self._base}{prefix}{path}"
         headers = self._headers()
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
             response = await client.get(url, params=params, headers=headers)
 
         if response.status_code >= 400:
@@ -244,7 +244,7 @@ class CalendarClient:
     async def _post(self, path: str, payload: dict) -> dict:
         url = f"{self._base}{path}"
         headers = self._headers()
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
             response = await client.post(url, json=payload, headers=headers)
 
         if response.status_code >= 400:
@@ -277,7 +277,7 @@ class CalendarClient:
         params = {"subject": subject} if subject else {}
         url = f"{self._base}/internal/study/progress"
         headers = self._headers()
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
             response = await client.get(url, params=params, headers=headers)
         if response.status_code >= 400:
             raise RuntimeError(

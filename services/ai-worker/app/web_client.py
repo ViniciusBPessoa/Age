@@ -110,7 +110,9 @@ class WebClient:
     async def _post(self, path: str, corpo: dict, *, prazo: float) -> Any:
         url = f"{self._base}{path}"
         try:
-            async with httpx.AsyncClient(timeout=prazo) as client:
+            async with httpx.AsyncClient(
+                timeout=prazo, follow_redirects=False
+            ) as client:
                 resposta = await client.post(url, json=corpo, headers=self._headers())
         except httpx.TimeoutException as exc:
             raise WebIndisponivel(f"tempo esgotado em {path}") from exc

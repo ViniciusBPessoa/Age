@@ -978,7 +978,7 @@ async def cancel_turn(turn_id: UUID, user: CurrentUser) -> dict:
     )
 
     # Avisa o worker também, para ele não esperar a próxima iteração.
-    async with httpx.AsyncClient(timeout=5.0) as client:
+    async with httpx.AsyncClient(timeout=5.0, follow_redirects=False) as client:
         try:
             await client.post(
                 f"{settings.ai_worker_internal_url}/internal/turns/{turn_id}/cancel",
