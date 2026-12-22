@@ -50,13 +50,13 @@ logs: ## Segue os logs dos três serviços
 
 migrate: ## Aplica as migrations dos dois schemas, na ordem
 	@echo "→ migrando schema core"
-	$(COMPOSE) exec -T core-api alembic upgrade head
+	$(COMPOSE) run --rm -T migrate-core
 	@echo "→ migrando schema ai"
-	$(COMPOSE) exec -T ai-worker alembic upgrade head
+	$(COMPOSE) run --rm -T migrate-ai
 
 migration: ## Cria migration no core-api: make migration m="descrição"
 	@test -n "$(m)" || (echo 'uso: make migration m="descrição"'; exit 1)
-	$(COMPOSE) exec core-api alembic revision --autogenerate -m "$(m)"
+	$(COMPOSE) run --rm migrate-core alembic revision --autogenerate -m "$(m)"
 
 gen-types: ## OpenAPI do core-api -> tipos TypeScript (§2.5)
 	@mkdir -p packages/age-types
@@ -67,11 +67,11 @@ gen-types: ## OpenAPI do core-api -> tipos TypeScript (§2.5)
 	@echo "tipos gerados em packages/age-types/api.ts"
 
 test: ## Suíte completa
-	$(COMPOSE) exec -T core-api pytest -q
+	$(COMPOSE) run --rm -T test-core
 	$(COMPOSE) exec -T ai-worker pytest -q
 
 test-contract: ## Só as suítes de contrato das portas (§10.1)
-	$(COMPOSE) exec -T core-api pytest -q tests/contract
+	$(COMPOSE) run --rm -T test-core pytest -q tests/contract
 	$(COMPOSE) exec -T ai-worker pytest -q tests/contract
 
 lint: ## Ruff + tsc

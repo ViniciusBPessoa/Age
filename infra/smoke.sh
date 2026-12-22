@@ -52,11 +52,21 @@ fi
 
 # ---------------------------------------------------------------
 head_ "3. Migrations"
-for svc in core-api ai-worker; do
-  if $COMPOSE exec -T "$svc" alembic current 2>/dev/null | grep -q "head"; then
+for svc in migrate-core migrate-ai; do
+  if $COMPOSE run --rm -T "$svc" alembic current 2>/dev/null | grep -q "head"; then
     ok "$svc na head"
   else
     bad "$svc fora da head — rode make migrate"
+  fi
+done
+
+# A credencial do dono das tabelas ignora o RLS. Ela só pode existir nos
+# serviços de migration, que rodam e terminam.
+for svc in core-api ai-worker ai-worker-api; do
+  if $COMPOSE exec -T "$svc" env 2>/dev/null | grep -qE '^MIGRATION_|age_owner'; then
+    bad "$svc tem a credencial do dono das tabelas no ambiente"
+  else
+    ok "$svc sem a credencial do dono das tabelas"
   fi
 done
 

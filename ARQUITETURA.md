@@ -3040,7 +3040,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U age_owner -d age"]
       <<: *health
-    ports: ["5432:5432"]          # só em dev
+    ports: ["127.0.0.1:5432:5432"] # só em dev, só nesta máquina
 
   redis:
     image: redis:7-alpine
@@ -3077,7 +3077,7 @@ services:
     healthcheck:
       test: ["CMD", "python", "-m", "app.healthcheck"]
       <<: *health
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes:
       - ../services/core-api:/app:cached            # hot reload em dev
 
@@ -3113,7 +3113,7 @@ services:
       NODE_ENV: development
     depends_on:
       core-api: { condition: service_healthy }
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     volumes:
       - ../services/web:/app:cached
       - /app/node_modules
@@ -3302,8 +3302,8 @@ logs:        ## segue os logs dos 3 serviços
 	docker compose -f infra/docker-compose.yml logs -f core-api ai-worker web
 
 migrate:     ## migrations dos dois schemas, na ordem
-	docker compose -f infra/docker-compose.yml exec core-api  uv run alembic upgrade head
-	docker compose -f infra/docker-compose.yml exec ai-worker uv run alembic upgrade head
+	docker compose -f infra/docker-compose.yml run --rm migrate-core
+	docker compose -f infra/docker-compose.yml run --rm migrate-ai
 
 gen-types:   ## OpenAPI -> TypeScript (§2.5)
 	curl -s localhost:8000/openapi.json > /tmp/openapi.json
@@ -3324,6 +3324,8 @@ down:
 reset:       ## apaga volumes — recomeça do zero
 	docker compose -f infra/docker-compose.yml down -v
 ```
+
+**A credencial de `age_owner` só existe em `migrate-core` e `migrate-ai`**, dois serviços que rodam e terminam. Ela não fica no ambiente do `core-api` nem do `ai-worker`: quem lesse o ambiente de um deles passaria por cima do RLS (§4.2.1).
 
 `make migrate` roda os dois na ordem porque o schema `ai` tem FKs lógicas para `core` (não físicas, por serem schemas de donos diferentes — a integridade é da aplicação).
 

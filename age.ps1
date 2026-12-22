@@ -17,7 +17,11 @@ param(
 
     # Usado pelo `prod` ao chamar `migrate`: aponta para o compose de
     # produção em vez do de dev.
-    [switch]$Prod
+    [switch]$Prod,
+
+    # `prod -SemMigrar`: sobe a versão nova sem tocar no banco. Só serve
+    # se não houver migration pendente.
+    [switch]$SemMigrar
 )
 
 $ErrorActionPreference = "Stop"
@@ -246,7 +250,10 @@ switch ($Command.ToLower()) {
         # Caddy), que seguraria a porta 3000 sem motivo.
         Invoke-Compose -ComposeArgs @("up", "-d", "--build", "--remove-orphans")
         Wait-CoreApi
-        & $PSCommandPath migrate -Prod
+        if ($SemMigrar) {
+            Write-Host "migrations NAO aplicadas (-SemMigrar)" -ForegroundColor Yellow
+        }
+        else { & $PSCommandPath migrate -Prod }
         $dominio = Get-EnvValue "AGE_DOMAIN" "age.localhost"
         Write-Host ""
         Write-Host "  aplicacao   https://$dominio" -ForegroundColor Green
@@ -303,11 +310,13 @@ switch ($Command.ToLower()) {
     }
 
     "migrate" {
+        # Serviços próprios, que rodam e terminam: a credencial do dono das
+        # tabelas não fica no ambiente do core-api nem do ai-worker.
         Assert-Env
         Write-Host "→ migrando schema core"
-        Invoke-Compose -ComposeArgs @("exec", "-T", "core-api", "alembic", "upgrade", "head")
+        Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "migrate-core")
         Write-Host "→ migrando schema ai"
-        Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "alembic", "upgrade", "head")
+        Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "migrate-ai")
     }
 
     "migration" {
@@ -318,7 +327,7 @@ switch ($Command.ToLower()) {
             exit 1
         }
         Invoke-Compose -ComposeArgs @(
-            "exec", "core-api", "alembic", "revision", "--autogenerate", "-m", $msg
+            "run", "--rm", "migrate-core", "alembic", "revision", "--autogenerate", "-m", $msg
         )
     }
 
@@ -335,7 +344,7 @@ switch ($Command.ToLower()) {
 
     "test" {
         Assert-Env
-        Invoke-Compose -ComposeArgs @("exec", "-T", "core-api", "pytest", "-q")
+        Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "test-core")
         Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "pytest", "-q")
     }
 

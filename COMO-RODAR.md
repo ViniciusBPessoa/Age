@@ -32,6 +32,10 @@ dia:
 - não abre o banco, o Redis nem a API para a máquina: só as portas 80 e
   443 do Caddy.
 
+O `prod` aplica as migrations pendentes. Para subir a versão nova sem
+tocar no banco, use `.\age.ps1 prod -SemMigrar` (só serve se não houver
+migration pendente).
+
 O primeiro `prod` depois de mexer no código leva ~1 minuto, porque
 recompila o front. Depois é rápido.
 
@@ -109,11 +113,15 @@ Com tudo de pé você vê estes serviços em `running`:
 | `core-api` | a API | porta 8000 (docs em /docs) | só por dentro, sem /docs |
 | `ai-worker` | quem conversa com o modelo | — | — |
 | `ai-worker-api` | as rotas internas do worker | — | — |
+| `migrate-core`, `migrate-ai` | aplicam as migrations e terminam | só no `migrate` | só no `migrate` |
 | `postgres` | o banco | porta 5432 | só por dentro |
 | `redis` | fila e cache | — | — |
 | `mailpit` | caixa de e-mail falsa | porta 8025 | não sobe |
 
 Use `.\age.ps1 ps -Prod` para ver os do modo `prod`.
+
+No modo `up`, as portas só respondem nesta máquina (`127.0.0.1`): outro
+aparelho da mesma rede não alcança o banco nem a API.
 
 Algo estranho na tela? Veja o que os serviços estão dizendo:
 

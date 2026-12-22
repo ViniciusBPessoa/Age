@@ -136,7 +136,6 @@ services:
     environment:
       <<: *py-env
       DATABASE_URL: postgresql+asyncpg://core_api:${CORE_API_DB_PASSWORD:?}@postgres:5432/age
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
       AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
       PUBLIC_BASE_URL: https://${AGE_DOMAIN:-age.localhost}
@@ -160,6 +159,43 @@ services:
     networks: [public, data]
     <<: *hardening
 
+  # --- Migrations: rodam e terminam ---
+  # A credencial do dono das tabelas vive SÓ aqui, fora dos serviços em
+  # execução. `profiles` impede que o `up` as suba: quem roda é
+  # `.\age.ps1 migrate -Prod`, chamado pelo `prod`.
+  migrate-core:
+    profiles: ["migrate"]
+    # A imagem que o `up` acabou de construir: mesmo código do serviço,
+    # sem um segundo build.
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: core
+      # A migration 0016 cifra dados existentes.
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    <<: *hardening
+    restart: "no"
+
+  migrate-ai:
+    profiles: ["migrate"]
+    image: ${COMPOSE_PROJECT_NAME}-ai-worker
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: ai
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    <<: *hardening
+    restart: "no"
+
   ai-worker:
     build:
       context: ..
@@ -168,7 +204,6 @@ services:
     environment:
       <<: *py-env
       DATABASE_URL: postgresql+asyncpg://ai_worker:${AI_WORKER_DB_PASSWORD:?}@postgres:5432/age
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
       DB_SCHEMA_OWN: ai
       DB_SCHEMA_READ: core
       WORKER_CONCURRENCY: 4

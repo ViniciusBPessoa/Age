@@ -50,7 +50,10 @@ services:
       test: ["CMD-SHELL", "pg_isready -U age_super -d age"]
       <<: *health
     ports:
-      - "5432:5432" # só em dev, para inspecionar com psql/DBeaver
+      # Só em dev, para inspecionar com psql/DBeaver. Toda porta deste
+      # arquivo é presa em 127.0.0.1: sem isso o Docker publica em
+      # 0.0.0.0 e qualquer aparelho da mesma rede alcança o banco.
+      - "127.0.0.1:5432:5432"
 
   redis:
     image: redis:7-alpine
@@ -78,9 +81,6 @@ services:
     environment:
       <<: *py-env
       DATABASE_URL: postgresql+asyncpg://core_api:${CORE_API_DB_PASSWORD:?}@postgres:5432/age
-      # Migrations rodam como age_owner, não como a role de runtime —
-      # é o que mantém o RLS válido (§4.2.1).
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
       AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
@@ -107,10 +107,72 @@ services:
       test: ["CMD", "python", "-m", "app.healthcheck"]
       <<: *health
     ports:
-      - "8000:8000" # dev: acesso ao /docs. Em produção não publica.
+      - "127.0.0.1:8000:8000" # dev: acesso ao /docs. Em produção não publica.
     volumes:
       - ../services/core-api:/app:cached
       - ../packages/age-contracts:/packages/age-contracts:cached
+
+  # --- Tarefas que rodam e terminam ---
+  # A credencial do dono das tabelas (`age_owner`) vive SÓ aqui. Ela já
+  # esteve no ambiente do core-api e do ai-worker, e bastava alguém ler o
+  # ambiente de um dos dois para passar por cima do RLS (§4.2.1).
+  #
+  # Com `profiles`, `up` não os sobe: quem roda é `.\age.ps1 migrate`.
+  migrate-core:
+    profiles: ["migrate"]
+    # A imagem que o `up` acabou de construir: mesmo código do serviço,
+    # sem um segundo build.
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment: &mig-core
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: core
+      # A migration 0016 cifra dados existentes.
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - ../services/core-api:/app:cached
+      - ../packages/age-contracts:/packages/age-contracts:cached
+
+  migrate-ai:
+    profiles: ["migrate"]
+    image: ${COMPOSE_PROJECT_NAME}-ai-worker
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
+      DB_SCHEMA_OWN: ai
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - ../services/ai-worker:/app:cached
+      - ../packages/age-contracts:/packages/age-contracts:cached
+
+  # A suíte do core-api. Os testes de integração preparam e conferem dados
+  # como `age_owner`, então também não podem rodar dentro do serviço.
+  test-core:
+    profiles: ["test"]
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["pytest", "-q"]
+    environment:
+      <<: [*py-env, *mig-core]
+      DATABASE_URL: postgresql+asyncpg://core_api:${CORE_API_DB_PASSWORD:?}@postgres:5432/age
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
+      AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
+      DB_SCHEMA_READ: ai
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      ai-worker-api: { condition: service_healthy }
+    volumes:
+      - ../services/core-api:/app:cached
+      - ../packages/age-contracts:/packages/age-contracts:cached
+      # `tests/test_infra.py` confere os arquivos do compose.
+      - .:/infra:ro
 
   # Consumidor da fila. Sem porta: só trabalha o que vem do Redis.
   ai-worker:
@@ -121,7 +183,6 @@ services:
     environment:
       <<: *py-env
       DATABASE_URL: postgresql+asyncpg://ai_worker:${AI_WORKER_DB_PASSWORD:?}@postgres:5432/age
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
       DB_SCHEMA_OWN: ai
       DB_SCHEMA_READ: core
       WORKER_CONCURRENCY: 4
@@ -177,7 +238,7 @@ services:
       core-api: { condition: service_healthy }
     ports:
       # Variável para quem precisar tirar o dev da 3000.
-      - "${WEB_DEV_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_DEV_PORT:-3000}:3000"
     volumes:
       - ../services/web:/app:cached
       - /app/node_modules

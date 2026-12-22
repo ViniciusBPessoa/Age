@@ -35,11 +35,17 @@ OWN_SCHEMA = os.getenv("DB_SCHEMA_OWN", "core")
 
 
 def _database_url() -> str:
-    """URL de migration: usa MIGRATION_DATABASE_URL (age_owner) se houver."""
-    url = os.getenv("MIGRATION_DATABASE_URL") or os.getenv("DATABASE_URL")
+    """A URL do dono das tabelas (`age_owner`).
+
+    Sem cair para `DATABASE_URL`: a role de runtime não pode criar nada, e
+    o erro de permissão do Postgres não diz que se rodou no lugar errado.
+    """
+    url = os.getenv("MIGRATION_DATABASE_URL")
     if not url:
         raise RuntimeError(
-            "MIGRATION_DATABASE_URL ou DATABASE_URL é obrigatório para migrar"
+            "MIGRATION_DATABASE_URL ausente. Migration roda nos serviços "
+            "`migrate-core` e `migrate-ai`: use `age.ps1 migrate` ou "
+            "`make migrate`."
         )
     return url
 
