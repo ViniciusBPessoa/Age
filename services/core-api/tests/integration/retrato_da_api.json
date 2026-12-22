@@ -1,0 +1,2894 @@
+[
+ {
+  "pedido": "GET /conversations/<id1>",
+  "status": 200,
+  "r": {
+   "id": "<id1>",
+   "title": "segredo-da-conta-A",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "event",
+   "pinned_at": null,
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "PATCH /conversations/<id1> {\"json\": {\"title\": \"Terapia\", \"target_default\": \"task\"}}",
+  "status": 200,
+  "r": {
+   "id": "<id1>",
+   "title": "Terapia",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": null,
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"q\": \"terapia\"}}",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"q\": \"segredo-da-conta-A\"}}",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"q\": \"nada disso\"}}",
+  "status": 200,
+  "r": {
+   "items": [],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "GET /conversations/<id1>/messages",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id2>",
+     "role": "user",
+     "content": "segredo-da-conta-A",
+     "provider_key": null,
+     "model": null,
+     "prompt_tokens": null,
+     "completion_tokens": null,
+     "estimated_cost_usd": null,
+     "attachments": [
+      {
+       "id": "<id3>",
+       "filename": "segredo-da-conta-A.png",
+       "media_type": "image/png",
+       "size_bytes": 70,
+       "page_count": null
+      }
+     ],
+     "fontes": [],
+     "created_at": "<agora>"
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id1>/fork",
+  "status": 201,
+  "r": {
+   "id": "<id4>",
+   "title": "Terapia (ramo)",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": null,
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "GET /conversations/<id4>/messages",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id5>",
+     "role": "user",
+     "content": "segredo-da-conta-A",
+     "provider_key": null,
+     "model": null,
+     "prompt_tokens": null,
+     "completion_tokens": null,
+     "estimated_cost_usd": null,
+     "attachments": [],
+     "fontes": [],
+     "created_at": "<agora>"
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id4>/pin",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id4>",
+  "status": 200,
+  "r": {
+   "id": "<id4>",
+   "title": "Terapia (ramo)",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": "<agora>",
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id4>/unpin",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id4>",
+  "status": 200,
+  "r": {
+   "id": "<id4>",
+   "title": "Terapia (ramo)",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": null,
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id4>/archive",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id4>",
+  "status": 200,
+  "r": {
+   "id": "<id4>",
+   "title": "Terapia (ramo)",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": null,
+   "archived_at": "<agora>",
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id4>/unarchive",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id4>",
+  "status": 200,
+  "r": {
+   "id": "<id4>",
+   "title": "Terapia (ramo)",
+   "title_is_auto": false,
+   "provider_key": null,
+   "model": null,
+   "target_default": "task",
+   "pinned_at": null,
+   "archived_at": null,
+   "last_message_at": "<agora>",
+   "message_count": 1,
+   "created_at": "<agora>",
+   "applied_events": 0,
+   "applied_tasks": 0
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"limit\": 1}}",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    }
+   ],
+   "next_cursor": "<agora>"
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"cursor\": \"2020-01-01T00:00:00+00:00\"}}",
+  "status": 200,
+  "r": {
+   "items": [],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "GET /conversations {\"params\": {\"cursor\": \"não é data\"}}",
+  "status": 400,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "invalid_cursor",
+     "message": "Cursor inválido."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "DELETE /conversations/<id1>/messages/<id2>",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id1>/messages",
+  "status": 200,
+  "r": {
+   "items": [],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "DELETE /conversations/<id4>",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations/<id4>",
+  "status": 404,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "conversation_not_found",
+     "message": "Conversa não encontrada."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "GET /conversations",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "POST /conversations/<id4>/restore",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /conversations",
+  "status": 200,
+  "r": {
+   "items": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    },
+    {
+     "id": "<id4>",
+     "title": "Terapia (ramo)",
+     "title_is_auto": false,
+     "provider_key": null,
+     "model": null,
+     "target_default": "task",
+     "pinned_at": null,
+     "archived_at": null,
+     "last_message_at": "<agora>",
+     "message_count": 1,
+     "created_at": "<agora>",
+     "applied_events": 0,
+     "applied_tasks": 0
+    }
+   ],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "GET /turns/<id6>",
+  "status": 404,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "turn_not_found",
+     "message": "Turno não encontrado."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "GET /turns/<id7>",
+  "status": 404,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "turn_not_found",
+     "message": "Turno não encontrado."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "GET /llm/providers",
+  "status": 200,
+  "r": [
+   {
+    "key": "deepseek",
+    "name": "DeepSeek",
+    "models": [
+     "deepseek-flash",
+     "deepseek-v4-pro"
+    ],
+    "default_model": "deepseek-flash",
+    "vision_models": [
+     "deepseek-chat",
+     "deepseek-flash",
+     "deepseek-reasoner",
+     "deepseek-v4-flash",
+     "deepseek-v4-pro"
+    ],
+    "web_search": true
+   },
+   {
+    "key": "mock",
+    "name": "Mock (testes)",
+    "models": [
+     "mock-chat",
+     "mock-no-tools",
+     "mock-fail-auth",
+     "mock-fail-timeout",
+     "mock-fail-ratelimit",
+     "mock-fail-context",
+     "mock-bad-tool-args"
+    ],
+    "default_model": "mock-chat",
+    "vision_models": [],
+    "web_search": false
+   },
+   {
+    "key": "openai",
+    "name": "OpenAI",
+    "models": [
+     "gpt-4o",
+     "gpt-4o-mini"
+    ],
+    "default_model": "gpt-4o-mini",
+    "vision_models": [],
+    "web_search": false
+   }
+  ]
+ },
+ {
+  "pedido": "GET /llm/credentials",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id8>",
+    "provider_key": "mock",
+    "key_last4": "ta-A",
+    "default_model": null,
+    "label": null,
+    "is_active": true,
+    "last_verified_at": null,
+    "last_error": null,
+    "created_at": "<agora>"
+   }
+  ]
+ },
+ {
+  "pedido": "GET /llm/key-source",
+  "status": 200,
+  "r": {
+   "source": "user",
+   "provider_key": null,
+   "model": null,
+   "used_usd": null,
+   "limit_usd": null
+  }
+ },
+ {
+  "pedido": "POST /llm/credentials {\"json\": {\"provider_key\": \"mock\", \"api_key\": \"sk-99999999\", \"default_model\": \"m\"}}",
+  "status": 201,
+  "r": {
+   "id": "<id8>",
+   "provider_key": "mock",
+   "key_last4": "9999",
+   "default_model": "m",
+   "label": null,
+   "is_active": true,
+   "last_verified_at": null,
+   "last_error": null,
+   "created_at": "<agora>"
+  }
+ },
+ {
+  "pedido": "POST /llm/credentials {\"json\": {\"provider_key\": \"x\", \"api_key\": \"abcdefgh\"}}",
+  "status": 422,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "unknown_provider",
+     "message": "Este provedor não existe no Age."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "POST /llm/credentials/<id8>/verify",
+  "status": 200,
+  "r": {
+   "ok": true,
+   "error_code": null,
+   "message": null,
+   "capabilities": {
+    "supports_tools": true,
+    "context_window": 32000,
+    "cost_per_1m_input": 0.0,
+    "cost_per_1m_output": 0.0
+   }
+  }
+ },
+ {
+  "pedido": "DELETE /llm/credentials/<id8>",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /llm/key-source",
+  "status": 200,
+  "r": {
+   "source": "none",
+   "provider_key": null,
+   "model": null,
+   "used_usd": null,
+   "limit_usd": null
+  }
+ },
+ {
+  "pedido": "PUT /preferences {\"json\": {\"session_min\": 30, \"private_mode\": true}}",
+  "status": 200,
+  "r": {
+   "working_hours": null,
+   "blocked_windows": null,
+   "preferred_study_times": null,
+   "session_min": 30,
+   "session_max": 90,
+   "break_min": 10,
+   "max_hours_per_day": 6,
+   "buffer_min": 15,
+   "autonomy_level": "propose",
+   "spaced_repetition_enabled": true,
+   "default_target": "event",
+   "private_mode": true,
+   "show_cost_usd": true
+  }
+ },
+ {
+  "pedido": "GET /preferences",
+  "status": 200,
+  "r": {
+   "working_hours": null,
+   "blocked_windows": null,
+   "preferred_study_times": null,
+   "session_min": 30,
+   "session_max": 90,
+   "break_min": 10,
+   "max_hours_per_day": 6,
+   "buffer_min": 15,
+   "autonomy_level": "propose",
+   "spaced_repetition_enabled": true,
+   "default_target": "event",
+   "private_mode": true,
+   "show_cost_usd": true
+  }
+ },
+ {
+  "pedido": "GET /usage/summary {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "period_start": "2027-01-10T00:00:00Z",
+   "period_end": "2027-01-20T00:00:00Z",
+   "bucket": "day",
+   "timezone": "America/Sao_Paulo",
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "total_tokens": 0,
+   "cached_prompt_tokens": null,
+   "estimated_cost_usd": null,
+   "turns": 0,
+   "show_cost": true,
+   "buckets": [
+    {
+     "day": "2027-01-09",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-10",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-11",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-12",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-13",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-14",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-15",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-16",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-17",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-18",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    },
+    {
+     "day": "2027-01-19",
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "cached_prompt_tokens": null,
+     "estimated_cost_usd": null
+    }
+   ],
+   "by_model": []
+  }
+ },
+ {
+  "pedido": "PATCH /auth/me {\"json\": {\"name\": \"Outro nome\"}}",
+  "status": 200,
+  "r": {
+   "id": "<id9>",
+   "email": "<conta>@age.dev.br",
+   "name": "Outro nome",
+   "timezone": "America/Sao_Paulo",
+   "locale": "pt-BR",
+   "role": "user",
+   "email_verified": false,
+   "onboarding_step": 0
+  }
+ },
+ {
+  "pedido": "GET /auth/me",
+  "status": 200,
+  "r": {
+   "id": "<id9>",
+   "email": "<conta>@age.dev.br",
+   "name": "Outro nome",
+   "timezone": "America/Sao_Paulo",
+   "locale": "pt-BR",
+   "role": "user",
+   "email_verified": false,
+   "onboarding_step": 0
+  }
+ },
+ {
+  "pedido": "GET /calendar/calendars",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id10>",
+    "name": "Minha agenda",
+    "timezone": "America/Sao_Paulo",
+    "is_primary": true,
+    "writable": true,
+    "color": null
+   }
+  ]
+ },
+ {
+  "pedido": "GET /calendar/events {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "events": [
+    {
+     "id": "<id11>",
+     "calendar_id": "<id10>",
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-15T14:00:00Z",
+     "end": "2027-01-15T15:00:00Z",
+     "all_day": false,
+     "description": null,
+     "location": null,
+     "recurrence": null,
+     "flexibility": "semi_flexible",
+     "created_by_age": false,
+     "etag": "<x>",
+     "color": null
+    }
+   ],
+   "count": 1
+  }
+ },
+ {
+  "pedido": "GET /calendar/events {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-09-01T00:00:00Z\"}}",
+  "status": 400,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "invalid_window",
+     "message": "janela de 234 dias excede o máximo de 90 dias (§7.0)"
+    }
+   }
+  }
+ },
+ {
+  "pedido": "POST /calendar/events {\"json\": {\"title\": \"Prova de física\", \"start\": \"2027-01-13T10:00:00-03:00\", \"end\": \"2027-01-13T12:00:00-03:00\", \"color\": \"uva\"}}",
+  "status": 201,
+  "r": {
+   "id": "<id12>",
+   "calendar_id": "<id10>",
+   "title": "Prova de física",
+   "start": "2027-01-13T13:00:00Z",
+   "end": "2027-01-13T15:00:00Z",
+   "all_day": false,
+   "description": null,
+   "location": null,
+   "recurrence": null,
+   "flexibility": "fixed",
+   "created_by_age": false,
+   "etag": "<x>",
+   "color": "uva"
+  }
+ },
+ {
+  "pedido": "PATCH /calendar/events/<id12> {\"json\": {\"title\": \"Prova\", \"color\": null}}",
+  "status": 200,
+  "r": {
+   "id": "<id12>",
+   "calendar_id": "<id10>",
+   "title": "Prova",
+   "start": "2027-01-13T13:00:00Z",
+   "end": "2027-01-13T15:00:00Z",
+   "all_day": false,
+   "description": null,
+   "location": null,
+   "recurrence": null,
+   "flexibility": "fixed",
+   "created_by_age": false,
+   "etag": "<x>",
+   "color": null
+  }
+ },
+ {
+  "pedido": "PATCH /calendar/events/<id12> {\"json\": {\"end\": \"2027-01-13T09:00:00-03:00\"}}",
+  "status": 400,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "invalid_event",
+     "message": "O fim precisa vir depois do começo."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "PATCH /calendar/events/<id12>/flexibility {\"json\": {\"flexibility\": \"semi_flexible\"}}",
+  "status": 200,
+  "r": {
+   "id": "<id12>",
+   "calendar_id": "<id10>",
+   "title": "Prova",
+   "start": "2027-01-13T13:00:00Z",
+   "end": "2027-01-13T15:00:00Z",
+   "all_day": false,
+   "description": null,
+   "location": null,
+   "recurrence": null,
+   "flexibility": "semi_flexible",
+   "created_by_age": false,
+   "etag": "<x>",
+   "color": null
+  }
+ },
+ {
+  "pedido": "GET /calendar/workload {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "days": [
+    {
+     "day": "2027-01-09",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-10",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-11",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-12",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-13",
+     "busy_hours": 2.0,
+     "event_count": 1,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-14",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-15",
+     "busy_hours": 1.0,
+     "event_count": 1,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-16",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-17",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-18",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-19",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    }
+   ],
+   "max_hours_per_day": 6.0
+  }
+ },
+ {
+  "pedido": "GET /calendar/free-slots {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\", \"duration_min\": 60}}",
+  "status": 200,
+  "r": {
+   "slots": [
+    {
+     "start": "2027-01-10T08:15:00-03:00",
+     "end": "2027-01-10T09:15:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T09:00:00-03:00",
+     "end": "2027-01-10T10:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T12:00:00-03:00",
+     "end": "2027-01-10T13:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T15:00:00-03:00",
+     "end": "2027-01-10T16:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T18:00:00-03:00",
+     "end": "2027-01-10T19:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T08:15:00-03:00",
+     "end": "2027-01-11T09:15:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T09:00:00-03:00",
+     "end": "2027-01-11T10:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T12:00:00-03:00",
+     "end": "2027-01-11T13:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T15:00:00-03:00",
+     "end": "2027-01-11T16:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T18:00:00-03:00",
+     "end": "2027-01-11T19:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    }
+   ],
+   "count": 10,
+   "hint": null
+  }
+ },
+ {
+  "pedido": "GET /calendar/external-changes",
+  "status": 200,
+  "r": {
+   "changes": [],
+   "conflict_count": 0,
+   "summary_text": ""
+  }
+ },
+ {
+  "pedido": "GET /plans",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id13>",
+    "conversation_id": null,
+    "origin_note": null,
+    "status": "proposed",
+    "summary": "segredo-da-conta-A",
+    "items": [
+     {
+      "id": "<id14>",
+      "target": "event",
+      "op": "CREATE",
+      "reason": "horário livre",
+      "before": null,
+      "after": {
+       "_kind": "event",
+       "id": null,
+       "title": "Estudar",
+       "start": "2027-01-12T16:00:00-03:00",
+       "end": "2027-01-12T17:00:00-03:00",
+       "flexibility": "flexible"
+      },
+      "conflicts": [],
+      "links": [],
+      "event_refs": [],
+      "status": "pending",
+      "is_blocking": false,
+      "versao": "<x>"
+     }
+    ],
+    "created_at": "<agora>",
+    "expires_at": "<agora>",
+    "is_expired": false
+   }
+  ]
+ },
+ {
+  "pedido": "GET /plans/<id13>",
+  "status": 200,
+  "r": {
+   "id": "<id13>",
+   "conversation_id": null,
+   "origin_note": null,
+   "status": "proposed",
+   "summary": "segredo-da-conta-A",
+   "items": [
+    {
+     "id": "<id14>",
+     "target": "event",
+     "op": "CREATE",
+     "reason": "horário livre",
+     "before": null,
+     "after": {
+      "_kind": "event",
+      "id": null,
+      "title": "Estudar",
+      "start": "2027-01-12T16:00:00-03:00",
+      "end": "2027-01-12T17:00:00-03:00",
+      "flexibility": "flexible"
+     },
+     "conflicts": [],
+     "links": [],
+     "event_refs": [],
+     "status": "pending",
+     "is_blocking": false,
+     "versao": "<x>"
+    }
+   ],
+   "created_at": "<agora>",
+   "expires_at": "<agora>",
+   "is_expired": false
+  }
+ },
+ {
+  "pedido": "GET /internal/calendar/pending-proposals {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "count": 1,
+   "plan_count": 1,
+   "items": [
+    {
+     "title": "Estudar",
+     "start": "2027-01-12T16:00:00-03:00",
+     "end": "2027-01-12T17:00:00-03:00",
+     "op": "CREATE"
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "PATCH /plans/items/<id14> {\"json\": {\"start\": \"2027-01-12T18:00:00-03:00\", \"end\": \"2027-01-12T19:00:00-03:00\"}}",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "POST /plans/<id13>/apply {\"json\": {\"versoes\": {}}}",
+  "status": 409,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "plan_changed",
+     "message": "Esta proposta mudou depois que você a abriu. Confira o que está na tela e aprove de novo."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "POST /plans/<id13>/apply {\"json\": {}}",
+  "status": 200,
+  "r": {
+   "status": "applied",
+   "applied_count": 1,
+   "failed": [],
+   "manual_fix_needed": [],
+   "message": "Pronto. 1 mudança(s) na sua agenda."
+  }
+ },
+ {
+  "pedido": "POST /plans/<id13>/apply {\"json\": {}}",
+  "status": 409,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "plan_already_decided",
+     "message": "Esta proposta já foi decidida. Nada foi aplicado de novo."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "GET /plans/<id13>",
+  "status": 200,
+  "r": {
+   "id": "<id13>",
+   "conversation_id": null,
+   "origin_note": null,
+   "status": "applied",
+   "summary": "segredo-da-conta-A",
+   "items": [
+    {
+     "id": "<id14>",
+     "target": "event",
+     "op": "CREATE",
+     "reason": "horário livre",
+     "before": null,
+     "after": {
+      "_kind": "event",
+      "id": null,
+      "title": "Estudar",
+      "start": "2027-01-12T18:00:00-03:00",
+      "end": "2027-01-12T19:00:00-03:00",
+      "flexibility": "flexible"
+     },
+     "conflicts": [],
+     "links": [],
+     "event_refs": [],
+     "status": "applied",
+     "is_blocking": false,
+     "versao": "<x>"
+    }
+   ],
+   "created_at": "<agora>",
+   "expires_at": "<agora>",
+   "is_expired": false
+  }
+ },
+ {
+  "pedido": "GET /calendar/events {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "events": [
+    {
+     "id": "<id15>",
+     "calendar_id": "<id10>",
+     "title": "Estudar",
+     "start": "2027-01-12T21:00:00Z",
+     "end": "2027-01-12T22:00:00Z",
+     "all_day": false,
+     "description": null,
+     "location": null,
+     "recurrence": null,
+     "flexibility": "flexible",
+     "created_by_age": true,
+     "etag": "<x>",
+     "color": null
+    },
+    {
+     "id": "<id12>",
+     "calendar_id": "<id10>",
+     "title": "Prova",
+     "start": "2027-01-13T13:00:00Z",
+     "end": "2027-01-13T15:00:00Z",
+     "all_day": false,
+     "description": null,
+     "location": null,
+     "recurrence": null,
+     "flexibility": "semi_flexible",
+     "created_by_age": false,
+     "etag": "<x>",
+     "color": null
+    },
+    {
+     "id": "<id11>",
+     "calendar_id": "<id10>",
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-15T14:00:00Z",
+     "end": "2027-01-15T15:00:00Z",
+     "all_day": false,
+     "description": null,
+     "location": null,
+     "recurrence": null,
+     "flexibility": "semi_flexible",
+     "created_by_age": false,
+     "etag": "<x>",
+     "color": null
+    }
+   ],
+   "count": 3
+  }
+ },
+ {
+  "pedido": "POST /plans/<id13>/undo",
+  "status": 200,
+  "r": {
+   "undone_count": 1,
+   "total": 1,
+   "problems": [],
+   "message": "Desfiz 1 de 1 mudanças."
+  }
+ },
+ {
+  "pedido": "POST /plans/<id13>/undo",
+  "status": 404,
+  "r": {
+   "detail": {
+    "error": {
+     "code": "nothing_to_undo",
+     "message": "Não há nada para desfazer neste plano."
+    }
+   }
+  }
+ },
+ {
+  "pedido": "GET /plans {\"params\": {\"status_filter\": \"all\"}}",
+  "status": 200,
+  "r": []
+ },
+ {
+  "pedido": "GET /tasks/lists",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id16>",
+    "name": "segredo-da-conta-A",
+    "is_default": false,
+    "writable": true,
+    "color": null
+   }
+  ]
+ },
+ {
+  "pedido": "POST /tasks/lists {\"json\": {\"name\": \"  \"}}",
+  "status": 422,
+  "r": {
+   "detail": "Dê um nome à lista."
+  }
+ },
+ {
+  "pedido": "PATCH /tasks/<id17> {\"json\": {\"priority\": \"high\", \"due_date\": \"2027-01-15\", \"labels\": [\"a\", \"b\"]}}",
+  "status": 200,
+  "r": {
+   "id": "<id17>",
+   "ref_kind": "local_tasks",
+   "list_id": "<id16>",
+   "title": "segredo-da-conta-A",
+   "notes": null,
+   "due_date": "2027-01-15",
+   "due_at": null,
+   "status": "open",
+   "completed_at": null,
+   "priority": "high",
+   "labels": [
+    "a",
+    "b"
+   ],
+   "estimated_min": null,
+   "position": 0,
+   "is_overdue": false,
+   "reserved": [],
+   "reserved_minutes": 0,
+   "provider_name": "Lista do Age",
+   "dropped_fields": []
+  }
+ },
+ {
+  "pedido": "POST /tasks {\"json\": {\"title\": \"Ler\", \"list_id\": \"<id16>\"}}",
+  "status": 201,
+  "r": {
+   "id": "<id18>",
+   "ref_kind": "local_tasks",
+   "list_id": "<id16>",
+   "title": "Ler",
+   "notes": null,
+   "due_date": null,
+   "due_at": null,
+   "status": "open",
+   "completed_at": null,
+   "priority": null,
+   "labels": [],
+   "estimated_min": null,
+   "position": 1,
+   "is_overdue": false,
+   "reserved": [],
+   "reserved_minutes": 0,
+   "provider_name": "Lista do Age",
+   "dropped_fields": []
+  }
+ },
+ {
+  "pedido": "POST /tasks/reorder {\"json\": {\"list_id\": \"<id16>\", \"ordered_ids\": [\"<id18>\", \"<id17>\"]}}",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /tasks",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id17>",
+    "ref_kind": "local_tasks",
+    "list_id": "<id16>",
+    "title": "segredo-da-conta-A",
+    "notes": null,
+    "due_date": "2027-01-15",
+    "due_at": null,
+    "status": "open",
+    "completed_at": null,
+    "priority": "high",
+    "labels": [
+     "a",
+     "b"
+    ],
+    "estimated_min": null,
+    "position": 1,
+    "is_overdue": false,
+    "reserved": [],
+    "reserved_minutes": 0,
+    "provider_name": "Lista do Age",
+    "dropped_fields": []
+   },
+   {
+    "id": "<id18>",
+    "ref_kind": "local_tasks",
+    "list_id": "<id16>",
+    "title": "Ler",
+    "notes": null,
+    "due_date": null,
+    "due_at": null,
+    "status": "open",
+    "completed_at": null,
+    "priority": null,
+    "labels": [],
+    "estimated_min": null,
+    "position": 0,
+    "is_overdue": false,
+    "reserved": [],
+    "reserved_minutes": 0,
+    "provider_name": "Lista do Age",
+    "dropped_fields": []
+   }
+  ]
+ },
+ {
+  "pedido": "POST /tasks/<id17>/schedule {\"json\": {\"start\": \"2027-01-14T14:00:00Z\", \"end\": \"2027-01-14T15:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "plan_id": "<id19>",
+   "message": "Montei a reserva. Confira e aprove para entrar na agenda."
+  }
+ },
+ {
+  "pedido": "GET /plans/<id19>",
+  "status": 200,
+  "r": {
+   "id": "<id19>",
+   "conversation_id": null,
+   "origin_note": null,
+   "status": "proposed",
+   "summary": "Reservar 60min para “segredo-da-conta-A”",
+   "items": [
+    {
+     "id": "<id20>",
+     "target": "event",
+     "op": "CREATE",
+     "reason": "você pediu para reservar 60min para esta tarefa",
+     "before": null,
+     "after": {
+      "_kind": "event",
+      "id": null,
+      "title": "segredo-da-conta-A",
+      "start": "2027-01-14T14:00:00+00:00",
+      "end": "2027-01-14T15:00:00+00:00",
+      "flexibility": "flexible"
+     },
+     "conflicts": [],
+     "links": [
+      "<id21>"
+     ],
+     "event_refs": [],
+     "status": "pending",
+     "is_blocking": false,
+     "versao": "<x>"
+    },
+    {
+     "id": "<id21>",
+     "target": "task",
+     "op": "MOVE",
+     "reason": "aponta para o bloco reservado em 14/01 às 11:00",
+     "before": {
+      "_kind": "task",
+      "id": "<id17>",
+      "list_id": "<id16>",
+      "title": "segredo-da-conta-A",
+      "notes": null,
+      "due_date": "2027-01-15",
+      "due_at": null,
+      "status": "open",
+      "priority": "high",
+      "estimated_min": null
+     },
+     "after": {
+      "_kind": "task",
+      "id": "<id17>",
+      "list_id": "<id16>",
+      "title": "segredo-da-conta-A",
+      "notes": null,
+      "due_date": "2027-01-14",
+      "due_at": "2027-01-14T14:00:00+00:00",
+      "status": "open",
+      "priority": "high",
+      "estimated_min": null
+     },
+     "conflicts": [],
+     "links": [
+      "<id20>"
+     ],
+     "event_refs": [],
+     "status": "pending",
+     "is_blocking": false,
+     "versao": "<x>"
+    }
+   ],
+   "created_at": "<agora>",
+   "expires_at": "<agora>",
+   "is_expired": false
+  }
+ },
+ {
+  "pedido": "POST /plans/<id19>/apply {\"json\": {}}",
+  "status": 200,
+  "r": {
+   "status": "applied",
+   "applied_count": 2,
+   "failed": [],
+   "manual_fix_needed": [],
+   "message": "Pronto. 2 mudança(s) na sua agenda."
+  }
+ },
+ {
+  "pedido": "GET /tasks/<id17>/links",
+  "status": 200,
+  "r": [
+   {
+    "event_ref_kind": "local_events",
+    "event_ref_id": "<id22>",
+    "title": "segredo-da-conta-A",
+    "start": "2027-01-14T14:00:00Z",
+    "end": "2027-01-14T15:00:00Z",
+    "minutes": 60
+   }
+  ]
+ },
+ {
+  "pedido": "GET /tasks/overview {\"params\": {\"horizon_days\": 60}}",
+  "status": 200,
+  "r": {
+   "total_open": 2,
+   "overdue": [],
+   "due_soon": [
+    {
+     "id": "<id17>",
+     "ref_kind": "local_tasks",
+     "list_id": "<id16>",
+     "title": "segredo-da-conta-A",
+     "notes": null,
+     "due_date": "2027-01-14",
+     "due_at": "2027-01-14T14:00:00Z",
+     "status": "open",
+     "completed_at": null,
+     "priority": "high",
+     "labels": [
+      "a",
+      "b"
+     ],
+     "estimated_min": null,
+     "position": 1,
+     "is_overdue": false,
+     "reserved": [
+      {
+       "event_ref_kind": "local_events",
+       "event_ref_id": "<id22>",
+       "title": "segredo-da-conta-A",
+       "start": "2027-01-14T14:00:00Z",
+       "end": "2027-01-14T15:00:00Z",
+       "minutes": 60
+      }
+     ],
+     "reserved_minutes": 60,
+     "provider_name": "Lista do Age",
+     "dropped_fields": []
+    }
+   ],
+   "without_due_count": 1,
+   "unscheduled_due_soon": [],
+   "estimated_minutes_unscheduled": 0,
+   "summary_text": "Lista: 2 tarefas abertas.\nVencendo em breve (1):\n  segredo-da-conta-A · vence 14/01 às 14:00 · 1.0h reservadas 14/01\nSem prazo: 1."
+  }
+ },
+ {
+  "pedido": "POST /tasks/<id17>/complete",
+  "status": 200,
+  "r": {
+   "id": "<id17>",
+   "status": "done",
+   "completed_at": "<agora>",
+   "linked_events": [
+    {
+     "kind": "local_events",
+     "id": "<id22>"
+    }
+   ],
+   "message": "'segredo-da-conta-A' marcada como feita. Ela tem tempo reservado na agenda — quer que eu libere o bloco?"
+  }
+ },
+ {
+  "pedido": "POST /tasks/<id17>/reopen",
+  "status": 200,
+  "r": {
+   "id": "<id17>",
+   "status": "open"
+  }
+ },
+ {
+  "pedido": "DELETE /tasks/<id18>",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /tasks {\"params\": {\"status\": \"all\"}}",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id17>",
+    "ref_kind": "local_tasks",
+    "list_id": "<id16>",
+    "title": "segredo-da-conta-A",
+    "notes": null,
+    "due_date": "2027-01-14",
+    "due_at": "2027-01-14T14:00:00Z",
+    "status": "open",
+    "completed_at": null,
+    "priority": "high",
+    "labels": [
+     "a",
+     "b"
+    ],
+    "estimated_min": null,
+    "position": 1,
+    "is_overdue": false,
+    "reserved": [
+     {
+      "event_ref_kind": "local_events",
+      "event_ref_id": "<id22>",
+      "title": "segredo-da-conta-A",
+      "start": "2027-01-14T14:00:00Z",
+      "end": "2027-01-14T15:00:00Z",
+      "minutes": 60
+     }
+    ],
+    "reserved_minutes": 60,
+    "provider_name": "Lista do Age",
+    "dropped_fields": []
+   }
+  ]
+ },
+ {
+  "pedido": "POST /study/plan/preview {\"json\": {\"subject\": \"Cálculo II\", \"topics\": [{\"name\": \"Integrais\", \"estimated_min\": 120}, {\"name\": \"Séries\", \"estimated_min\": 90, \"prerequisites\": [\"Integrais\"]}], \"start_from\": \"2027-02-01T00:00:00Z\", \"deadline\": \"2027-02-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "subject": "Cálculo II",
+   "fits": true,
+   "sessions": [
+    {
+     "title": "Cálculo II: Integrais (1/2)",
+     "topic": "Integrais",
+     "kind": "study",
+     "start": "2027-02-11T18:00:00-03:00",
+     "end": "2027-02-11T19:00:00-03:00",
+     "duration_min": 60,
+     "reason": "parte 1 de 2"
+    },
+    {
+     "title": "Cálculo II: Integrais (2/2)",
+     "topic": "Integrais",
+     "kind": "study",
+     "start": "2027-02-11T20:45:00-03:00",
+     "end": "2027-02-11T21:45:00-03:00",
+     "duration_min": 60,
+     "reason": "parte 2 de 2"
+    },
+    {
+     "title": "Cálculo II: Séries",
+     "topic": "Séries",
+     "kind": "study",
+     "start": "2027-02-12T18:00:00-03:00",
+     "end": "2027-02-12T19:30:00-03:00",
+     "duration_min": 90,
+     "reason": "horário livre antes do prazo"
+    },
+    {
+     "title": "Cálculo II: Integrais (revisão)",
+     "topic": "Integrais",
+     "kind": "review",
+     "start": "2027-02-13T18:00:00-03:00",
+     "end": "2027-02-13T18:25:00-03:00",
+     "duration_min": 25,
+     "reason": "revisão D+1 para fixar"
+    },
+    {
+     "title": "Cálculo II: Séries (revisão)",
+     "topic": "Séries",
+     "kind": "review",
+     "start": "2027-02-14T18:00:00-03:00",
+     "end": "2027-02-14T18:25:00-03:00",
+     "duration_min": 25,
+     "reason": "revisão D+1 para fixar"
+    },
+    {
+     "title": "Cálculo II: Integrais (revisão)",
+     "topic": "Integrais",
+     "kind": "review",
+     "start": "2027-02-15T18:00:00-03:00",
+     "end": "2027-02-15T18:25:00-03:00",
+     "duration_min": 25,
+     "reason": "revisão D+3 para fixar"
+    },
+    {
+     "title": "Cálculo II: Séries (revisão)",
+     "topic": "Séries",
+     "kind": "review",
+     "start": "2027-02-16T18:00:00-03:00",
+     "end": "2027-02-16T18:25:00-03:00",
+     "duration_min": 25,
+     "reason": "revisão D+3 para fixar"
+    }
+   ],
+   "total_hours": 3.5,
+   "estimated_hours": 3.5,
+   "days_used": 6,
+   "slack_days": 3,
+   "unplaced": [],
+   "shortfall": ""
+  }
+ },
+ {
+  "pedido": "POST /study/subjects {\"json\": {\"subject\": \"Cálculo II\", \"topics\": [{\"name\": \"Integrais\", \"estimated_min\": 120}, {\"name\": \"Séries\", \"estimated_min\": 90, \"prerequisites\": [\"Integrais\"]}], \"start_from\": \"2027-02-01T00:00:00Z\", \"deadline\": \"2027-02-20T00:00:00Z\"}}",
+  "status": 201,
+  "r": {
+   "subject_id": "<id23>",
+   "sessions_created": 7,
+   "fits": true,
+   "shortfall": ""
+  }
+ },
+ {
+  "pedido": "GET /study/subjects/<id23>",
+  "status": 200,
+  "r": {
+   "subject_id": "<id23>",
+   "name": "Cálculo II",
+   "deadline": "2027-02-20T00:00:00Z",
+   "total_estimated_min": 210,
+   "total_done_min": 0,
+   "sessions_planned": 3,
+   "sessions_done": 0,
+   "sessions_skipped": 0,
+   "topics_total": 2,
+   "topics_completed": 0,
+   "completion": 0.0
+  }
+ },
+ {
+  "pedido": "POST /study/sessions/<id24>/mark {\"json\": {\"status\": \"done\"}}",
+  "status": 200,
+  "r": {
+   "status": "done",
+   "topic_id": "<id25>",
+   "planned_min": 60,
+   "actual_min": null,
+   "calibration": null,
+   "skip_streak": 0,
+   "should_rethink": false
+  }
+ },
+ {
+  "pedido": "GET /study/subjects",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id23>",
+    "name": "Cálculo II",
+    "deadline": "2027-02-20T00:00:00+00:00",
+    "status": "active",
+    "total_estimated_min": 210,
+    "sessions_planned": 3,
+    "sessions_done": 0
+   },
+   {
+    "id": "<id26>",
+    "name": "segredo-da-conta-A",
+    "deadline": null,
+    "status": "active",
+    "total_estimated_min": 60,
+    "sessions_planned": 1,
+    "sessions_done": 1
+   }
+  ]
+ },
+ {
+  "pedido": "PUT /study/preferences/learned {\"json\": {\"key\": \"no_weekend_study\", \"value\": true}}",
+  "status": 200,
+  "r": {
+   "saved": true,
+   "key": "no_weekend_study"
+  }
+ },
+ {
+  "pedido": "GET /study/preferences/learned",
+  "status": 200,
+  "r": {
+   "no_weekend_study": true
+  }
+ },
+ {
+  "pedido": "GET /routines",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id27>",
+    "title": "segredo-da-conta-A",
+    "rrule": "FREQ=DAILY",
+    "duration_min": 30,
+    "flexibility": "flexible",
+    "target_per_week": null,
+    "category": null,
+    "started_at": "2027-01-01T10:00:00Z",
+    "paused_at": null,
+    "ended_at": null,
+    "is_active": true,
+    "next_occurrence": "2027-01-01T10:00:00Z"
+   }
+  ]
+ },
+ {
+  "pedido": "POST /routines/preview {\"json\": {\"title\": \"Academia\", \"rrule\": \"FREQ=WEEKLY;BYDAY=MO,WE\", \"duration_min\": 60, \"started_at\": \"2027-01-04T19:00:00-03:00\"}}",
+  "status": 200,
+  "r": {
+   "occurrences": [
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-04T19:00:00-03:00",
+     "end": "2027-01-04T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-06T19:00:00-03:00",
+     "end": "2027-01-06T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-11T19:00:00-03:00",
+     "end": "2027-01-11T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-13T19:00:00-03:00",
+     "end": "2027-01-13T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-18T19:00:00-03:00",
+     "end": "2027-01-18T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-20T19:00:00-03:00",
+     "end": "2027-01-20T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-25T19:00:00-03:00",
+     "end": "2027-01-25T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    },
+    {
+     "routine_id": "",
+     "routine_title": "Academia",
+     "start": "2027-01-27T19:00:00-03:00",
+     "end": "2027-01-27T20:00:00-03:00",
+     "status": "planned",
+     "actual_min": null,
+     "moved_to": null
+    }
+   ],
+   "conflicts": [],
+   "blocking_count": 0
+  }
+ },
+ {
+  "pedido": "POST /routines/preview {\"json\": {\"title\": \"Academia\", \"rrule\": \"FREQ=MINUTELY\", \"duration_min\": 60, \"started_at\": \"2027-01-04T19:00:00-03:00\"}}",
+  "status": 422,
+  "r": {
+   "detail": "rrule inválida: a menor frequência aceita é a diária"
+  }
+ },
+ {
+  "pedido": "GET /routines/<id27>/occurrences",
+  "status": 200,
+  "r": [
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-01T10:00:00Z",
+    "end": "2027-01-01T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-02T10:00:00Z",
+    "end": "2027-01-02T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-03T10:00:00Z",
+    "end": "2027-01-03T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-04T10:00:00Z",
+    "end": "2027-01-04T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-05T10:00:00Z",
+    "end": "2027-01-05T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-06T10:00:00Z",
+    "end": "2027-01-06T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-07T10:00:00Z",
+    "end": "2027-01-07T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-08T10:00:00Z",
+    "end": "2027-01-08T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-09T10:00:00Z",
+    "end": "2027-01-09T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-10T10:00:00Z",
+    "end": "2027-01-10T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-11T10:00:00Z",
+    "end": "2027-01-11T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-12T10:00:00Z",
+    "end": "2027-01-12T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-13T10:00:00Z",
+    "end": "2027-01-13T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-14T10:00:00Z",
+    "end": "2027-01-14T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-15T10:00:00Z",
+    "end": "2027-01-15T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-16T10:00:00Z",
+    "end": "2027-01-16T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-17T10:00:00Z",
+    "end": "2027-01-17T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-18T10:00:00Z",
+    "end": "2027-01-18T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-19T10:00:00Z",
+    "end": "2027-01-19T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-20T10:00:00Z",
+    "end": "2027-01-20T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-21T10:00:00Z",
+    "end": "2027-01-21T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-22T10:00:00Z",
+    "end": "2027-01-22T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-23T10:00:00Z",
+    "end": "2027-01-23T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-24T10:00:00Z",
+    "end": "2027-01-24T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-25T10:00:00Z",
+    "end": "2027-01-25T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-26T10:00:00Z",
+    "end": "2027-01-26T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-27T10:00:00Z",
+    "end": "2027-01-27T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   },
+   {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "start": "2027-01-28T10:00:00Z",
+    "end": "2027-01-28T10:30:00Z",
+    "status": "planned",
+    "actual_min": null,
+    "moved_to": null
+   }
+  ]
+ },
+ {
+  "pedido": "POST /routines/<id27>/mark {\"json\": {\"scheduled_start\": \"2027-01-02T10:00:00Z\", \"status\": \"done\", \"actual_min\": 25}}",
+  "status": 200,
+  "r": {
+   "status": "done",
+   "message": "Marquei como done.",
+   "adherence": {
+    "routine_id": "<id27>",
+    "routine_title": "segredo-da-conta-A",
+    "planned": 18,
+    "done": 1,
+    "skipped": 0,
+    "moved": 0,
+    "total_minutes_done": 25,
+    "target_per_week": null,
+    "per_week": 0.12,
+    "completion": 0.056,
+    "meets_target": null
+   }
+  }
+ },
+ {
+  "pedido": "GET /routines/<id27>/adherence {\"params\": {\"from\": \"2027-01-01T00:00:00Z\", \"to\": \"2027-02-01T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "routine_id": "<id27>",
+   "routine_title": "segredo-da-conta-A",
+   "planned": 28,
+   "done": 1,
+   "skipped": 0,
+   "moved": 0,
+   "total_minutes_done": 25,
+   "target_per_week": null,
+   "per_week": 0.23,
+   "completion": 0.036,
+   "meets_target": null
+  }
+ },
+ {
+  "pedido": "GET /reports/period {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "period_start": "2027-01-10T00:00:00Z",
+   "period_end": "2027-01-20T00:00:00Z",
+   "study_planned": 0,
+   "study_done": 0,
+   "study_skipped": 0,
+   "study_planned_minutes": 0,
+   "study_done_minutes": 0,
+   "study_completion": 0.0,
+   "routines": [
+    {
+     "routine_id": "<id27>",
+     "routine_title": "segredo-da-conta-A",
+     "planned": 10,
+     "done": 0,
+     "skipped": 0,
+     "moved": 0,
+     "total_minutes_done": 0,
+     "target_per_week": null,
+     "per_week": 0.0,
+     "completion": 0.0,
+     "meets_target": null
+    }
+   ],
+   "events_total": 3,
+   "patterns": [],
+   "summary_text": "Período de 09/01 a 19/01:\n\nsegredo-da- 10 planejadas · 0 feitas\nAgenda      3 compromissos"
+  }
+ },
+ {
+  "pedido": "PATCH /routines/<id27> {\"params\": {\"paused\": \"true\"}}",
+  "status": 200,
+  "r": {
+   "id": "<id27>",
+   "title": "segredo-da-conta-A",
+   "rrule": "FREQ=DAILY",
+   "duration_min": 30,
+   "flexibility": "flexible",
+   "target_per_week": null,
+   "category": null,
+   "started_at": "2027-01-01T10:00:00Z",
+   "paused_at": "<agora>",
+   "ended_at": null,
+   "is_active": false,
+   "next_occurrence": null
+  }
+ },
+ {
+  "pedido": "DELETE /routines/<id27>",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "GET /routines {\"params\": {\"include_ended\": \"true\"}}",
+  "status": 200,
+  "r": [
+   {
+    "id": "<id27>",
+    "title": "segredo-da-conta-A",
+    "rrule": "FREQ=DAILY",
+    "duration_min": 30,
+    "flexibility": "flexible",
+    "target_per_week": null,
+    "category": null,
+    "started_at": "2027-01-01T10:00:00Z",
+    "paused_at": "<agora>",
+    "ended_at": "<agora>",
+    "is_active": false,
+    "next_occurrence": null
+   }
+  ]
+ },
+ {
+  "pedido": "GET /internal/calendar/events {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "events": [
+    {
+     "id": "<id12>",
+     "title": "Prova",
+     "start": "2027-01-13T13:00:00+00:00",
+     "end": "2027-01-13T15:00:00+00:00",
+     "flexibility": "semi_flexible"
+    },
+    {
+     "id": "<id22>",
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-14T14:00:00+00:00",
+     "end": "2027-01-14T15:00:00+00:00",
+     "flexibility": "flexible"
+    },
+    {
+     "id": "<id11>",
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-15T14:00:00+00:00",
+     "end": "2027-01-15T15:00:00+00:00",
+     "flexibility": "semi_flexible"
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/calendar/workload {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "days": [
+    {
+     "day": "2027-01-09",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-10",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-11",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-12",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-13",
+     "busy_hours": 2.0,
+     "event_count": 1,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-14",
+     "busy_hours": 1.0,
+     "event_count": 1,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-15",
+     "busy_hours": 1.0,
+     "event_count": 1,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-16",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-17",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-18",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    },
+    {
+     "day": "2027-01-19",
+     "busy_hours": 0.0,
+     "event_count": 0,
+     "over_limit": false
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/calendar/free-slots {\"params\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\", \"duration_min\": 45}}",
+  "status": 200,
+  "r": {
+   "slots": [
+    {
+     "start": "2027-01-10T00:00:00+00:00",
+     "end": "2027-01-10T00:45:00+00:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T08:15:00-03:00",
+     "end": "2027-01-10T09:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T09:00:00-03:00",
+     "end": "2027-01-10T09:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T12:00:00-03:00",
+     "end": "2027-01-10T12:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T15:00:00-03:00",
+     "end": "2027-01-10T15:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-10T18:00:00-03:00",
+     "end": "2027-01-10T18:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T08:15:00-03:00",
+     "end": "2027-01-11T09:00:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T09:00:00-03:00",
+     "end": "2027-01-11T09:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T12:00:00-03:00",
+     "end": "2027-01-11T12:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    },
+    {
+     "start": "2027-01-11T15:00:00-03:00",
+     "end": "2027-01-11T15:45:00-03:00",
+     "score": 0.4,
+     "reasons": []
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/calendar/resolve-events {\"params\": {\"ids\": \"<id11>,nao-existe\"}}",
+  "status": 200,
+  "r": {
+   "events": [
+    {
+     "id": "<id11>",
+     "kind": "local_events",
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-15T14:00:00+00:00",
+     "end": "2027-01-15T15:00:00+00:00",
+     "found": true
+    },
+    {
+     "id": "nao-existe",
+     "kind": null,
+     "title": null,
+     "start": null,
+     "end": null,
+     "found": false
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/tasks/list",
+  "status": 200,
+  "r": {
+   "tasks": [
+    {
+     "id": "<id17>",
+     "ref_kind": "local_tasks",
+     "list_id": "<id16>",
+     "title": "segredo-da-conta-A",
+     "status": "open",
+     "due_date": "2027-01-14",
+     "due_at": "2027-01-14T14:00:00+00:00",
+     "estimated_min": null,
+     "priority": "high",
+     "labels": [
+      "a",
+      "b"
+     ],
+     "has_reserved_time": true,
+     "reserved_minutes": 60,
+     "dropped_fields": []
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/tasks/lists",
+  "status": 200,
+  "r": {
+   "lists": [
+    {
+     "id": "<id16>",
+     "name": "segredo-da-conta-A",
+     "is_default": false,
+     "writable": true
+    }
+   ]
+  }
+ },
+ {
+  "pedido": "GET /internal/study/progress",
+  "status": 200,
+  "r": {
+   "subjects": [
+    {
+     "id": "<id23>",
+     "name": "Cálculo II",
+     "deadline": "2027-02-20T00:00:00+00:00",
+     "status": "active",
+     "total_estimated_min": 210,
+     "sessions_planned": 3,
+     "sessions_done": 0,
+     "sessions_skipped": 0,
+     "topics_completed": 0,
+     "topics_total": 2,
+     "done_min": 0
+    },
+    {
+     "id": "<id26>",
+     "name": "segredo-da-conta-A",
+     "deadline": null,
+     "status": "active",
+     "total_estimated_min": 60,
+     "sessions_planned": 1,
+     "sessions_done": 1,
+     "sessions_skipped": 0,
+     "topics_completed": 1,
+     "topics_total": 1,
+     "done_min": 0
+    }
+   ],
+   "pending_sessions": []
+  }
+ },
+ {
+  "pedido": "GET /internal/routines/list",
+  "status": 200,
+  "r": {
+   "routines": []
+  }
+ },
+ {
+  "pedido": "POST /plans/<id13>/reject",
+  "status": 204,
+  "r": ""
+ },
+ {
+  "pedido": "POST /internal/calendar/discard-proposals {\"json\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "discarded": 0,
+   "items": []
+  }
+ },
+ {
+  "pedido": "POST /internal/calendar/apply-proposals {\"json\": {\"start\": \"2027-01-10T00:00:00Z\", \"end\": \"2027-01-20T00:00:00Z\"}}",
+  "status": 200,
+  "r": {
+   "applied": 0,
+   "items": [],
+   "message": "Nada pendente para confirmar nessa janela."
+  }
+ },
+ {
+  "pedido": "GET /privacy/limits",
+  "status": 200,
+  "r": {
+   "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
+   "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar.",
+   "external_events": "Eventos que o Age criou no seu calendário externo não são apagados. Eles são seus, estão na sua agenda, e removê-los seria destrutivo — se quiser tirar, dá para fazer antes, pela lista abaixo.",
+   "undo_window_days": 30
+  }
+ },
+ {
+  "pedido": "GET /privacy/deletion-preview",
+  "status": 200,
+  "r": {
+   "scope": "history",
+   "will_delete": {
+    "conversations": 2,
+    "messages": 1,
+    "events": 0,
+    "tasks": 0,
+    "routines": 0,
+    "study_subjects": 0,
+    "plans": 0
+   },
+   "will_preserve": [
+    "3 eventos na sua agenda",
+    "1 tarefas",
+    "0 rotinas",
+    "2 assuntos de estudo",
+    "tudo que foi aplicado a partir de um plano"
+   ],
+   "limits": {
+    "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
+    "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar.",
+    "external_events": "Eventos que o Age criou no seu calendário externo não são apagados. Eles são seus, estão na sua agenda, e removê-los seria destrutivo — se quiser tirar, dá para fazer antes, pela lista abaixo.",
+    "undo_window_days": 30
+   },
+   "undo_until": "<agora>",
+   "external_events_created": 0
+  }
+ },
+ {
+  "pedido": "GET /privacy/deletion-preview {\"params\": {\"scope\": \"account\"}}",
+  "status": 200,
+  "r": {
+   "scope": "account",
+   "will_delete": {
+    "conversations": 2,
+    "messages": 1,
+    "events": 3,
+    "tasks": 1,
+    "routines": 0,
+    "study_subjects": 2,
+    "plans": 2
+   },
+   "will_preserve": [],
+   "limits": {
+    "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
+    "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar.",
+    "external_events": "Eventos que o Age criou no seu calendário externo não são apagados. Eles são seus, estão na sua agenda, e removê-los seria destrutivo — se quiser tirar, dá para fazer antes, pela lista abaixo.",
+    "undo_window_days": 30
+   },
+   "undo_until": "<agora>",
+   "external_events_created": 0
+  }
+ },
+ {
+  "pedido": "GET /privacy/export",
+  "status": 200,
+  "r": {
+   "exported_at": "<agora>",
+   "account": {
+    "email": "<conta>@age.dev.br",
+    "name": "Outro nome",
+    "timezone": "America/Sao_Paulo",
+    "locale": "pt-BR",
+    "created_at": "<agora>"
+   },
+   "conversations": [
+    {
+     "id": "<id1>",
+     "title": "Terapia",
+     "created_at": "<agora>",
+     "messages": []
+    },
+    {
+     "id": "<id4>",
+     "title": "Terapia (ramo)",
+     "created_at": "<agora>",
+     "messages": [
+      {
+       "role": "user",
+       "content": "segredo-da-conta-A",
+       "created_at": "<agora>"
+      }
+     ]
+    }
+   ],
+   "events": [
+    {
+     "title": "Prova",
+     "start": "2027-01-13T13:00:00+00:00",
+     "end": "2027-01-13T15:00:00+00:00",
+     "flexibility": "semi_flexible",
+     "created_by_age": false
+    },
+    {
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-14T14:00:00+00:00",
+     "end": "2027-01-14T15:00:00+00:00",
+     "flexibility": "flexible",
+     "created_by_age": true
+    },
+    {
+     "title": "segredo-da-conta-A",
+     "start": "2027-01-15T14:00:00+00:00",
+     "end": "2027-01-15T15:00:00+00:00",
+     "flexibility": "semi_flexible",
+     "created_by_age": false
+    }
+   ],
+   "tasks": [
+    {
+     "title": "segredo-da-conta-A",
+     "notes": null,
+     "due_date": "2027-01-14",
+     "due_at": "2027-01-14T14:00:00+00:00",
+     "status": "open",
+     "completed_at": null,
+     "priority": "high",
+     "estimated_min": null
+    }
+   ],
+   "routines": [
+    {
+     "title": "segredo-da-conta-A",
+     "rrule": "FREQ=DAILY",
+     "duration_min": 30,
+     "target_per_week": null,
+     "started_at": "2027-01-01T10:00:00+00:00",
+     "paused_at": "<agora>",
+     "ended_at": "<agora>",
+     "occurrences": [
+      {
+       "scheduled_start": "2027-01-01T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-02T10:00:00+00:00",
+       "status": "done",
+       "actual_min": 25
+      },
+      {
+       "scheduled_start": "2027-01-03T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-04T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-05T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-06T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-07T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-08T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-09T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-10T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-11T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-12T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-13T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-14T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-15T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-16T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-17T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-18T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-19T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-20T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-21T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-22T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-23T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-24T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-25T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-26T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-27T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      },
+      {
+       "scheduled_start": "2027-01-28T10:00:00+00:00",
+       "status": "planned",
+       "actual_min": null
+      }
+     ]
+    }
+   ],
+   "study": [
+    {
+     "name": "segredo-da-conta-A",
+     "deadline": null,
+     "status": "active",
+     "topics": [
+      {
+       "name": "segredo-da-conta-A",
+       "estimated_min": 60,
+       "status": "completed"
+      }
+     ]
+    },
+    {
+     "name": "Cálculo II",
+     "deadline": "2027-02-20T00:00:00+00:00",
+     "status": "active",
+     "topics": [
+      {
+       "name": "Integrais",
+       "estimated_min": 120,
+       "status": "pending"
+      },
+      {
+       "name": "Séries",
+       "estimated_min": 90,
+       "status": "pending"
+      }
+     ]
+    }
+   ],
+   "limits": {
+    "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
+    "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar."
+   }
+  }
+ },
+ {
+  "pedido": "POST /privacy/delete-history",
+  "status": 200,
+  "r": {
+   "conversations_deleted": 2,
+   "undo_until": "<agora>",
+   "preserved": [
+    "3 eventos na sua agenda",
+    "1 tarefas",
+    "0 rotinas"
+   ],
+   "limits": {
+    "llm": "O que já foi enviado ao provedor de LLM não volta. Apagar aqui apaga do Age; o que o DeepSeek, o OpenAI ou o Gemini retiveram segue a política deles.",
+    "backup": "Backup do banco tem retenção própria. A conversa sai do sistema ativo imediatamente, mas pode persistir em backup cifrado até o ciclo de retenção expirar.",
+    "external_events": "Eventos que o Age criou no seu calendário externo não são apagados. Eles são seus, estão na sua agenda, e removê-los seria destrutivo — se quiser tirar, dá para fazer antes, pela lista abaixo.",
+    "undo_window_days": 30
+   },
+   "message": "2 conversas apagadas. Sua agenda, tarefas e rotinas continuam como estavam. Dá para desfazer por 30 dias."
+  }
+ },
+ {
+  "pedido": "GET /conversations",
+  "status": 200,
+  "r": {
+   "items": [],
+   "next_cursor": null
+  }
+ },
+ {
+  "pedido": "POST /privacy/delete-account {\"json\": {\"confirm_email\": \"a@b.c\"}}",
+  "status": 422,
+  "r": {
+   "detail": "Digite o e-mail da conta para confirmar. Isso existe para um clique acidental não apagar tudo."
+  }
+ }
+]
