@@ -69,19 +69,18 @@ variáveis `SMTP_*` (ver `.env.example`).
 
 ### Conectar o Pomodoro
 
-O aplicativo do Windows precisa de duas coisas que o navegador dispensa:
-achar o nome `age.localhost` e confiar no certificado local.
-
-1. `.\age.ps1 trust-cert`, se ainda não rodou.
-2. Num PowerShell aberto **como administrador**, uma vez:
-
-   ```powershell
-   Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 age.localhost"
-   ```
-
-3. No Age, em **Configurações**, seção **Conexões**, siga os três passos da
+1. `.\age.ps1 trust-cert`, se ainda não rodou: o aplicativo confere o
+   certificado pela lista do Windows.
+2. No Age, em **Configurações**, seção **Conexões**, siga os três passos da
    tela: colar o endereço (`https://age.localhost`, sem mais nada), criar o
    token e colar o token. Ele aparece uma vez só.
+
+O aplicativo acha `age.localhost` sozinho. Outro programa do Windows pode
+não achar; nesse caso, num PowerShell **como administrador**, uma vez:
+
+```powershell
+Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 age.localhost"
+```
 
 Para desligar, **Revogar acesso** no mesmo lugar: vale na hora. Encerrar a
 conta ou trocar a senha pelo link do e-mail também revoga.
