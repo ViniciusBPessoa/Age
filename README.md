@@ -185,7 +185,7 @@ política seria decorativa ([§4.2.1](ARQUITETURA.md)). Credenciais de API,
 conversas e anexos cifrados com AES-256-GCM. Em produção: HTTPS pelo
 Caddy, só as portas 80/443 abertas, cookies `Secure`/`HttpOnly`, checagem
 de `Origin` contra CSRF, reset de senha por link de uso único e backup
-cifrado. O histórico das duas auditorias está em
+cifrado. O histórico das três auditorias está em
 [SEGURANCA.md](SEGURANCA.md).
 
 ## Estrutura

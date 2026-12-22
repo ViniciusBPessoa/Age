@@ -47,15 +47,12 @@ Esforço: **P** (até 1 dia), **M** (2 a 5 dias), **G** (1 a 2 semanas).
 
 ## Qualidade e operação
 
-- **Teste de acessibilidade automático na CI** (axe-core com Playwright
-  nas telas principais). O contraste AA hoje é garantido por cálculo e
-  revisão; um teste impede a regressão.
+- ~~Teste de acessibilidade automático na CI~~ (feito na rodada 3).
 - **Backup automático do Postgres** com restauração testada. É o único
   dado do produto que não se recupera.
 - **Rastreamento de erros no front** (Sentry ou OpenTelemetry). O
   `trace_id` já atravessa os três serviços; falta o navegador.
-- **CSP com *nonce*** para tirar o `'unsafe-inline'` de script
-  (`SEGURANCA.md`, próximos passos).
+- ~~CSP com *nonce*~~ (feito na rodada 3).
 - **README desatualizado em dois pontos**: "Arrastar evento na
   timeline" já existe (esta branch), e a frase "O Age não tem chave
   própria" contradiz a chave de instância opcional (§3451).

@@ -1456,10 +1456,25 @@ por item; as provas e o detalhe de cada falha ficam no `SEGURANCA.md`.
 - [x] Erros num formato só; tipos do web conferidos contra o OpenAPI
 - [x] Regras de camada como teste nos dois serviços, e `mypy`
 
+**Fase 4 · Qualidade de vida**
+
+- [x] Paleta de busca: compromisso, tarefa, conversa e ações (Ctrl+K, lupa no celular)
+- [x] Criação por frase, sem LLM: "dentista qui 15h"
+- [x] Carga do dia no mês e no mini-mês
+- [x] "Planejar a semana": roteiro no campo, enviado pela pessoa
+- [x] Instalável no celular; o service worker só guarda a página de "sem internet"
+
+**Fase 5 · Fechamento**
+
+- [x] axe em 80 medições (20 telas, dois temas, duas larguras), na CI
+- [x] Imagens de produção sem falha alta ou crítica com correção disponível
+- [x] `SEGURANCA.md` e `ARQUITETURA.md` em dia; `.\age.ps1 check` verifica tudo
+
 Defeitos antigos achados no caminho e corrigidos, cada um no seu commit:
 reuso de refresh token detectado e não punido, PDF que não contava no
 tamanho do histórico, proposta remarcada duas vezes que andava três horas,
-e a busca repetida por proposta nova.
+a busca repetida por proposta nova, e o formulário que abria com o
+foco no botão de fechar.
 
 A migration `0017_registro_com_aprovacao` ainda não foi aplicada nos dados
 de uso: `.\age.ps1 prod` aplica ao subir, depois de um `.\age.ps1 backup`.

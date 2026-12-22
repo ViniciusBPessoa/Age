@@ -357,12 +357,80 @@ as colunas cifradas.
 
 1. ~~Criptografia de dados sensíveis em repouso~~ (rodada 2: conversas e
    anexos; títulos seguem em claro, ver acima).
-2. CSP com *nonce*, eliminando `'unsafe-inline'` em script.
-3. Rate limit *fail-closed* só para o login, com um teto local em
-   memória quando o Redis cair.
+2. ~~CSP com *nonce*~~ (rodada 3).
+3. ~~Teto local em memória no login quando o Redis cair~~ (rodada 3).
 4. Detecção de anomalia no login: muitos e-mails diferentes a partir de
    um mesmo IP.
 5. ~~`npm audit` e `pip-audit` na CI~~ (rodada 2).
 6. Verificação de e-mail, 2FA (TOTP) e tabela `audit_log`: ficaram fora
    da rodada 2 por decisão do dono do projeto.
-7. Rotação da `MASTER_KEY`: o byte de versão do formato já permite.
+7. ~~Rotação da `MASTER_KEY`~~ (rodada 3).
+
+# Rodada 3: o que um usuário, um provedor ou um serviço comprometido alcança
+
+22/12/2026, branch `endurecimento/rodada-3`. Mesmo método: reproduzir numa
+pilha separada (projeto Compose, volumes e segredos próprios), corrigir,
+repetir o ataque e deixar um teste que falha sem a correção.
+
+## Resumo
+
+| # | Achado | Gravidade | Antes | Depois |
+|---|---|---|---|---|
+| 1 | SSRF: `base_url` livre na credencial de LLM | Alta | o worker chamou um endereço interno e entregou o `Bearer` | campo ignorado; nenhum pedido chega |
+| 2 | Token entre serviços com o usuário num cabeçalho solto | Alta | o mesmo token lia as contas A e B; validade de 1 ano aceita | só a conta assinada; os demais, 401 |
+| 3 | Dono das tabelas (ignora o RLS) no ambiente dos serviços | Alta | `MIGRATION_DATABASE_URL` no core-api e no ai-worker | só nos serviços de migration, que terminam |
+| 4 | Stream e cancelamento de turno de outra conta, com o id | Alta | 200 e 202 | 404 |
+| 5 | Reuso de refresh token detectado, mas não punido | Alta | o token vigente seguia valendo (200) | cadeia encerrada (401) |
+| 6 | Prompt injection por web, PDF ou imagem gravando direto | Alta | preferência e registro gravados sem aprovação | viram proposta, só pelo cartão |
+| 7 | Aprovação de plano repetida | Média | 5 pedidos simultâneos, 5 eventos | 1 evento e quatro 409 |
+| 8 | Aprovação de uma versão que a pessoa não viu | Média | aplicava | 409, nada aplicado |
+| 9 | `rrule` que nunca termina | Média | a API parava por 25 s | 422 na hora |
+| 10 | Streams, mensagens e listas sem teto | Média | 40 streams, 12 turnos, 20 mil etiquetas | 10, 3 e 413 |
+| 11 | Login com o Redis parado | Média | sem limite, 8 s por tentativa | bloqueio na 6ª, 0,2 s |
+| 12 | Script inline aceito pela CSP | Média | `'unsafe-inline'` | nonce por pedido |
+| 13 | Chave do provedor em claro no HTTP interno | Média | a chave ia no corpo | vai só o id |
+| 14 | `plan_id` e `list_id` de outra conta aceitos | Média | gravava a referência | 404 |
+| 15 | Corpo cru do provedor na tela, no banco e no log | Média | até 300 caracteres da resposta | mensagem própria |
+| 16 | Texto da pessoa nos logs | Média | 7 linhas com o texto da busca | 0 |
+| 17 | Falhas conhecidas nas imagens de produção | Média | 12 altas nas de Python; 35 altas e 1 crítica na do web | 0 |
+| 18 | Rede plana no Compose | Baixa | tudo alcançava tudo; web com internet | uma rede por conversa |
+| 19 | `/echo` sem login e provedor `mock` em produção | Baixa | existiam | não existem |
+| 20 | `HEAD` no BFF abria o stream do turno | Baixa | conexão presa | 405 |
+| 21 | Portas do dev em todas as interfaces | Baixa | 5432, 8000 e 3000 na rede local | só em 127.0.0.1 |
+
+## Decisões
+
+- **Quem leu conteúdo de fora propõe, não grava.** A regra é do código, no
+  registro de ferramentas, e não do prompt. Nesse turno a aprovação por
+  palavra também é negada. Ferramenta desconhecida é recusada.
+- **Endereço do provedor é do operador.** `INSTANCE_LLM_BASE_URL` é o único
+  que muda. Nenhum cliente HTTP segue redirecionamento.
+- **Uma chave por direção entre os serviços**, derivada da
+  `SERVICE_JWT_SECRET` quando `SERVICE_KEY_*` está vazia: o `.env` antigo
+  continua valendo. Validade máxima de 60 s.
+- **Troca da `MASTER_KEY`** com chave anterior e id da chave no blob.
+  Conferida num banco restaurado: 1.512 segredos regravados, com o mesmo
+  resumo do conteúdo antes e depois. Cinco já não abriam antes e
+  continuam assim.
+- **Custo da CSP com nonce:** as páginas de login deixam de ser geradas no
+  build. Primeiro byte, mediana de 60 pedidos: `/login` 5,5 → 14,1 ms,
+  `/register` 7,9 → 20,0 ms, `/esqueci-senha` 7,2 → 15,1 ms.
+- **`postgres` do dev segue com saída para a internet**: publicar a porta em
+  127.0.0.1 exige uma rede que não seja interna. Em produção, não tem.
+
+## Testes novos
+
+| Arquivo | O que cobre |
+|---|---|
+| `core-api/tests/security/test_autorizacao.py` | toda rota do OpenAPI, atacada com os ids de outra conta; rota nova sem classificação quebra a CI |
+| `core-api/tests/security/test_aprovacao_de_plano.py` | dono, versão vista, corrida e repetição |
+| `core-api/tests/security/test_reuso_de_refresh.py` | a cadeia inteira cai |
+| `core-api/tests/security/test_turnos_simultaneos.py` | teto por conta e clique duplo |
+| `core-api/tests/security/test_credencial_de_llm.py` | catálogo, `base_url`, verificação só com o id |
+| `*/tests/security/test_token_de_servico.py` | emissor, destino, dono e validade |
+| `ai-worker/tests/security/test_conteudo_externo.py` | o que cada ferramenta pode num turno com conteúdo de fora |
+| `core-api/tests/unit/test_limites_da_api.py` | lê o OpenAPI e recusa campo sem tamanho |
+| `core-api/tests/integration/test_rotacao_de_chave.py` | rotação retomável e colunas cobertas |
+| `core-api/tests/test_infra.py` | portas, redes e segredos por serviço |
+| `*/tests/unit/test_logs.py` | log sem texto da pessoa |
+| `web/tests/csp.test.ts`, `web/tests/instalavel.test.ts` | nonce; o que o service worker guarda |

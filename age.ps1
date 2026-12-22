@@ -163,6 +163,7 @@ switch ($Command.ToLower()) {
             @("migrate", "aplica migrations dos dois schemas"),
             @("migration", 'cria migration: .\age.ps1 migration "descrição"'),
             @("test", "suíte completa"),
+            @("check", "lint, tipos e testes dos três serviços"),
             @("lint", "ruff e mypy nos dois serviços + tsc no web"),
             @("fmt", "formata o código"),
             @("gen-types", "OpenAPI -> tipos TypeScript"),
@@ -369,6 +370,18 @@ switch ($Command.ToLower()) {
         Assert-Env
         Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "test-core")
         Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "pytest", "-q")
+    }
+
+    "check" {
+        & $PSCommandPath lint
+        & $PSCommandPath test
+        Push-Location "services/web"
+        try {
+            & npm test
+            if ($LASTEXITCODE -ne 0) { throw "testes do web falharam (exit $LASTEXITCODE)" }
+        }
+        finally { Pop-Location }
+        Write-Host "tudo certo" -ForegroundColor Green
     }
 
     "lint" {

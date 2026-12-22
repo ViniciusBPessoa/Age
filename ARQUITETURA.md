@@ -302,6 +302,7 @@ age/
 │       │   ├── chat/             # a tela, um hook por assunto e as peças
 │       │   ├── calendar/         # idem, para a agenda
 │       │   ├── calendar-timeline/  # encapsula a lib (§2.4)
+│       │   ├── busca/            # a paleta do Ctrl+K e as ações dela
 │       │   ├── plan-review/  settings/  tasks/ …
 │       │   └── ui/               # primitivas (DESIGN.md)
 │       ├── lib/                  # api-client, sse, tipos com nome de gente
@@ -2367,6 +2368,8 @@ GET    /api/calendar/connections/{id}/calendars
 PATCH  /api/calendar/selections/{id}
 POST   /api/calendar/connections/{id}/sync
 GET    /api/calendar/events?start&end&calendar_ids
+GET    /api/calendar/events/search?q&limit         # pelo título, em qualquer data
+GET    /api/calendar/workload?start&end            # horas ocupadas por dia
 PATCH  /api/calendar/events/{id}/flexibility
 
 # Conversa  (§6.2)
@@ -2587,6 +2590,10 @@ Caminhos diretos, todos de ação própria:
 
 **Cor por categoria.** `local_events.color` (migration 0015) guarda um dos onze nomes de `EVENT_COLORS`, nunca hex: o tema claro e o escuro pintam o mesmo nome com tons diferentes. O CHECK no banco é a segunda barreira, depois do `Literal` da rota.
 
+**Criar por frase.** "dentista qui 15h" preenche o dia e a hora no formulário e na paleta de busca. Quem lê é `lib/frase.ts`, no navegador, sem LLM. É interpretação do que foi digitado, como um seletor de data, e não cálculo de agenda (§9.5): o formulário mostra o que entendeu antes de salvar, dá para recusar, e um campo mexido à mão nunca é trocado. Na dúvida a palavra fica no título.
+
+**Buscar e pedir.** A paleta (`components/busca`, Ctrl+K ou a lupa no celular) procura compromisso, tarefa e conversa e executa ações. Ela leva à tela com um pedido no endereço (`/calendar?evento=…`, `/tasks?nova=1`, `/chat?roteiro=semana`); a tela atende uma vez e limpa o endereço (`lib/pedido.ts`). Nenhum pedido grava nem envia nada sozinho: "Planejar a semana" só deixa o roteiro escrito no campo.
+
 **O que estava invisível, e por quê.** Três defeitos do mesmo tipo foram corrigidos juntos, todos com a forma "a tela mostra um estado e a verdade é outra":
 
 - proposta pendente em **outra** conversa não aparecia em lugar nenhum (`propostas-pendentes.tsx`);
@@ -2793,6 +2800,12 @@ O "apagar todo o histórico" exige digitar uma frase de confirmação — é a �
 ### 8.2 Acessibilidade e idioma
 
 Navegação completa por teclado, foco visível, ARIA nos cartões de diff e no streaming (`aria-live="polite"`), contraste AA, respeito a `prefers-reduced-motion`. Interface em pt-BR, com i18n preparado desde o início (nenhuma string fixa no componente).
+
+`npm run acessibilidade` passa o axe em 20 telas com dados, nos dois temas e em 390 e 1440 px. Roda na CI, com o sistema no ar, e qualquer violação reprova.
+
+### 8.3 Instalado no celular
+
+`public/manifest.webmanifest` e `public/sw.js`. O service worker guarda **uma** página, `offline.html`, igual para todo mundo. `/api`, as telas e os anexos nunca vão para o cache: agenda velha mostrada como atual é pior que "sem internet", e o que não é guardado não fica no aparelho depois do sair. Um teste roda o `sw.js` e confere o que sobrou no cache.
 
 ---
 

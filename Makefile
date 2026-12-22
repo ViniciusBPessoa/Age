@@ -7,7 +7,7 @@ COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 PY_SERVICES := core-api ai-worker
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down logs ps migrate migration gen-types test \
+.PHONY: help env up down logs ps migrate migration gen-types test check \
         test-contract lint fmt shell-db shell-redis reset smoke
 
 help: ## Lista os comandos
@@ -70,6 +70,9 @@ test: ## Suíte completa
 test-contract: ## Só as suítes de contrato das portas (§10.1)
 	$(COMPOSE) run --rm -T test-core pytest -q tests/contract
 	$(COMPOSE) exec -T ai-worker pytest -q tests/contract
+
+check: lint test ## Lint, tipos e testes dos três serviços
+	cd services/web && npm test
 
 lint: ## Ruff, mypy e tsc
 	$(COMPOSE) exec -T core-api ruff check .
