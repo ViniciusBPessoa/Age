@@ -33,6 +33,7 @@ const ROTAS = [
   ["tarefas", "/tasks"],
   ["estudo", "/study"],
   ["rotinas", "/routines"],
+  ["relatorio", "/report"],
   ["config", "/settings"],
 ];
 
@@ -92,8 +93,9 @@ mkdirSync(SAIDA, { recursive: true });
 const navegador = await chromium.launch();
 for (const tema of ["dark", "light"]) {
   await capturar(navegador, tema, 1440, "");
+  await capturar(navegador, tema, 768, "-tablet");
+  await capturar(navegador, tema, 390, "-celular");
 }
-await capturar(navegador, "dark", 390, "-celular");
 await navegador.close();
 
 console.log(`telas em ${SAIDA}/`);
