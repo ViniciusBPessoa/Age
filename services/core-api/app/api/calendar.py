@@ -21,13 +21,13 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import text
 
 from app.adapters.calendar.local import LocalCalendar
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Id, Instante
 from app.domain.scheduler import find_free_slots, summarize_workload
 from app.ports.calendar import Event, Flexibility
+from app.repositories.calendar import definir_flexibilidade
 from app.services.calendar_access import (
     classify_flexibility,
     load_policy,
@@ -271,53 +271,17 @@ async def set_flexibility(
     timeline (§8.1).
     """
 
-    row = (
-        await db.execute(
-            text(
-                """
-                UPDATE core.local_events
-                SET flexibility = :flex,
-                    flexibility_source = 'definido pelo usuário',
-                    version = version + 1, updated_at = now()
-                WHERE id = :eid AND user_id = :uid AND deleted_at IS NULL
-                RETURNING id, local_calendar_id, title, start_at, end_at,
-                          all_day, description, location, recurrence,
-                          flexibility, created_by_age, version
-                """
-            ),
-            {"eid": event_id, "uid": str(user.id), "flex": body.flexibility},
-        )
-    ).first()
-
+    row = await definir_flexibilidade(db, user.id, event_id, body.flexibility)
     if row is None:
-        # Evento externo: a flexibilidade vive na sombra (§6.3).
-        shadow = (
-            await db.execute(
-                text(
-                    """
-                    UPDATE core.events_shadow
-                    SET flexibility = :flex,
-                        flexibility_source = 'definido pelo usuário'
-                    WHERE external_event_id = :eid AND user_id = :uid
-                    RETURNING external_event_id, external_calendar_id, title,
-                              start_at, end_at, all_day, NULL, location,
-                              recurrence, flexibility, created_by_age, etag
-                    """
-                ),
-                {"eid": event_id, "uid": str(user.id), "flex": body.flexibility},
-            )
-        ).first()
-        if shadow is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={
-                    "error": {
-                        "code": "event_not_found",
-                        "message": "Evento não encontrado.",
-                    }
-                },
-            )
-        row = shadow
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "event_not_found",
+                    "message": "Evento não encontrado.",
+                }
+            },
+        )
 
     return EventOut(
         id=str(row[0]),
