@@ -51,8 +51,8 @@ O que funciona, ponta a ponta, contra containers reais:
   instalação no celular.
 
 Validado: **290 verificações de smoke** (22 + 35 + 27 + 30 + 38 + 56 +
-82) contra containers reais, **1207 testes** no backend (805 no core-api,
-402 no ai-worker) e **550** no front. Lint limpo nos três serviços, `tsc --noEmit` e
+82) contra containers reais, **1256 testes** no backend (851 no core-api,
+405 no ai-worker) e **552** no front. Lint limpo nos três serviços, `tsc --noEmit` e
 `prettier --check` sem erros, `next build` passando.
 
 Abra <http://localhost:3000> (desenvolvimento, `.\age.ps1 up`) ou

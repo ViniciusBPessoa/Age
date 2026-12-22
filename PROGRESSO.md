@@ -1289,8 +1289,8 @@ testes de componente terem passado de 10 para 29.
 ## Estado atual
 
 **Os sete marcos estão concluídos e validados**: 290 verificações de
-smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1207
-testes no backend (805 no core-api, 402 no ai-worker) e 550 no front,
+smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1256
+testes no backend (851 no core-api, 405 no ai-worker) e 552 no front,
 lint limpo nos três serviços, `tsc --noEmit` e `prettier --check` sem
 erros, e `next build` passando.
 
