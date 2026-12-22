@@ -12,13 +12,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from age_contracts.logs import descreve
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import text
 
-from app.adapters.calendar.local import LocalCalendar
-from app.adapters.tasks.local import LocalTasks
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Instante
 from app.domain.plan_executor import (
@@ -27,19 +23,13 @@ from app.domain.plan_executor import (
 )
 from app.domain.registro import Registro
 from app.ports.tasks import Task
+from app.services import plans
 from app.services.aprovacao import (
     PlanoJaDecidido,
     PlanoNaoEncontrado,
     PropostaMudou,
     aprovar_plano,
 )
-from app.services.plan_store import (
-    _payload_from_json,
-    load_plan,
-    mark_rejected,
-    promote_drafts,
-)
-from app.services.registros import Registros
 
 log = logging.getLogger("core-api.plans")
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -131,44 +121,15 @@ async def list_plans(
     ),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> list[PlanOut]:
-    # Promove rascunhos do worker antes de listar (§2.3.2).
-    await promote_drafts(db, user.id)
-
-    clause = ""
-    if status_filter == "proposed":
-        clause = "AND status = 'proposed'"
-    elif status_filter == "applied":
-        clause = "AND status IN ('applied','partially_applied')"
-
-    rows = await db.execute(
-        text(
-            f"""
-            SELECT id FROM core.plans
-            WHERE user_id = :uid {clause}
-            ORDER BY created_at DESC
-            LIMIT :lim
-            """
-        ),
-        {"uid": str(user.id), "lim": limit},
-    )
-
-    out = []
-    for row in rows.all():
-        plan = await load_plan(db, user.id, row[0])
-        if plan is not None:
-            out.append(_to_out(plan))
-    return out
+    achados = await plans.listar(db, user.id, filtro=status_filter, limite=limit)
+    return [_to_out(plan) for plan in achados]
 
 
 @router.get("/{plan_id}")
 async def get_plan(
     plan_id: UUID, user: CurrentUser, db: DbSession
 ) -> PlanOut:
-    await promote_drafts(db, user.id)
-    plan = await load_plan(db, user.id, plan_id)
-    if plan is None:
-        raise _not_found()
-    return _to_out(plan)
+    return _to_out(await plans.abrir(db, user.id, plan_id))
 
 
 @router.post("/{plan_id}/apply")
@@ -177,9 +138,7 @@ async def apply(
 ) -> ApplyOut:
     """Aplica o plano. É o único caminho que escreve na agenda."""
     if body.item_ids is not None and not body.item_ids:
-        if await load_plan(db, user.id, plan_id) is None:
-            raise _not_found()
-        await mark_rejected(db, user.id, plan_id)
+        await plans.rejeitar(db, user.id, plan_id)
         return ApplyOut(
             status="rejected",
             applied_count=0,
@@ -245,10 +204,7 @@ async def apply(
 
 @router.post("/{plan_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
 async def reject(plan_id: UUID, user: CurrentUser, db: DbSession) -> None:
-    plan = await load_plan(db, user.id, plan_id)
-    if plan is None:
-        raise _not_found()
-    await mark_rejected(db, user.id, plan_id)
+    await plans.rejeitar(db, user.id, plan_id)
 
 
 class ItemRescheduleIn(BaseModel):
@@ -262,120 +218,16 @@ class ItemRescheduleIn(BaseModel):
 async def discard_item(
     item_id: UUID, user: CurrentUser, db: DbSession
 ) -> None:
-    """Descarta UM item proposto, sem mexer nos outros do mesmo plano.
-
-    Existe por um relato direto: "está lá como proposta, não posso mais
-    alterar, não posso mais editar". O `reject` do plano inteiro já
-    existia, mas quem recebeu 18 blocos de estudo e quer tirar 3 não
-    tinha como — era tudo ou nada.
-
-    Só toca item `pending`: aplicado já virou evento na agenda, e
-    apagar de lá é operação de agenda, não de plano (§5.8).
-    """
-    row = await db.execute(
-        text(
-            """
-            UPDATE core.plan_items SET status = 'rejected'
-            WHERE id = :iid AND user_id = :uid AND status = 'pending'
-            RETURNING plan_id
-            """
-        ),
-        {"iid": str(item_id), "uid": str(user.id)},
-    )
-    plan_id = row.scalar_one_or_none()
-    if plan_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "item_not_found",
-                    "message": "Item não encontrado ou já decidido.",
-                }
-            },
-        )
-
-    # Plano sem nenhum item pendente não deve continuar `proposed`:
-    # ficaria para sempre na lista de pendências e no contador da
-    # agenda, pedindo uma aprovação que não tem mais o que aprovar.
-    restantes = await db.execute(
-        text(
-            "SELECT count(*) FROM core.plan_items "
-            "WHERE plan_id = :pid AND user_id = :uid AND status = 'pending'"
-        ),
-        {"pid": str(plan_id), "uid": str(user.id)},
-    )
-    if restantes.scalar_one() == 0:
-        await db.execute(
-            text(
-                "UPDATE core.plans SET status = 'rejected' "
-                "WHERE id = :pid AND user_id = :uid AND status = 'proposed'"
-            ),
-            {"pid": str(plan_id), "uid": str(user.id)},
-        )
+    """Descarta UM item proposto, sem mexer nos outros do mesmo plano."""
+    await plans.descartar_item(db, user.id, item_id)
 
 
 @router.patch("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def reschedule_item(
     item_id: UUID, body: ItemRescheduleIn, user: CurrentUser, db: DbSession
 ) -> None:
-    """Muda o horário de um item proposto antes de aprová-lo.
-
-    O par natural do descarte: "esse bloco serve, mas não às 8h15".
-    Sem isto a única saída é rejeitar e pedir tudo de novo ao modelo,
-    gastando um turno para mover meia hora.
-
-    Edita só `start` e `end` do payload. Título e calendário saem do
-    que foi proposto: o que esta rota resolve é horário, e abrir o
-    payload inteiro à edição transformaria aprovação em formulário.
-    """
-    if body.end <= body.start:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": {
-                    "code": "invalid_window",
-                    "message": "O fim precisa vir depois do início.",
-                }
-            },
-        )
-
-    row = await db.execute(
-        text(
-            """
-            UPDATE core.plan_items
-            -- `CAST(... AS text)` e não `:start::text`: o `::` do cast
-            -- colide com o marcador de parâmetro do SQLAlchemy, e o
-            -- Postgres recebe a query com um `:` solto.
-            SET after = jsonb_set(
-                    jsonb_set(
-                        CAST(after AS jsonb), '{start}',
-                        to_jsonb(CAST(:start AS text))
-                    ),
-                    '{end}', to_jsonb(CAST(:end AS text))
-                )
-            WHERE id = :iid AND user_id = :uid
-              AND status = 'pending' AND target = 'event'
-              AND after IS NOT NULL
-            RETURNING id
-            """
-        ),
-        {
-            "iid": str(item_id),
-            "uid": str(user.id),
-            "start": body.start.isoformat(),
-            "end": body.end.isoformat(),
-        },
-    )
-    if row.scalar_one_or_none() is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "item_not_found",
-                    "message": "Item não encontrado ou já decidido.",
-                }
-            },
-        )
+    """Muda o horário de um item proposto antes de aprová-lo."""
+    await plans.remarcar_item(db, user.id, item_id, body.start, body.end)
 
 
 @router.post("/{plan_id}/undo")
@@ -386,114 +238,18 @@ async def undo(plan_id: UUID, user: CurrentUser, db: DbSession) -> dict:
     que movemos, recriar o que deletamos. Fingir atomicidade seria
     mentira, então o que não deu é reportado.
     """
-    rows = await db.execute(
-        text(
-            """
-            SELECT item_id, op, snapshot, applied_ref, target
-            FROM core.plan_undo_log
-            WHERE plan_id = :pid AND user_id = :uid AND undone_at IS NULL
-            ORDER BY created_at DESC
-            -- Dois cliques em desfazer: o segundo espera e não acha nada,
-            -- em vez de apagar o que o primeiro acabou de restaurar.
-            FOR UPDATE
-            """
-        ),
-        {"pid": str(plan_id), "uid": str(user.id)},
-    )
-    records = rows.all()
-    if not records:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "nothing_to_undo",
-                    "message": "Não há nada para desfazer neste plano.",
-                }
-            },
-        )
+    feito = await plans.desfazer_plano(db, user.id, plan_id)
 
-    provider = LocalCalendar(db=db, user_id=user.id)
-    tasks = LocalTasks(db=db, user_id=user.id)
-    undone = 0
-    problems: list[str] = []
-
-    for _item_id, op, snapshot, applied_ref, target in records:
-        # SAVEPOINT por item. Sem isto, a primeira exceção aborta a
-        # transação inteira e todos os itens seguintes falham com
-        # `current transaction is aborted` — o try/except por item não
-        # funciona no Postgres sem savepoint.
-        #
-        # Importa porque a reversão é compensatória (§5.8): desfazer 3
-        # de 4 é melhor que desfazer nenhum, e o usuário precisa saber
-        # exatamente o que sobrou.
-        try:
-            async with db.begin_nested():
-                if target == "record":
-                    registro = _payload_from_json(snapshot)
-                    if isinstance(registro, Registro):
-                        await Registros(db, user.id).desfazer(registro)
-                elif target == "task":
-                    await _undo_task(tasks, op, snapshot, applied_ref)
-                elif op == "CREATE" and applied_ref:
-                    await provider.delete_event("", applied_ref)
-                elif op in ("MOVE", "UPDATE") and snapshot:
-                    await provider.restore_from_snapshot(snapshot)
-                elif op == "DELETE" and applied_ref:
-                    await provider.restore_event(applied_ref)
-            undone += 1
-        except Exception as exc:  # noqa: BLE001
-            title = (snapshot or {}).get("title", applied_ref or "item")
-            log.warning("falha ao desfazer %s: %s", op, descreve(exc))
-            problems.append(f"'{title}' não pôde ser revertido")
-
-    # Os vínculos criados pelo plano saem junto: um par desfeito não
-    # deve continuar afirmando que a tarefa tem tempo reservado.
-    try:
-        from app.services.task_store import remove_links_for_plan
-
-        await remove_links_for_plan(db, user.id, plan_id)
-    except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível remover vínculos do plano: %s", descreve(exc))
-
-    await db.execute(
-        text(
-            """
-            UPDATE core.plan_undo_log SET undone_at = now()
-            WHERE plan_id = :pid AND user_id = :uid AND undone_at IS NULL
-            """
-        ),
-        {"pid": str(plan_id), "uid": str(user.id)},
-    )
-
-    message = f"Desfiz {undone} de {len(records)} mudanças."
-    if problems:
-        message += " Não consegui desfazer: " + "; ".join(problems)
+    message = f"Desfiz {feito.feitos} de {feito.total} mudanças."
+    if feito.problemas:
+        message += " Não consegui desfazer: " + "; ".join(feito.problemas)
 
     return {
-        "undone_count": undone,
-        "total": len(records),
-        "problems": problems,
+        "undone_count": feito.feitos,
+        "total": feito.total,
+        "problems": feito.problemas,
         "message": message,
     }
-
-
-async def _undo_task(tasks, op: str, snapshot: dict | None, ref: str | None):
-    """Reversão compensatória na porta de tarefa (§5.8).
-
-    `COMPLETE` é o caso que merece atenção: desfazer significa REABRIR,
-    e uma tarefa marcada como feita por engano desaparece da lista sem
-    a pessoa saber. É a reversão que mais importa funcionar.
-    """
-    if op == "CREATE" and ref:
-        await tasks.delete_task("", ref)
-    elif op == "DELETE" and ref:
-        await tasks.restore_task(ref)
-    elif op == "COMPLETE" and ref:
-        await tasks.reopen_task((snapshot or {}).get("list_id", ""), ref)
-    elif op in ("MOVE", "UPDATE") and snapshot:
-        from app.services.plan_store import _task_from_json
-
-        await tasks.update_task(_task_from_json(snapshot))
 
 
 # ---------------------------------------------------------------

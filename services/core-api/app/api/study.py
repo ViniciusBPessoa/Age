@@ -21,8 +21,8 @@ from pydantic import BaseModel, Field
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Instante, JsonPequeno
 from app.domain.planner import Topic, build_study_plan, describe_shortfall
+from app.repositories.plans import load_plan
 from app.services.calendar_access import MAX_WINDOW, load_policy, read_busy
-from app.services.plan_store import load_plan
 from app.services.study_store import (
     learned_preferences,
     link_sessions_to_events,

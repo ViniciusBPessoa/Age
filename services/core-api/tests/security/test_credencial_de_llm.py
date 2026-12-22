@@ -63,7 +63,7 @@ async def test_provedor_fora_do_catalogo_e_recusado(provedor) -> None:
 
 async def test_chave_mock_antiga_nao_vale_em_producao(monkeypatch) -> None:
     """Salva no dev, some da conta quando o ambiente é produção."""
-    from app.api import llm as rota
+    from app.services import llm as rota
 
     async with _cliente() as c:
         auth = await _conta(c)
@@ -87,9 +87,9 @@ async def test_verificar_nao_manda_a_chave_pela_rede(monkeypatch) -> None:
     """Só o id sai do core-api, e o worker só acha a credencial do dono."""
     import httpx
 
-    from app.api import llm as rota
     from app.core.config import get_settings
     from app.core.security import create_service_token
+    from app.services import llm as rota
 
     enviados: list = []
     original = rota._worker_call

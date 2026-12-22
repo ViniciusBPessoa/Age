@@ -18,15 +18,12 @@ Ou seja, não é campo novo. É um campo existente que caía no chão no
 
 from __future__ import annotations
 
-from app.services.plan_store import (
-    _build_task_item,
-    _task_from_json,
-    _task_json,
-)
+from app.domain.plan_draft import build_task_item
+from app.repositories.plans import _task_json, task_from_json
 
 
 def _cria(payload: dict):
-    return _build_task_item(
+    return build_task_item(
         op="CREATE",
         reason="motivo",
         payload={"title": "Definir e chamar funções", **payload},
@@ -61,7 +58,7 @@ class TestTemaChega:
         """
         item = _cria({"labels": ["TCC"]})
 
-        voltou = _task_from_json(_task_json(item.after))
+        voltou = task_from_json(_task_json(item.after))
 
         assert voltou.labels == ("TCC",)
 

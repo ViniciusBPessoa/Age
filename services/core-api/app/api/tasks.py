@@ -556,7 +556,7 @@ async def schedule_task(
     policy = await load_policy(db, user.id)
     local_start = body.start.astimezone(ZoneInfo(policy.timezone))
 
-    # Os dois itens do par, no formato que `_build_item` consome. O
+    # Os dois itens do par, no formato que `build_item` consome. O
     # `links` cruzado é o que faz a revisão tratá-los como unidade e o
     # executor revertê-los junto (§5.7.1).
     event_draft_id = "ui-event"

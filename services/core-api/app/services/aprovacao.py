@@ -26,7 +26,7 @@ from app.adapters.calendar.local import LocalCalendar
 from app.adapters.tasks.local import LocalTasks
 from app.domain.plan_diff import ItemStatus, Plan, PlanStatus, Target
 from app.domain.plan_executor import ExecutionResult, apply_plan
-from app.services.plan_store import load_plan, mark_applied, record_undo_log
+from app.repositories.plans import load_plan, mark_applied, record_undo_log
 from app.services.registros import Registros
 from app.services.study_store import link_sessions_to_events
 from app.services.task_store import LOCAL_EVENTS, LOCAL_TASKS, create_link

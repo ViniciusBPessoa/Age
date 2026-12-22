@@ -305,7 +305,7 @@ async def _aplicar(factory, user_id: uuid.UUID, turn_id: uuid.UUID):
     from app.adapters.calendar.local import LocalCalendar
     from app.adapters.tasks.local import LocalTasks
     from app.domain.plan_executor import apply_plan
-    from app.services.plan_store import load_plan
+    from app.repositories.plans import load_plan
 
     async with factory(user_id) as s:
         plano = await load_plan(s, user_id, plan_id)
@@ -723,7 +723,7 @@ class TestAJanelaQueNaoAlcanca:
             assert ids, "o plano inteiro sumiu"
 
             async with db(user_id) as s:
-                from app.services.plan_store import load_plan
+                from app.repositories.plans import load_plan
 
                 plano = await load_plan(s, user_id, ids[0])
 

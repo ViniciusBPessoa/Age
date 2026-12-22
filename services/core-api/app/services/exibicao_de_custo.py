@@ -27,10 +27,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.repositories.preferences import quer_ver_custo
 
 
 async def mostrar_custo(db: AsyncSession, user_id: UUID) -> bool:
@@ -38,15 +38,7 @@ async def mostrar_custo(db: AsyncSession, user_id: UUID) -> bool:
     if not get_settings().cost_display_enabled:
         return False
 
-    valor = (
-        await db.execute(
-            text(
-                "SELECT show_cost_usd FROM core.user_preferences "
-                "WHERE user_id = :uid"
-            ),
-            {"uid": str(user_id)},
-        )
-    ).scalar_one_or_none()
+    valor = await quer_ver_custo(db, user_id)
 
     # Conta sem linha em `user_preferences` é caso normal (as
     # preferências nascem no primeiro save), e o default da coluna é

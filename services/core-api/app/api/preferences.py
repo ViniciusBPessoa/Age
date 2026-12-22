@@ -7,17 +7,14 @@ onboarding precisa gravar fuso e destino padrão.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import JsonPequeno, MapaPequeno
-from app.models import UserPreferences
-from app.services.exibicao_de_custo import mostrar_custo
+from app.services import preferences
 
 router = APIRouter(prefix="/preferences", tags=["preferences"])
 
@@ -40,7 +37,7 @@ class PreferencesOut(BaseModel):
     private_mode: bool
     # Já com o teto da instância aplicado: o front lê isto como "mostro
     # dinheiro?" e não precisa conhecer as duas camadas. Por isso NÃO
-    # vem do `model_validate` direto — ver `get_preferences`.
+    # vem do `model_validate` direto — ver `services/preferences.py`.
     show_cost_usd: bool
 
 
@@ -62,56 +59,19 @@ class PreferencesIn(BaseModel):
     show_cost_usd: bool | None = None
 
 
-async def _load(db: DbSession, user: CurrentUser) -> UserPreferences:
-    row = (
-        await db.execute(
-            select(UserPreferences).where(UserPreferences.user_id == user.id)
-        )
-    ).scalar_one_or_none()
-
-    if row is None:
-        # Conta criada antes desta tabela existir, ou criada por caminho
-        # que não passou pelo registro. Cria com os defaults.
-        row = UserPreferences(user_id=user.id)
-        db.add(row)
-        await db.flush()
-    return row
-
-
-async def _saida(db: DbSession, user: CurrentUser, row: UserPreferences):
-    """Monta a resposta com o teto da instância já aplicado.
-
-    `show_cost_usd` sai daqui como a resposta FINAL de "mostro
-    dinheiro?", e não como o valor cru da coluna: com
-    `cost_display_enabled` desligado, uma conta com a preferência
-    ligada veria `true` e o front mostraria o custo que o operador
-    acabou de esconder.
-
-    Quem decide é `mostrar_custo`, a mesma função que a rota de uso
-    chama — uma pergunta, uma resposta, um lugar.
-    """
+def _saida(row, mostra_custo: bool) -> PreferencesOut:
     out = PreferencesOut.model_validate(row, from_attributes=True)
-    return out.model_copy(update={"show_cost_usd": await mostrar_custo(db, user.id)})
+    return out.model_copy(update={"show_cost_usd": mostra_custo})
 
 
 @router.get("")
 async def get_preferences(user: CurrentUser, db: DbSession) -> PreferencesOut:
-    row = await _load(db, user)
-    return await _saida(db, user, row)
+    return _saida(*await preferences.ler(db, user.id))
 
 
 @router.put("")
 async def update_preferences(
     body: PreferencesIn, user: CurrentUser, db: DbSession
 ) -> PreferencesOut:
-    await _load(db, user)
-    values = body.model_dump(exclude_none=True)
-    if values:
-        values["updated_at"] = datetime.now(UTC)
-        await db.execute(
-            update(UserPreferences)
-            .where(UserPreferences.user_id == user.id)
-            .values(**values)
-        )
-    row = await _load(db, user)
-    return await _saida(db, user, row)
+    campos = body.model_dump(exclude_none=True)
+    return _saida(*await preferences.alterar(db, user.id, campos))
