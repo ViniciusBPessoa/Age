@@ -11,7 +11,7 @@ import json
 import os
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -604,3 +604,30 @@ async def test_trocar_a_senha_pelo_link_revoga_o_token(ana) -> None:
     assert pedido is not None
     await reset_password(pedido.token, SENHA + "nova")
     assert await _recusado(ana, ana.pomo)
+
+
+async def test_tarefa_atrasada_vem_com_o_dia_de_hoje(ana) -> None:
+    hoje = datetime.now(UTC)
+    tres_dias = hoje - timedelta(days=3)
+
+    async def cria(titulo: str, **prazo) -> str:
+        r = await ana.c.post(
+            f"{V1}/tasks", headers=ana.auth, json={"title": titulo, **prazo}
+        )
+        assert r.status_code < 300, r.text
+        return r.json()["id"]
+
+    atrasada = await cria("Atrasada", due_at=tres_dias.isoformat())
+    await cria("Sem prazo")
+    periodo = {
+        "inicio": (hoje - timedelta(hours=1)).isoformat(),
+        "fim": (hoje + timedelta(hours=1)).isoformat(),
+    }
+    (item,) = await ana.itens(**periodo)
+    assert (item["id"], item["tipo"], item["concluido"]) == (atrasada, "tarefa", False)
+    assert datetime.fromisoformat(item["prazo"]) == tres_dias
+    # Outro dia não a repete.
+    assert atrasada not in {i["id"] for i in await ana.itens()}
+
+    assert (await ana.conclui("tarefa", atrasada)).status_code == 200
+    assert await ana.itens(**periodo) == []

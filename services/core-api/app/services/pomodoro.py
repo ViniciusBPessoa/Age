@@ -7,7 +7,7 @@ como a edição na grade (§8.0), e por isso não vira proposta.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -19,11 +19,10 @@ from app.core.security import hash_token, new_opaque_token
 from app.domain.pomodoro import (
     Item,
     TipoDeItem,
+    entra_no_dia,
     minutos_reais,
     montar_itens,
-    prazo_de,
 )
-from app.ports.tasks import Task
 from app.repositories import pomodoro as repo
 from app.repositories.study import mark_session
 from app.repositories.tasks import LOCAL_TASKS, read_tasks, resolve_events
@@ -100,7 +99,12 @@ class Dia:
 
 
 async def itens(
-    db: AsyncSession, user_id: UUID, inicio: datetime, fim: datetime
+    db: AsyncSession,
+    user_id: UUID,
+    inicio: datetime,
+    fim: datetime,
+    *,
+    agora: datetime | None = None,
 ) -> Dia:
     if fim <= inicio:
         raise PedidoInvalido("invalid_window", "O fim precisa vir depois do início.")
@@ -109,6 +113,7 @@ async def itens(
 
     fuso = (await load_policy(db, user_id)).timezone
     tz = ZoneInfo(fuso)
+    agora = agora or datetime.now(UTC)
     eventos = await read_events(db, user_id, inicio, fim)
     sessoes = await repo.sessoes(
         db, user_id, inicio, fim, [e.id for e in eventos if e.id]
@@ -122,20 +127,13 @@ async def itens(
             due_before=fim.astimezone(tz).date(),
         )
         # A de um provedor externo não dá para concluir daqui.
-        if t.ref_kind == LOCAL_TASKS and _vence_no_periodo(t.task, inicio, fim, tz)
+        if t.ref_kind == LOCAL_TASKS and entra_no_dia(t.task, inicio, fim, agora, tz)
     ]
     return Dia(
         usuario=await repo.titular(db, user_id),
         fuso=fuso,
         itens=montar_itens(eventos, sessoes, tarefas, tz),
     )
-
-
-def _vence_no_periodo(
-    tarefa: Task, inicio: datetime, fim: datetime, tz: ZoneInfo
-) -> bool:
-    prazo = prazo_de(tarefa, tz)
-    return prazo is not None and inicio <= prazo < fim
 
 
 async def registrar_foco(

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -147,6 +147,24 @@ def prazo_de(tarefa: Task, tz: ZoneInfo) -> datetime | None:
     if tarefa.due_date is not None:
         return datetime.combine(tarefa.due_date, time(23, 59, 59), tzinfo=tz)
     return None
+
+
+def entra_no_dia(
+    tarefa: Task, inicio: datetime, fim: datetime, agora: datetime, tz: ZoneInfo
+) -> bool:
+    """Vence no período. Se ele inclui hoje, também a atrasada em aberto.
+
+    Ela continua esperando ser feita, e é hoje que dá para fazer. Olhar a
+    semana passada ou a que vem não a repete.
+    """
+    prazo = prazo_de(tarefa, tz)
+    if prazo is None:
+        return False
+    if inicio <= prazo < fim:
+        return True
+    hoje = datetime.combine(agora.astimezone(tz).date(), time(), tzinfo=tz)
+    inclui_hoje = inicio < hoje + timedelta(days=1) and fim > hoje
+    return inclui_hoje and prazo < agora and not tarefa.is_done
 
 
 def _minutos(inicio: datetime, fim: datetime) -> int:

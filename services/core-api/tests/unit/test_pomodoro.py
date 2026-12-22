@@ -8,9 +8,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.domain.pomodoro import Sessao, TipoDeItem, minutos_reais, montar_itens
+from app.domain.pomodoro import (
+    Sessao,
+    TipoDeItem,
+    entra_no_dia,
+    minutos_reais,
+    montar_itens,
+)
 from app.ports.calendar import Event
-from app.ports.tasks import Task
+from app.ports.tasks import Task, TaskStatus
 
 SP = ZoneInfo("America/Sao_Paulo")
 DUAS = datetime(2027, 1, 15, 17, tzinfo=UTC)  # 14h em São Paulo
@@ -103,3 +109,52 @@ def test_o_que_nao_se_aplica_vem_vazio() -> None:
 )
 def test_vale_o_maior_e_nunca_a_soma(focos, informado, minutos) -> None:
     assert minutos_reais(focos, informado) == minutos
+
+
+# Agora é 15/01 às 14h em São Paulo.
+@pytest.mark.parametrize(
+    ("prazo", "dias", "entra"),
+    [
+        ("ontem", (0, 1), True),
+        ("mês passado", (0, 1), True),
+        ("ontem", (-3, 4), True),  # a semana em volta também tem o hoje
+        ("ontem", (1, 2), False),  # só amanhã
+        ("mês passado", (-3, 0), False),  # só dias que já foram
+        ("hoje", (0, 1), True),
+        ("hoje", (1, 2), False),
+        ("nenhum", (0, 1), False),
+    ],
+)
+def test_atrasada_entra_quando_o_periodo_tem_hoje(prazo, dias, entra) -> None:
+    hoje = date(2027, 1, 15)
+    quando = {
+        "ontem": hoje - timedelta(days=1),
+        "mês passado": date(2026, 12, 10),
+        "hoje": hoje,
+        "nenhum": None,
+    }[prazo]
+    tarefa = Task(id="t", list_id="l", title="Lista 3", due_date=quando)
+    zero = datetime(2027, 1, 15, tzinfo=SP)
+    de, ate = (zero + timedelta(days=d) for d in dias)
+    assert entra_no_dia(tarefa, de, ate, DUAS, SP) is entra
+
+
+def test_atrasada_concluida_nao_volta() -> None:
+    zero = datetime(2027, 1, 15, tzinfo=SP)
+    feita = Task(
+        id="t",
+        list_id="l",
+        title="Lista 3",
+        due_date=date(2027, 1, 14),
+        status=TaskStatus.DONE,
+        completed_at=DUAS,
+    )
+    assert not entra_no_dia(feita, zero, zero + timedelta(days=1), DUAS, SP)
+
+
+def test_venceu_hoje_antes_do_periodo_pedido() -> None:
+    """O aplicativo pede de agora em diante, e ela venceu de manhã."""
+    manha = Task(
+        id="t", list_id="l", title="Lista 3", due_at=DUAS - timedelta(hours=4)
+    )
+    assert entra_no_dia(manha, DUAS, DUAS + timedelta(hours=6), DUAS, SP)
