@@ -17,8 +17,8 @@
 # - `ENVIRONMENT: production`: fecha `/docs` e `/openapi.json` e liga o
 #   `Secure` do cookie de refresh. O modo prod anterior rodava com
 #   `development` e deixava os dois abertos.
-# - Postgres e Redis só na rede `data`, que é `internal`: sem rota para
-#   fora, nem de saída.
+# - Cada serviço só está nas redes de que precisa (fim do arquivo).
+#   Postgres, Redis e o web não têm rota para fora, nem de saída.
 # - Containers sem capabilities, sem escalada (`no-new-privileges`) e,
 #   onde o processo não precisa escrever, com raiz somente leitura.
 #
@@ -78,7 +78,7 @@ services:
       - caddyconfig:/config
     depends_on:
       web: { condition: service_started }
-    networks: [public]
+    networks: [entrada, borda]
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
     # Escutar em 80/443 dentro do container é porta privilegiada.
@@ -104,7 +104,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U age_super -d age"]
       <<: *health
-    networks: [data]
+    networks: [banco]
     # Sem `cap_drop`/`read_only`: o entrypoint troca de usuário e ajusta
     # dono de diretório na primeira subida. Sem porta publicada.
     security_opt: ["no-new-privileges:true"]
@@ -126,7 +126,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       <<: *health
-    networks: [data]
+    networks: [fila]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     logging: *logging
@@ -159,7 +159,8 @@ services:
     healthcheck:
       test: ["CMD", "python", "-m", "app.healthcheck"]
       <<: *health
-    networks: [public, data]
+    # `saida_core` só para o SMTP.
+    networks: [bff, servicos, banco, fila, saida_core]
     <<: *hardening
 
   # --- Migrations: rodam e terminam ---
@@ -181,7 +182,7 @@ services:
       MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}
     depends_on:
       postgres: { condition: service_healthy }
-    networks: [data]
+    networks: [banco]
     <<: *hardening
     restart: "no"
 
@@ -197,7 +198,7 @@ services:
       MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}
     depends_on:
       postgres: { condition: service_healthy }
-    networks: [data]
+    networks: [banco]
     <<: *hardening
     restart: "no"
 
@@ -216,8 +217,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    # `public` para a saída: chama o provedor de LLM e o `web_fetch`.
-    networks: [public, data]
+    # `saida_worker`: chama o provedor de LLM e o `web_fetch`.
+    networks: [servicos, banco, fila, saida_worker]
     <<: *hardening
 
   ai-worker-api:
@@ -237,8 +238,8 @@ services:
     healthcheck:
       test: ["CMD", "python", "-m", "app.healthcheck"]
       <<: *health
-    # `public` para a saída: a verificação de chave chama o provedor.
-    networks: [public, data]
+    # `saida_worker`: a verificação de chave chama o provedor.
+    networks: [servicos, banco, fila, saida_worker]
     <<: *hardening
 
   web:
@@ -257,16 +258,25 @@ services:
       PORT: "3000"
     depends_on:
       core-api: { condition: service_healthy }
-    networks: [public]
+    # Sem saída para a internet: só recebe do Caddy e chama o core-api.
+    networks: [borda, bff]
     <<: *hardening
     # Cache de imagem e de rota do Next: única escrita do processo.
     tmpfs: ["/tmp", "/app/.next/cache"]
 
+# Uma rede por conversa que precisa existir. Quem não está na mesma rede
+# não se alcança: o Caddy só vê o web, o web só vê o core-api, e banco e
+# fila só veem os três processos que os usam. `internal` é sem rota para
+# fora. `tests/test_infra.py` confere quem alcança quem.
 networks:
-  public:
-  # Sem rota para fora: Postgres e Redis só falam com os serviços.
-  data:
-    internal: true
+  entrada: # portas 80/443 e o certificado do Caddy
+  borda: { internal: true }
+  bff: { internal: true }
+  servicos: { internal: true }
+  banco: { internal: true }
+  fila: { internal: true }
+  saida_core:
+  saida_worker:
 
 volumes:
   pgdata:

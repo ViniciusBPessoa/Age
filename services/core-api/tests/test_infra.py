@@ -49,3 +49,47 @@ def test_credencial_do_dono_so_existe_em_servico_que_termina(arquivo) -> None:
             continue
         if "AGE_OWNER_PASSWORD" in str(s.get("environment", {})):
             assert s.get("profiles"), f"{nome} fica no ar com a credencial do dono"
+
+
+# Quem precisa falar com quem. Rede é nos dois sentidos, então o par
+# aparece uma vez só.
+_CONVERSAS = {
+    ("caddy", "web"),
+    ("core-api", "web"),
+    ("ai-worker", "core-api"),
+    ("ai-worker-api", "core-api"),
+    ("ai-worker", "ai-worker-api"),
+    ("ai-worker", "postgres"),
+    ("ai-worker-api", "postgres"),
+    ("core-api", "postgres"),
+    ("ai-worker", "redis"),
+    ("ai-worker-api", "redis"),
+    ("core-api", "redis"),
+    ("core-api", "mailpit"),
+}
+
+
+@pytest.mark.parametrize("arquivo", [DEV, PROD])
+def test_cada_servico_so_alcanca_o_que_precisa(arquivo) -> None:
+    """Quem invadir o web não chega ao banco nem à API interna do worker."""
+    no_ar = {n: s for n, s in servicos(arquivo).items() if not s.get("profiles")}
+    # Sem `networks`, o serviço cai na rede padrão, que alcança tudo.
+    assert [n for n, s in no_ar.items() if not s.get("networks")] == []
+    pares = {
+        tuple(sorted((a, b)))
+        for a, sa in no_ar.items()
+        for b, sb in no_ar.items()
+        if a != b and set(sa["networks"]) & set(sb["networks"])
+    }
+    esperados = {p for p in _CONVERSAS if set(p) <= set(no_ar)}
+    assert pares == esperados
+
+
+def test_em_producao_web_banco_e_fila_nao_tem_internet() -> None:
+    assert INFRA is not None
+    dados = yaml.safe_load((INFRA / PROD).read_text(encoding="utf-8"))
+    abertas = {n for n, r in dados["networks"].items() if not (r or {}).get("internal")}
+    com_saida = {
+        n for n, s in dados["services"].items() if set(s["networks"]) & abertas
+    }
+    assert com_saida == {"caddy", "core-api", "ai-worker", "ai-worker-api"}

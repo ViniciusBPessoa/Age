@@ -36,6 +36,7 @@ x-py-env: &py-env
 
 services:
   postgres:
+    networks: [banco]
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: age
@@ -59,6 +60,7 @@ services:
       - "127.0.0.1:5432:5432"
 
   redis:
+    networks: [fila]
     image: redis:7-alpine
     command: >
       redis-server
@@ -77,6 +79,7 @@ services:
     # (ARQUITETURA.md §4.1.1).
 
   core-api:
+    networks: [bff, servicos, banco, fila, correio]
     build:
       context: ..
       dockerfile: infra/Dockerfile.core-api
@@ -123,6 +126,7 @@ services:
   #
   # Com `profiles`, `up` não os sobe: quem roda é `.\age.ps1 migrate`.
   migrate-core:
+    networks: [banco]
     profiles: ["migrate"]
     # A imagem que o `up` acabou de construir: mesmo código do serviço,
     # sem um segundo build.
@@ -143,6 +147,7 @@ services:
       - ../packages/age-cofre:/age/packages/age-cofre:cached
 
   migrate-ai:
+    networks: [banco]
     profiles: ["migrate"]
     image: ${COMPOSE_PROJECT_NAME}-ai-worker
     pull_policy: never
@@ -162,6 +167,7 @@ services:
   # A suíte do core-api. Os testes de integração preparam e conferem dados
   # como `age_owner`, então também não podem rodar dentro do serviço.
   test-core:
+    networks: [servicos, banco, fila, correio]
     profiles: ["test"]
     image: ${COMPOSE_PROJECT_NAME}-core-api
     pull_policy: never
@@ -185,6 +191,7 @@ services:
 
   # Consumidor da fila. Sem porta: só trabalha o que vem do Redis.
   ai-worker:
+    networks: [servicos, banco, fila]
     build:
       context: ..
       dockerfile: infra/Dockerfile.ai-worker
@@ -208,6 +215,7 @@ services:
   # Separada porque é outro processo: consumidor e HTTP não compartilham
   # ciclo de vida.
   ai-worker-api:
+    networks: [servicos, banco, fila]
     build:
       context: ..
       dockerfile: infra/Dockerfile.ai-worker
@@ -232,6 +240,7 @@ services:
     # SEM ports: fora do ingress, só rede interna (§7.3).
 
   web:
+    networks: [bff]
     build:
       context: ..
       dockerfile: infra/Dockerfile.web
@@ -258,9 +267,20 @@ services:
   # Caixa de e-mail falsa do dev: recebe tudo que o core-api manda e
   # mostra numa página. Nada sai para a internet. Só em 127.0.0.1.
   mailpit:
+    networks: [correio]
     image: axllent/mailpit:v1.21
     ports:
       - "127.0.0.1:8025:8025"
+
+# As mesmas separações da produção. Aqui as redes têm rota para fora
+# porque o Docker não publica porta de container em rede `internal`; a do
+# Redis, que não publica nada, continua fechada.
+networks:
+  bff:
+  servicos:
+  banco:
+  fila: { internal: true }
+  correio:
 
 volumes:
   pgdata:
