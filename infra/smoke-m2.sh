@@ -20,7 +20,7 @@ head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 jq_() { python -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
-COMPOSE="docker compose -f infra/docker-compose.yml --env-file .env"
+COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 # As chaves de rate limit por IP são zeradas no início (§2219): este
 # script cria várias contas e faz dezenas de logins do MESMO IP, o que
 # sob os limites de produção o bloquearia a si mesmo. Zerar o contador é

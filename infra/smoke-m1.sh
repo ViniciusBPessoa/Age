@@ -17,7 +17,7 @@ API="http://localhost:8000/api/v1"
 # bloquearia a si mesma. Zerar o contador é melhor que desligar o
 # limite, porque a rota exercitada continua sendo a real, com o
 # `enforce` no lugar — se o limite quebrar, o `smoke-ui.sh` acusa.
-COMPOSE="docker compose -f infra/docker-compose.yml --env-file .env"
+COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 rl_reset_() {
   $COMPOSE exec -T redis sh -c     'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning --scan --pattern "rl:*:ip:*"      | xargs -r redis-cli -a "$REDIS_PASSWORD" --no-auth-warning DEL' >/dev/null 2>&1 || true
 }

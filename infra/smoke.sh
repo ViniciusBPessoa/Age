@@ -12,7 +12,7 @@ set -uo pipefail
 # --env-file é obrigatório: o .env vive na raiz, mas o compose está em
 # infra/, e o Docker só carrega .env automaticamente do diretório do
 # arquivo compose. Sem isto, toda interpolação falha.
-COMPOSE="docker compose -f infra/docker-compose.yml --env-file .env"
+COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 PASS=0
 FAIL=0
 

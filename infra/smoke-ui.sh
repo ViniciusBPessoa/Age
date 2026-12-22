@@ -25,7 +25,7 @@ head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 jq_() { python -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
-COMPOSE="docker compose -f infra/docker-compose.yml --env-file .env"
+COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 psql_() { $COMPOSE exec -T postgres psql -U age_super -d age -tAc "$1" 2>&1; }
 uuid_() { grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1; }
 

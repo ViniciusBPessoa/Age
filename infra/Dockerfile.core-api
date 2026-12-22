@@ -15,24 +15,25 @@ RUN pip install --no-cache-dir uv==0.13.4 \
 
 # ---------------------------------------------------------------
 FROM base AS deps
-# O pacote compartilhado vem primeiro: é referenciado pelo pyproject.
-COPY packages/age-contracts /packages/age-contracts
-COPY services/core-api/pyproject.toml ./
-RUN uv pip install --system --no-cache -e /packages/age-contracts \
- && uv pip install --system --no-cache \
-      "fastapi>=0.115" "uvicorn[standard]>=0.32" "pydantic>=2.9" \
-      "pydantic-settings>=2.6" "sqlalchemy[asyncio]>=2.0.36" \
-      "asyncpg>=0.30" "alembic>=1.14" "redis>=5.2" "arq>=0.26" \
-      "sse-starlette>=2.1" "argon2-cffi>=23.1" "pyjwt>=2.10" \
-      "cryptography>=44.0" "email-validator>=2.2"       "python-dateutil>=2.9" \
-      "python-multipart>=0.0.18" \
-      "pypdf>=5.1" "httpx>=0.28"
+# Versões e hashes vêm do `uv.lock`: `--frozen` falha se faltar o arquivo
+# e nunca resolve versão nova dentro da imagem. A lista de dependências
+# já esteve repetida aqui, e divergiu do pyproject.
+#
+# O ambiente fica em /opt/venv, fora de /app: no dev, /app é o código
+# montado da máquina e esconderia qualquer coisa instalada ali.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
+# A árvore do monorepo é repetida em /age: o lock aponta o age-contracts
+# por caminho relativo (`../../packages`), e o uv não aceita sair da raiz.
+WORKDIR /age/services/core-api
+COPY packages /age/packages
+COPY services/core-api/pyproject.toml services/core-api/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+WORKDIR /app
 
 # ---------------------------------------------------------------
 FROM deps AS dev
-RUN uv pip install --system --no-cache \
-      "pytest>=8.3" "pytest-asyncio>=0.24" "httpx>=0.28" "ruff>=0.8" \
-      "hypothesis>=6.120"
+RUN uv sync --frozen --no-install-project --extra dev --project /age/services/core-api
 COPY services/core-api/ .
 USER age
 EXPOSE 8000

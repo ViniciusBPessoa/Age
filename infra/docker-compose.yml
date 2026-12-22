@@ -110,7 +110,7 @@ services:
       - "127.0.0.1:8000:8000" # dev: acesso ao /docs. Em produção não publica.
     volumes:
       - ../services/core-api:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
 
   # --- Tarefas que rodam e terminam ---
   # A credencial do dono das tabelas (`age_owner`) vive SÓ aqui. Ela já
@@ -134,7 +134,7 @@ services:
       postgres: { condition: service_healthy }
     volumes:
       - ../services/core-api:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
 
   migrate-ai:
     profiles: ["migrate"]
@@ -149,7 +149,7 @@ services:
       postgres: { condition: service_healthy }
     volumes:
       - ../services/ai-worker:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
 
   # A suíte do core-api. Os testes de integração preparam e conferem dados
   # como `age_owner`, então também não podem rodar dentro do serviço.
@@ -170,7 +170,7 @@ services:
       ai-worker-api: { condition: service_healthy }
     volumes:
       - ../services/core-api:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
       # `tests/test_infra.py` confere os arquivos do compose.
       - .:/infra:ro
 
@@ -192,7 +192,7 @@ services:
       redis: { condition: service_healthy }
     volumes:
       - ../services/ai-worker:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
 
   # API interna do worker (cancelamento e readyz), mesma imagem.
   # Separada porque é outro processo: consumidor e HTTP não compartilham
@@ -217,7 +217,7 @@ services:
       <<: *health
     volumes:
       - ../services/ai-worker:/app:cached
-      - ../packages/age-contracts:/packages/age-contracts:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
     # SEM ports: fora do ingress, só rede interna (§7.3).
 
   web:
