@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { ReportScreen } from "@/components/report-screen";
+import { ReportScreen } from "@/components/report/report-screen";
 import { Unauthenticated, apiGet } from "@/lib/api-server";
 import type { Me } from "@/lib/types";
 

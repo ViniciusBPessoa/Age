@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { CalendarScreen } from "@/components/calendar-screen";
+import { CalendarScreen } from "@/components/calendar/calendar-screen";
 import { Unauthenticated, apiGet } from "@/lib/api-server";
 import type { Me } from "@/lib/types";
 

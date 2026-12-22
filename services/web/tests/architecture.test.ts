@@ -81,7 +81,7 @@ describe("valor em dinheiro tem uma porta só", () => {
     join("components", "chat", "custo-da-mensagem.tsx"),
     join("components", "report", "usage-panel.tsx"),
     join("components", "settings", "settings-screen.tsx"),
-    join("components", "onboarding-flow.tsx"),
+    join("components", "onboarding", "onboarding-flow.tsx"),
   ];
 
   // Declarar o campo não é mostrá-lo: `types.ts` e `sse.ts` descrevem o

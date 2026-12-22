@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CalendarScreen } from "@/components/calendar-screen";
+import { CalendarScreen } from "@/components/calendar/calendar-screen";
 import type { Plan } from "@/lib/types";
 
 vi.mock("next/navigation", () => ({

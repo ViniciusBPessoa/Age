@@ -13,7 +13,7 @@
 
 import { redirect } from "next/navigation";
 
-import { OnboardingFlow } from "@/components/onboarding-flow";
+import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { Unauthenticated, apiGet, apiGetOptional } from "@/lib/api-server";
 import type { Credential, KeySource, Me, ProviderInfo, TaskListRef } from "@/lib/types";
 import type { CalendarRef } from "@/lib/types";
