@@ -127,7 +127,13 @@ async def get_db(user: CurrentUser) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
+# `scope="function"`: a transação fecha ANTES de a resposta sair.
+#
+# O padrão do FastAPI desde a 0.118 é o contrário, e o efeito foi medido:
+# cadastrar e usar a conta em seguida dava 500, uma tarefa recém-criada
+# "não existia" no pedido seguinte, e um commit que falhasse chegava à
+# tela como 200.
+DbSession = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
 async def require_admin(user: CurrentUser) -> AuthenticatedUser:
