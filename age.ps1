@@ -169,6 +169,7 @@ switch ($Command.ToLower()) {
             @("gen-types", "OpenAPI -> tipos TypeScript"),
             @("backup", "pg_dump cifrado em backups\"),
             @("rotate-key", "troca a MASTER_KEY (antes, leia COMO-RODAR.md)"),
+            @("convert-study", "planos de estudo antigos viram sessão (só mostra)"),
             @("restore", 'restaura: .\age.ps1 restore <arquivo> [banco]'),
             @("shell-db", "abre psql"),
             @("shell-redis", "abre redis-cli"),
@@ -340,6 +341,27 @@ switch ($Command.ToLower()) {
         }
         $job = @("run", "--rm", "-T", "migrate-core", "python", "-m", "app.jobs.rotaciona_chave")
         if ($soConferir) { $job += "--conferir" }
+        Invoke-Compose -ComposeArgs $job
+    }
+
+    "convert-study" {
+        # Sem "gravar", só mostra. Com ele, grava os planos citados.
+        Assert-Env
+        $job = @("exec", "-T", "core-api", "python", "-m", "app.jobs.converte_estudo")
+        if ($Rest -contains "gravar") {
+            $planos = @($Rest | Where-Object { $_ -ne "gravar" })
+            if (-not $planos) {
+                Write-Host "Diga qual plano: .\age.ps1 convert-study gravar <plano>" -ForegroundColor Red
+                Write-Host "Os ids aparecem em .\age.ps1 convert-study" -ForegroundColor Red
+                exit 1
+            }
+            if ($Prod) { & $PSCommandPath backup -Prod } else { & $PSCommandPath backup }
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "O backup falhou; nada foi gravado." -ForegroundColor Red
+                exit 1
+            }
+            $job += @("--gravar") + $planos
+        }
         Invoke-Compose -ComposeArgs $job
     }
 

@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.estudo_antigo import ItemAntigo
 from app.domain.nomes import chave
 from app.ports.calendar import BlocoDeEstudo
 from app.repositories.resultado import linhas_afetadas
@@ -358,3 +359,56 @@ async def seguir_evento(db: AsyncSession, user_id: UUID, evento: str) -> None:
     ).scalar_one_or_none()
     if refeita is not None:
         await reabrir_topico(db, user_id, refeita)
+
+
+# ---------------------------------------------------------------
+# Planos aprovados antes de existir o vínculo
+# ---------------------------------------------------------------
+async def itens_antigos(
+    db: AsyncSession, user_id: UUID, plan_id: UUID | None = None
+) -> dict[UUID, list[ItemAntigo]]:
+    """Eventos que a conversa criou, por plano aplicado, sem sessão ligada."""
+    rows = await db.execute(
+        text(
+            """
+            SELECT i.plan_id, i.id, i.applied_ref, i.after->>'title' AS titulo,
+                   e.title, i.reason,
+                   COALESCE(e.start_at, (i.after->>'start')::timestamptz) AS ini,
+                   COALESCE(e.end_at, (i.after->>'end')::timestamptz) AS fim,
+                   EXTRACT(EPOCH FROM (i.after->>'end')::timestamptz
+                           - (i.after->>'start')::timestamptz)::integer / 60 AS mins,
+                   i.status = 'applied' AND e.id IS NOT NULL AS vale
+            FROM core.plan_items i
+            JOIN core.plans p ON p.id = i.plan_id AND p.user_id = :uid
+            LEFT JOIN core.local_events e
+                   ON e.id::text = i.applied_ref AND e.user_id = :uid
+                  AND e.deleted_at IS NULL
+            WHERE i.user_id = :uid AND i.target = 'event' AND i.op = 'CREATE'
+              AND p.status IN ('applied', 'partially_applied')
+              AND (CAST(:pid AS uuid) IS NULL OR i.plan_id = CAST(:pid AS uuid))
+              AND i.after->'study' IS NULL AND i.after->>'routine_id' IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM core.study_sessions s
+                  WHERE s.user_id = :uid
+                    AND (s.event_ref = i.applied_ref OR s.plan_item_id = i.id))
+            ORDER BY p.created_at, i.plan_id, i.sequence
+            """
+        ),
+        {"uid": str(user_id), "pid": str(plan_id) if plan_id else None},
+    )
+    planos: dict[UUID, list[ItemAntigo]] = {}
+    for r in rows.all():
+        planos.setdefault(r.plan_id, []).append(
+            ItemAntigo(
+                item=r.id,
+                evento=r.applied_ref or "",
+                titulo=r.titulo or "",
+                titulo_atual=r.title if r.vale else r.titulo or "",
+                motivo=r.reason,
+                inicio=r.ini,
+                fim=r.fim,
+                minutos=r.mins,
+                vale=r.vale,
+            )
+        )
+    return planos

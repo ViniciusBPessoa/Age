@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import text
 
 from app.core.db import user_session
+from app.jobs import converte_estudo
 from app.services.plan_store import build_plan_from_items
 from tests.security.test_aprovacao_de_plano import _aplicar
 from tests.security.test_autorizacao import V1, _interno, pytestmark  # noqa: F401
@@ -51,8 +52,11 @@ class Conta:
         assert r.status_code == 200, r.text
         return r.json()
 
-    async def propoe(self, *args, **kw) -> str:
-        """Como `propose_study_plan` encena no worker."""
+    async def propoe(self, *args, antigo: bool = False, **kw) -> str:
+        """Como `propose_study_plan` encena no worker.
+
+        `antigo` é como ele encenava antes: só o evento.
+        """
         montado = await self.monta(*args, **kw)
         itens = [
             {
@@ -65,7 +69,7 @@ class Conta:
                     "start": s["start"],
                     "end": s["end"],
                     "flexibility": "flexible",
-                    "study": s.get("study"),
+                    "study": None if antigo else s["study"],
                 },
             }
             for n, s in enumerate(montado["sessions"])
@@ -416,3 +420,44 @@ async def test_outra_conta_nao_ve_nem_reaproveita(ana) -> None:
     await bia.aprova(await bia.propoe(topicos=[SERIES]))
     assert len(await bia.sessoes()) == 1
     assert len(await ana.sessoes()) == 3
+
+
+# ---------------------------------------------------------------
+# Planos de antes (`jobs/converte_estudo.py`)
+# ---------------------------------------------------------------
+async def test_plano_antigo_so_vira_sessao_quando_mandam(ana, capsys) -> None:
+    plano = await ana.propoe(antigo=True)
+    await ana.aprova(plano)
+    outro = await ana.propoe("Física", [SERIES], antigo=True)
+    await ana.aprova(outro)
+    assert await ana.sessoes() == []
+    contas = [(ana.uid, "ana")]
+
+    assert await converte_estudo.mostra(contas) == 4
+    assert plano in capsys.readouterr().out
+    assert await ana.sessoes() == []
+
+    assert await converte_estudo.grava(contas, [UUID(plano)]) == {UUID(plano): 3}
+    sessoes = await ana.sessoes()
+    assert {(s.assunto, s.topico) for s in sessoes} == {
+        ("Cálculo II", "Integrais"),
+        ("Cálculo II", "Séries"),
+    }
+    assert None not in {s.event_ref for s in sessoes}
+    assert (await ana.le("/study/subjects"))[0]["total_estimated_min"] == 180
+
+    # De novo não duplica, e o que já virou sessão sai da lista.
+    assert await converte_estudo.grava(contas, [UUID(plano)]) == {UUID(plano): 0}
+    assert await converte_estudo.mostra(contas) == 1
+    await _desfaz(ana, plano)
+    assert await ana.sessoes() == []
+
+
+async def test_plano_antigo_de_outra_conta_nao_e_tocado(ana) -> None:
+    plano = await ana.propoe(antigo=True)
+    await ana.aprova(plano)
+    auth = await _conta(ana.c)
+    bia = UUID((await ana.c.get(f"{V1}/auth/me", headers=auth)).json()["id"])
+    feitos = await converte_estudo.grava([(bia, "bia")], [UUID(plano)])
+    assert feitos == {UUID(plano): 0}
+    assert await ana.sessoes() == []
