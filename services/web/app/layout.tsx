@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Literata } from "next/font/google";
+import { headers } from "next/headers";
 
 import { Providers } from "@/components/providers";
 import { SCRIPT_DO_TEMA } from "@/lib/tema";
@@ -45,9 +46,12 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Ler o cabeçalho torna TODA página dinâmica, e é de propósito: página
+  // gerada no build sairia sem nonce, e a CSP barraria os scripts dela.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // `suppressHydrationWarning`: o script abaixo escreve `data-theme`
     // no `<html>` antes do React hidratar, de propósito.
@@ -59,7 +63,11 @@ export default function RootLayout({
       <head>
         {/* Aplica o tema escolhido ANTES da primeira pintura. No efeito
             do React, a tela piscava no tema do sistema a cada carga. */}
-        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DO_TEMA }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: SCRIPT_DO_TEMA }}
+        />
       </head>
       <body className="min-h-dvh">
         <Providers>{children}</Providers>

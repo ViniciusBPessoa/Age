@@ -14,11 +14,17 @@
  * Server Components o lerem em `cookies()`) e grava os dois cookies na
  * resposta. Se a renovação não valer mais, segue sem mexer: o layout
  * manda para o login, como antes.
+ *
+ * É também quem dá a CSP da página, com um nonce novo por pedido. O Next
+ * lê o nonce do cabeçalho `Content-Security-Policy` da REQUISIÇÃO e o põe
+ * nos scripts dele; o `app/layout.tsx` lê o `x-nonce` para o script do
+ * tema. Por isso toda saída daqui passa por `seguir`.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ipDoCliente, proxiesConfiaveis } from "@/lib/bff-seguranca";
+import { cspDaPagina, novoNonce } from "@/lib/csp";
 
 const ACCESS_COOKIE = "age_access";
 const REFRESH_COOKIE = "age_refresh";
@@ -67,25 +73,37 @@ async function renovar(
   return null;
 }
 
+/** Segue para a página, com a CSP no pedido (para o Next) e na resposta. */
+function seguir(cabecalhos: Headers): NextResponse {
+  const nonce = novoNonce();
+  const csp = cspDaPagina(nonce, process.env.NODE_ENV !== "production");
+  // `set`, não `append`: o que o navegador mandou com estes nomes some.
+  cabecalhos.set("x-nonce", nonce);
+  cabecalhos.set("Content-Security-Policy", csp);
+  const resposta = NextResponse.next({ request: { headers: cabecalhos } });
+  resposta.headers.set("Content-Security-Policy", csp);
+  return resposta;
+}
+
 export async function middleware(req: NextRequest) {
+  const cabecalhos = new Headers(req.headers);
   const access = req.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = req.cookies.get(REFRESH_COOKIE)?.value;
-  if (access || !refresh) return NextResponse.next();
+  if (access || !refresh) return seguir(cabecalhos);
 
   const ip = ipDoCliente(req.headers.get("x-forwarded-for"), proxiesConfiaveis());
   const novo = await renovar(refresh, ip);
-  if (!novo) return NextResponse.next();
+  if (!novo) return seguir(cabecalhos);
 
   // A requisição segue com o acesso novo, como se o cookie tivesse vindo
   // do navegador: é o que `cookies()` dos Server Components vai ler.
-  const cabecalhos = new Headers(req.headers);
   const outros = (req.headers.get("cookie") ?? "")
     .split(";")
     .map((c) => c.trim())
     .filter((c) => c && !c.startsWith(`${ACCESS_COOKIE}=`));
   cabecalhos.set("cookie", [...outros, `${ACCESS_COOKIE}=${novo.access}`].join("; "));
 
-  const resposta = NextResponse.next({ request: { headers: cabecalhos } });
+  const resposta = seguir(cabecalhos);
   resposta.cookies.set(ACCESS_COOKIE, novo.access, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
