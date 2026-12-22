@@ -43,6 +43,10 @@ jobs:
         working-directory: services/${{ matrix.service }}
         run: uv run --frozen ruff check .
 
+      - name: Tipos
+        working-directory: services/${{ matrix.service }}
+        run: uv run --frozen mypy
+
       - name: Testes
         working-directory: services/${{ matrix.service }}
         run: uv run --frozen pytest -q

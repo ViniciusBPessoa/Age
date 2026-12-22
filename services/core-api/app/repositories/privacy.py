@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.repositories.resultado import linhas_afetadas
+
 
 async def contagens(db: AsyncSession, user_id: UUID) -> Row:
     """Conversas, mensagens, eventos, tarefas, rotinas, assuntos, planos."""
@@ -191,7 +193,7 @@ async def apagar_conversas(db: AsyncSession, user_id: UUID) -> int:
         ),
         {"uid": str(user_id)},
     )
-    return result.rowcount or 0
+    return linhas_afetadas(result)
 
 
 async def encerrar_conta(db: AsyncSession, user_id: UUID) -> None:

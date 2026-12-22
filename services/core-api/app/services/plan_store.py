@@ -539,7 +539,7 @@ async def _eventos_referenciados(
         achados[achado.ref_id] = Event(
             id=achado.ref_id,
             calendar_id="",
-            title=achado.title,
+            title=achado.title or "(sem título)",
             start=achado.start,
             end=achado.end,
         )

@@ -281,6 +281,11 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
         async def _run_tool(name: str, arguments: dict) -> str:
             return await execute_tool(name, arguments, tool_ctx)
 
+        async def _ferramenta_terminou(
+            nome: str, ok: bool, resumo: str | None, fontes: list[dict] | None = None
+        ) -> None:
+            await _emitir_fim(pub, fontes_do_turno, nome, ok, resumo, fontes)
+
         try:
             async with asyncio.timeout(settings.turn_hard_deadline_seconds):
                 result = await run_conversation_turn(
@@ -290,9 +295,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                     execute_tool=_run_tool,
                     emit_text=lambda d: pub.publish(TokenEvent(delta=d)),
                     emit_tool_start=lambda n: pub.publish(ToolStartEvent(name=n)),
-                    emit_tool_end=lambda n, ok, s, f=None: _emitir_fim(
-                        pub, fontes_do_turno, n, ok, s, f
-                    ),
+                    emit_tool_end=_ferramenta_terminou,
                     is_cancelled=pub.is_cancelled,
                     max_iterations=settings.max_tool_iterations,
                     summary=summary,

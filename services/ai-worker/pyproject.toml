@@ -21,9 +21,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "mypy>=1.18",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
+    "types-python-dateutil>=2.9",
 ]
 
 [tool.uv.sources]
@@ -43,6 +45,14 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+# Começa pelas camadas com regra; `api` e `adapters` entram depois.
+files = ["app/domain", "app/ports", "app/repositories", "app/tasks"]
+check_untyped_defs = true
+warn_unused_ignores = true
+# O resto do serviço é lido para saber os tipos, sem cobrar os dele.
+follow_imports = "silent"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

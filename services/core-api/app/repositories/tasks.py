@@ -32,6 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ports.tasks import Priority, Task, TaskStatus
+from app.repositories.resultado import linhas_afetadas
 
 log = logging.getLogger("core-api.task_store")
 
@@ -477,7 +478,7 @@ async def remove_links_for_plan(db: AsyncSession, user_id: UUID, plan_id: UUID) 
         ),
         {"uid": str(user_id), "pid": str(plan_id)},
     )
-    return result.rowcount or 0
+    return linhas_afetadas(result)
 
 
 async def counterpart_of_event(

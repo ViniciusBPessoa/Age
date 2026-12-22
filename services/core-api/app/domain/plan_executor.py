@@ -228,7 +228,7 @@ async def _apply_item(
 
     match item.op:
         case Op.CREATE:
-            assert item.after is not None
+            assert isinstance(item.after, Event)
             created = await provider.create_event(
                 replace(item.after, source="age")
             )
@@ -240,7 +240,7 @@ async def _apply_item(
             )
 
         case Op.MOVE | Op.UPDATE:
-            assert item.after is not None and item.before is not None
+            assert isinstance(item.after, Event) and isinstance(item.before, Event)
             updated = await provider.update_event(
                 replace(item.after, id=item.before.id),
                 expected_etag=item.before.etag,
@@ -253,7 +253,7 @@ async def _apply_item(
             )
 
         case Op.DELETE:
-            assert item.before is not None
+            assert isinstance(item.before, Event)
             await provider.delete_event(
                 item.before.calendar_id,
                 item.before.id or "",
@@ -407,11 +407,11 @@ async def _revert(
                         await provider.delete_event("", record.applied_ref)
 
                 case Op.MOVE | Op.UPDATE:
-                    if record.snapshot_before is not None:
+                    if isinstance(record.snapshot_before, Event):
                         await provider.update_event(record.snapshot_before)
 
                 case Op.DELETE:
-                    if record.snapshot_before is not None:
+                    if isinstance(record.snapshot_before, Event):
                         # O ID muda ao recriar, e isso é dito ao
                         # usuário: o link do evento antigo para de
                         # funcionar (§5.8).

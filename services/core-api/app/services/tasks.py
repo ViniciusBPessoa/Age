@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.tasks.local import LocalTasks
 from app.core.erros import Conflito, ConteudoRecusado, NaoEncontrado
-from app.ports.tasks import Task, TaskError, TaskListRef, TaskNotFound, TaskProvider
+from app.ports.tasks import Task, TaskError, TaskListRef, TaskNotFound
 from app.repositories.tasks import (
     LOCAL_TASKS,
     ReservedBlock,
@@ -30,7 +30,7 @@ __all__ = ["read_tasks"]
 log = logging.getLogger("core-api.tasks")
 
 
-def _lista(db: AsyncSession, user_id: UUID) -> TaskProvider:
+def _lista(db: AsyncSession, user_id: UUID) -> LocalTasks:
     return LocalTasks(db=db, user_id=user_id)
 
 
@@ -47,7 +47,7 @@ def mensagem_para_a_tela(exc: Exception) -> str:
     return "Não consegui concluir essa operação na lista. Tente de novo."
 
 
-async def _exigir(provider: TaskProvider, task_id: str) -> Task:
+async def _exigir(provider: LocalTasks, task_id: str) -> Task:
     try:
         return await provider.get_task(task_id)
     except TaskNotFound as exc:
@@ -67,7 +67,7 @@ async def _reler(db: AsyncSession, user_id: UUID, task_id: str | None):
 # Listas
 # ---------------------------------------------------------------
 async def listas(db: AsyncSession, user_id: UUID) -> list[TaskListRef]:
-    provider = LocalTasks(db=db, user_id=user_id)
+    provider = _lista(db, user_id)
     # Garante a lista nativa na primeira visita, não no registro: o
     # cadastro não deve falhar por causa de algo secundário.
     await provider.ensure_default_list()
@@ -79,7 +79,7 @@ async def criar_lista(
 ) -> TaskListRef:
     if not name:
         raise ConteudoRecusado("invalid_input", "Dê um nome à lista.")
-    return await LocalTasks(db=db, user_id=user_id).create_task_list(name, color=color)
+    return await _lista(db, user_id).create_task_list(name, color=color)
 
 
 # ---------------------------------------------------------------
@@ -87,7 +87,7 @@ async def criar_lista(
 # ---------------------------------------------------------------
 async def criar(db: AsyncSession, user_id: UUID, tarefa: Task) -> TaskWithContext:
     """Sem `list_id`, vai para a lista padrão."""
-    provider = LocalTasks(db=db, user_id=user_id)
+    provider = _lista(db, user_id)
     list_id = tarefa.list_id or (await provider.ensure_default_list()).id
 
     try:

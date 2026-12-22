@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -38,7 +39,7 @@ class WorkerRecusou(ErroDoAge):
 
 async def _worker_call(
     path: str, payload: dict | None = None, *, user_id: UUID | None = None
-) -> dict:
+) -> Any:
     """Chamada ao endpoint interno do worker, com JWT de serviço (§2.3.1)."""
     settings = get_settings()
     url = f"{settings.ai_worker_internal_url}{path}"

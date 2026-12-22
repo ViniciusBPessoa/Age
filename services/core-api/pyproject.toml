@@ -48,6 +48,8 @@ dev = [
     "hypothesis>=6.120",
     # `tests/test_infra.py` lê os arquivos do compose.
     "pyyaml>=6.0",
+    "mypy>=1.18",
+    "types-python-dateutil>=2.9",
 ]
 
 [tool.uv.sources]
@@ -70,6 +72,14 @@ select = ["E", "F", "I", "UP", "B", "ASYNC"]
 # B008: `Query()`/`Depends()` em argumento default e o padrao do
 # FastAPI, nao um bug. Lutar contra o framework aqui nao paga.
 ignore = ["B008"]
+
+[tool.mypy]
+# Começa pelas camadas com regra; `api` e `adapters` entram depois.
+files = ["app/domain", "app/ports", "app/repositories", "app/services"]
+check_untyped_defs = true
+warn_unused_ignores = true
+# O resto do serviço é lido para saber os tipos, sem cobrar os dele.
+follow_imports = "silent"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

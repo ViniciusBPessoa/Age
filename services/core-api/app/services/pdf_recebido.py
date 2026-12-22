@@ -149,7 +149,7 @@ def extrair(dados: bytes, *, nome: str = "documento.pdf") -> PdfExtraido:
         # Tentar senha vazia funciona em muitos PDFs "protegidos" só
         # contra impressão. Se falhar, é cifrado de verdade.
         try:
-            if leitor.decrypt("") == 0:  # type: ignore[union-attr]
+            if leitor.decrypt("") == 0:
                 raise PdfRecusado(
                     "Este PDF está protegido por senha. Remova a proteção "
                     "e envie de novo."

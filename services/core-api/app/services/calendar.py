@@ -136,7 +136,12 @@ async def editar_evento(
     # `resolve_events` acha por ID (sem janela) e diz em QUAL tabela o
     # evento vive, que e o que separa local de espelho externo.
     achado = next(iter(await resolve_events(db, user_id, [event_id])), None)
-    if achado is None or not achado.found:
+    if (
+        achado is None
+        or not achado.found
+        or achado.start is None
+        or achado.end is None
+    ):
         raise NaoEncontrado(
             "event_not_found", "Esse compromisso não está na sua agenda."
         )

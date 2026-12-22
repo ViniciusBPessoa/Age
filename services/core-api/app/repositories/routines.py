@@ -39,6 +39,7 @@ from app.domain.routines import (
     validar_recorrencia,
 )
 from app.ports.calendar import Flexibility
+from app.repositories.resultado import linhas_afetadas
 
 log = logging.getLogger("core-api.routine_store")
 
@@ -197,7 +198,7 @@ async def set_routine_state(
         text(f"UPDATE core.routines SET {clause} WHERE id = :rid AND user_id = :uid"),
         {"rid": str(routine_id), "uid": str(user_id)},
     )
-    return (result.rowcount or 0) > 0
+    return linhas_afetadas(result) > 0
 
 
 # ---------------------------------------------------------------
@@ -244,7 +245,7 @@ async def materialize(
                 "end": occurrence.end,
             },
         )
-        created += result.rowcount or 0
+        created += linhas_afetadas(result)
 
     return created
 
@@ -340,7 +341,7 @@ async def mark_occurrence(
             "moved": moved_to,
         },
     )
-    return (result.rowcount or 0) > 0
+    return linhas_afetadas(result) > 0
 
 
 async def adherence_for(
@@ -541,7 +542,7 @@ async def acknowledge_external_changes(
                 "ids": _json([str(x) for x in ids]),
             },
         )
-    return result.rowcount or 0
+    return linhas_afetadas(result)
 
 
 def _json(value) -> str:

@@ -80,7 +80,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
     # descontar da cota. Até out/2026 este comentário afirmava esse
     # registro sem que ele existisse: o `completion.usage` era
     # descartado e o custo do título era invisível.
-    escolhida = None
+    escolhida: tuple[str, str, str | None, str | None] | None = None
     if cred is not None:
         provider_key, blob, model = cred
         try:
@@ -128,7 +128,8 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
                     completion.usage.cached_prompt_tokens,
                     caps.estimate_cost_usd(completion.usage),
                 )
-                generated = (completion.message.content or "").strip().strip('"')
+                texto = completion.message.content
+                generated = (texto if isinstance(texto, str) else "").strip().strip('"')
                 # Primeira linha só: modelo às vezes devolve explicação
                 # depois do título, apesar do prompt pedir o contrário.
                 generated = generated.splitlines()[0].strip() if generated else ""

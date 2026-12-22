@@ -33,6 +33,7 @@ def _monorepo_root() -> Path | None:
             return candidate
     return None
 
+
 # SDKs e infraestrutura que o núcleo de domínio não pode conhecer.
 FORBIDDEN_IN_DOMAIN = {
     "httpx",
@@ -145,7 +146,8 @@ def test_domain_third_party_imports_are_declared_pure() -> None:
 def test_core_api_does_not_import_ai_worker() -> None:
     """Os dois serviços de backend não compartilham código.
 
-    O único compartilhado é `age-contracts` (§2.5). Um import cruzado
+    O compartilhado são os pacotes de `packages/`: `age-contracts` e
+    `age-cofre` (§2.5). Um import cruzado
     acoplaria os deploys e tornaria a separação de §2.3 ficção.
     """
     offenders: list[str] = []
@@ -176,6 +178,85 @@ def test_repositories_do_not_create_sessions() -> None:
                 offenders.append(f"{file.relative_to(SERVICE_ROOT)}: {marker}")
 
     assert not offenders, "repositório criando sessão:\n" + "\n".join(offenders)
+
+
+# ---------------------------------------------------------------
+# Camadas (§2.4)
+# ---------------------------------------------------------------
+# api -> services -> domain
+#        services -> repositories e ports <- adapters
+#
+# Para cada camada, o que ela não importa. `SQL` é o que monta ou roda
+# consulta; `AsyncSession` e `Row`, que são só tipos, passam.
+SQL = {
+    "sqlalchemy.text",
+    "sqlalchemy.select",
+    "sqlalchemy.insert",
+    "sqlalchemy.update",
+    "sqlalchemy.delete",
+    "sqlalchemy.func",
+}
+PROIBIDO = {
+    # Autentica, valida, chama um caso de uso e responde.
+    "api": {"app.repositories", "app.adapters", "sqlalchemy"},
+    # Caso de uso e transação. Quem fala HTTP é a rota.
+    "services": {"app.api", "fastapi", "starlette", *SQL},
+    "domain": {
+        "app.api",
+        "app.services",
+        "app.repositories",
+        "app.adapters",
+        "app.core",
+        "app.models",
+    },
+    "ports": {
+        "app.api",
+        "app.services",
+        "app.repositories",
+        "app.adapters",
+        "app.core",
+        "app.models",
+        "sqlalchemy",
+    },
+    "repositories": {"app.api", "app.services", "app.adapters", "app.core", "fastapi"},
+    "adapters": {"app.api", "app.services", "app.repositories", "fastapi"},
+    "core": {"app.api", "app.services", "app.repositories", "app.domain"},
+}
+EXCECOES = {
+    # O e-mail de senha sai da rota numa tarefa depois da resposta.
+    ("api/auth.py", "app.adapters.email.Email"),
+    ("api/auth.py", "app.adapters.email.send_email"),
+}
+
+
+def _nomes_importados(path: Path) -> set[str]:
+    """`from app.x import y` vira `app.x.y`; `import app.x`, `app.x`."""
+    achados: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            achados |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            achados |= {f"{node.module}.{a.name}" for a in node.names}
+    return achados
+
+
+def _viola(nome: str, proibido: str) -> bool:
+    return nome == proibido or nome.startswith(proibido + ".")
+
+
+@pytest.mark.parametrize("camada", sorted(PROIBIDO))
+def test_camada_nao_importa_o_que_nao_deve(camada: str) -> None:
+    arquivos = _py_files(APP / camada)
+    assert arquivos, f"a camada {camada} sumiu: a regra não checaria nada"
+    offenders = [
+        f"{file.relative_to(SERVICE_ROOT).as_posix()}: {nome}"
+        for file in arquivos
+        for nome in sorted(_nomes_importados(file))
+        for proibido in PROIBIDO[camada]
+        if _viola(nome, proibido)
+        and (file.relative_to(APP).as_posix(), nome) not in EXCECOES
+    ]
+    assert not offenders, f"{camada} importa o que não deve:\n" + "\n".join(offenders)
 
 
 @pytest.mark.parametrize(

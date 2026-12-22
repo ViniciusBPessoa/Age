@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.planner import StudyPlan, Topic
+from app.repositories.resultado import linhas_afetadas
 
 log = logging.getLogger("core-api.study_store")
 
@@ -123,8 +124,8 @@ async def persist_study_plan(
         )
 
     for session in plan.sessions:
-        topic_id = topic_ids.get(session.topic_name)
-        if topic_id is None:
+        do_topico = topic_ids.get(session.topic_name)
+        if do_topico is None:
             # Sessão de um tópico que não está na lista: não deveria
             # acontecer, mas descartar é melhor que gravar órfão.
             log.warning("sessão de tópico desconhecido descartada")
@@ -141,7 +142,7 @@ async def persist_study_plan(
             ),
             {
                 "uid": str(user_id),
-                "tid": str(topic_id),
+                "tid": str(do_topico),
                 "start": session.start,
                 "end": session.end,
                 "kind": session.kind.value,
@@ -182,7 +183,7 @@ async def link_sessions_to_events(
         ),
         {"pid": str(plan_id), "uid": str(user_id)},
     )
-    return result.rowcount or 0
+    return linhas_afetadas(result)
 
 
 # ---------------------------------------------------------------

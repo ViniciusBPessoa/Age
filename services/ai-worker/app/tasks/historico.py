@@ -19,7 +19,7 @@ from app.domain.tools import (
     task_tools,  # noqa: F401
     web_tools,  # noqa: F401
 )
-from app.ports.llm import ImagePart, Message, TextPart, ToolCall
+from app.ports.llm import ContentPart, ImagePart, Message, TextPart, ToolCall
 from app.repositories import turnos
 
 
@@ -113,9 +113,9 @@ def _to_domain_message(
     # O texto vem PRIMEIRO: e a pergunta que diz o que olhar na imagem,
     # e o provedor le a sequencia na ordem em que ela chega.
     anexos = (anexos_por_mensagem or {}).get(str(message_id), [])
-    conteudo: object = content
+    conteudo: str | tuple[ContentPart, ...] | None = content
     if anexos:
-        partes = []
+        partes: list[ContentPart] = []
         if content:
             partes.append(TextPart(text=content))
         partes.extend(anexos)

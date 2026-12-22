@@ -402,7 +402,7 @@ def _earliest_good(slots: list[Slot], tolerance: float = 0.35) -> list[Slot]:
     if not slots:
         return []
 
-    by_day: dict[object, list[Slot]] = {}
+    by_day: dict[date, list[Slot]] = {}
     for slot in slots:
         by_day.setdefault(slot.start.date(), []).append(slot)
 

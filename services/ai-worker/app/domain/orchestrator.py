@@ -69,10 +69,11 @@ def _juntar_segmentos(partes: list[str]) -> str:
 
 
 # Callbacks que o chamador fornece para publicar no stream.
-EmitText = Callable[[str], Awaitable[None]]
-EmitToolStart = Callable[[str], Awaitable[None]]
+# `object`: quem publica pode devolver o que quiser; o laço só espera.
+EmitText = Callable[[str], Awaitable[object]]
+EmitToolStart = Callable[[str], Awaitable[object]]
 EmitToolEnd = Callable[
-    [str, bool, str | None, list[dict] | None], Awaitable[None]
+    [str, bool, str | None, list[dict] | None], Awaitable[object]
 ]
 
 
