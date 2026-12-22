@@ -14,7 +14,11 @@ import { migrarRascunho } from "@/lib/rascunho";
 import { RequestFailed, api } from "@/lib/api-client";
 import { subscribeToTurn, toolLabel, type StreamEvent } from "@/lib/sse";
 import type { Conversation, Plan } from "@/lib/types";
-import { insistirAteAparecer, podeNavegarParaNova } from "@/components/chat/regras";
+import {
+  insistirAteAparecer,
+  planoDaConversa,
+  podeNavegarParaNova,
+} from "@/components/chat/regras";
 
 export function useTurno({
   conversationId,
@@ -38,6 +42,9 @@ export function useTurno({
   const [traces, setTraces] = useState<ToolTrace[]>([]);
   const [turnError, setTurnError] = useState<string | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
+  // Em ref: na primeira mensagem a conversa nasce no meio do envio, e o
+  // `handleEvent` daquele turno já foi criado sem o id dela.
+  const conversaDoTurno = useRef<string | null>(null);
 
   /*
    * A conversa criada DENTRO desta tela, antes de a URL mudar.
@@ -128,13 +135,8 @@ export function useTurno({
            */
           void insistirAteAparecer(async () => {
             await queryClient.invalidateQueries({ queryKey: ["plan"] });
-            return (
-              queryClient.getQueryData<Plan | null>([
-                "plan",
-                "proposto-da-conversa",
-                idAtivo,
-              ]) ?? null
-            );
+            const propostos = queryClient.getQueryData<Plan[]>(["plan", "propostos"]);
+            return planoDaConversa(propostos ?? [], conversaDoTurno.current);
           });
           break;
         case "done":
@@ -228,6 +230,7 @@ export function useTurno({
 
       await queryClient.invalidateQueries({ queryKey: ["messages", targetId] });
 
+      conversaDoTurno.current = targetId;
       unsubscribe.current?.();
       unsubscribe.current = subscribeToTurn(accepted.turn_id, {
         onEvent: handleEvent,
