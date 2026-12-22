@@ -21,7 +21,7 @@ import pytest
 from app.adapters.llm import deepseek, mock, openai  # noqa: F401
 from app.adapters.llm.registry import model_sees_images
 from app.ports.llm import ImagePart, TextPart
-from app.tasks.run_turn import _to_domain_message
+from app.tasks.historico import _to_domain_message
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 JPEG = b"\xff\xd8\xff\xe0fake"

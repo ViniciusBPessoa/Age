@@ -9,7 +9,6 @@ import logging
 from uuid import UUID
 
 from age_contracts.logs import descreve
-from sqlalchemy import text
 
 from app import tracing
 from app.adapters.llm.registry import build_llm
@@ -19,6 +18,7 @@ from app.crypto import ILEGIVEL, cofre, decifrar_texto, llm_context
 from app.db import user_session
 from app.ports.llm import LLMError, Message
 from app.prompts import build_title_prompt
+from app.repositories import credenciais, titulos
 
 log = logging.getLogger("ai-worker.maintenance")
 
@@ -39,18 +39,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
     settings = get_settings()
 
     async with user_session(user_id) as db:
-        row = (
-            await db.execute(
-                text(
-                    """
-                    SELECT title, title_is_auto FROM core.conversations
-                    WHERE id = :cid
-                    """
-                ),
-                {"cid": str(conversation_id)},
-            )
-        ).first()
-
+        row = await titulos.titulo_atual(db, conversation_id)
         if row is None:
             return {"status": "gone"}
         existing_title, is_auto = row
@@ -61,40 +50,17 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
         if existing_title:
             return {"status": "skipped", "reason": "already_titled"}
 
-        first = (
-            await db.execute(
-                text(
-                    """
-                    SELECT content_enc FROM core.messages
-                    WHERE conversation_id = :cid AND role = 'user'
-                      AND deleted_at IS NULL
-                    ORDER BY created_at ASC LIMIT 1
-                    """
-                ),
-                {"cid": str(conversation_id)},
-            )
-        ).first()
+        first = await titulos.primeira_mensagem(db, conversation_id)
 
         # Cifrada em repouso (migration 0016 do core-api). Ilegível não
         # vira título: o modelo resumiria o aviso "[conteúdo ilegível]".
-        first_message = decifrar_texto(user_id, first[0]) if first else None
+        first_message = decifrar_texto(user_id, first)
         if not first_message or first_message == ILEGIVEL:
             return {"status": "skipped", "reason": "no_user_message"}
 
-        cred = (
-            await db.execute(
-                text(
-                    """
-                    SELECT provider_key, encrypted_api_key, default_model
-                    FROM core.llm_credentials
-                    WHERE user_id = :uid AND is_active = true
-                      AND NOT (provider_key = ANY(CAST(:proibidos AS text[])))
-                    ORDER BY last_verified_at DESC NULLS LAST LIMIT 1
-                    """
-                ),
-                {"uid": str(user_id), "proibidos": provedores_proibidos()},
-            )
-        ).first()
+        cred = await credenciais.mais_recente(
+            db, user_id, proibidos=provedores_proibidos()
+        )
 
     title = _fallback_title(first_message)
     source = "fallback"
@@ -120,9 +86,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
         try:
             escolhida = (
                 provider_key,
-                cofre().decrypt(
-                    bytes(blob), llm_context(user_id)
-                ),
+                cofre().decrypt(bytes(blob), llm_context(user_id)),
                 model,
                 None,  # endereço é do operador, nunca da linha salva
             )
@@ -184,54 +148,15 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
     # `core.conversations` e do core-api, que e o dono daquele schema
     # (secao 2.3.2) - o worker so tem SELECT ali.
     async with user_session(user_id) as db:
-        await db.execute(
-            text(
-                """
-                INSERT INTO ai.title_suggestions
-                  (conversation_id, user_id, title, source)
-                VALUES (:cid, :uid, :title, :source)
-                ON CONFLICT (conversation_id) DO UPDATE
-                  SET title = EXCLUDED.title, source = EXCLUDED.source,
-                      applied = false, created_at = now()
-                """
-            ),
-            {
-                "cid": str(conversation_id),
-                "uid": str(user_id),
-                "title": title,
-                "source": source,
-            },
-        )
+        await titulos.sugerir(db, user_id, conversation_id, title=title, source=source)
 
         if gasto is not None:
-            pk, mdl, pt, ct, cached, custo = gasto
             # `turn_id` nulo: este gasto não vem de um turno de conversa
             # (ver migration 0006). `used_instance_key` fica `false`
             # porque a cota não é descontada — se fosse `true`, a soma
             # da cota passaria a incluir o que ela de propósito não
             # cobra, e o usuário veria o limite andar sozinho.
-            await db.execute(
-                text(
-                    """
-                    INSERT INTO ai.turn_usage
-                      (turn_id, user_id, provider_key, model,
-                       prompt_tokens, completion_tokens,
-                       cached_prompt_tokens, estimated_cost_usd,
-                       used_instance_key)
-                    VALUES (NULL, :uid, :pk, :model, :pt, :ct,
-                            :cached, :cost, false)
-                    """
-                ),
-                {
-                    "uid": str(user_id),
-                    "pk": pk,
-                    "model": mdl,
-                    "pt": pt,
-                    "ct": ct,
-                    "cached": cached,
-                    "cost": custo,
-                },
-            )
+            await titulos.registrar_gasto(db, user_id, gasto)
 
     return {"status": "done", "title": title, "source": source}
 

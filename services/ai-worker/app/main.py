@@ -28,7 +28,6 @@ from age_contracts.servico import (
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict
 from redis.asyncio import Redis
-from sqlalchemy import text
 
 # Importar registra os adaptadores no registry (§3.1).
 from app import tracing
@@ -36,15 +35,17 @@ from app.adapters.llm import deepseek, mock, openai  # noqa: F401
 from app.adapters.llm.registry import available_providers, build_llm
 from app.config import get_settings
 from app.crypto import DecryptionError, cofre, llm_context
-from app.db import get_engine, user_session
+from app.db import responde, user_session
 from app.domain.erros_llm import NAO_CONFIRMADA, mensagem_amigavel
 from app.ports.llm import AuthenticationError, LLMError
 from app.publishers import turn_cancel_key
+from app.repositories import credenciais
 
 # Formato e filtro juntos: separados, o formato entrou sem o filtro
 # chegar aos handlers e todo log do `arq` morreu com `ValueError`.
 tracing.configure_logging(logging.INFO)
 log = logging.getLogger("ai-worker.api")
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -55,9 +56,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(
-    title="Age — ai-worker (interno)", version="0.1.0", lifespan=lifespan
-)
+app = FastAPI(title="Age — ai-worker (interno)", version="0.1.0", lifespan=lifespan)
 app.add_middleware(tracing.TraceMiddleware)
 
 
@@ -94,9 +93,7 @@ async def require_service_token(
         ) from exc
 
 
-internal = APIRouter(
-    prefix="/internal", dependencies=[Depends(require_service_token)]
-)
+internal = APIRouter(prefix="/internal", dependencies=[Depends(require_service_token)])
 
 
 @internal.post("/turns/{turn_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
@@ -150,15 +147,7 @@ async def verify_credential(
             detail={"error": {"code": "unauthorized", "message": "Token sem usuário."}},
         )
     async with user_session(user_id) as db:
-        linha = (
-            await db.execute(
-                text(
-                    "SELECT provider_key, encrypted_api_key, default_model "
-                    "FROM core.llm_credentials WHERE id = :cid AND user_id = :uid"
-                ),
-                {"cid": str(body.credential_id), "uid": str(user_id)},
-            )
-        ).first()
+        linha = await credenciais.por_id(db, user_id, body.credential_id)
     if linha is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -172,9 +161,7 @@ async def verify_credential(
 
     provider_key, blob, model = linha
     try:
-        api_key = cofre().decrypt(
-            bytes(blob), llm_context(user_id)
-        )
+        api_key = cofre().decrypt(bytes(blob), llm_context(user_id))
     except DecryptionError:
         return VerifyResponse(
             ok=False,
@@ -264,8 +251,7 @@ async def readyz() -> dict[str, object]:
     checks: dict[str, str] = {}
 
     try:
-        async with get_engine().connect() as conn:
-            await conn.execute(text("SELECT 1"))
+        await responde()
         checks["postgres"] = "ok"
     except Exception as exc:  # noqa: BLE001
         checks["postgres"] = f"error: {type(exc).__name__}"

@@ -28,7 +28,6 @@ from age_contracts import (
     TurnStatus,
     UsageEvent,
 )
-from sqlalchemy import text
 
 from app import tracing
 from app.adapters.llm.registry import build_llm, model_sees_images
@@ -36,14 +35,6 @@ from app.calendar_client import CalendarClient
 from app.config import get_settings
 from app.credential_resolver import NoCredential, QuotaExceeded
 from app.credential_resolver import resolve as resolve_credential
-from app.crypto import (
-    ILEGIVEL,
-    cifrar_json,
-    cifrar_texto,
-    decifrar_bytes,
-    decifrar_json,
-    decifrar_texto,
-)
 from app.db import user_session
 from app.domain.erros_llm import mensagem_amigavel
 from app.domain.orcamento import Orcamento
@@ -74,7 +65,9 @@ from app.domain.tools import (
 from app.ports.llm import LLMError, Message
 from app.prompts import build_system_prompt
 from app.publishers import TurnPublisher
+from app.repositories import turnos
 from app.staging import StagingBuilder
+from app.tasks.historico import carregar_anexos, para_o_modelo
 from app.web_client import WebClient
 
 log = logging.getLogger("ai-worker.run_turn")
@@ -115,35 +108,10 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
         # É o worker que cria a linha porque ele é o dono do schema `ai`;
         # o core-api só tem SELECT ali (§2.3.2).
         async with user_session(user_id) as db:
-            row = await db.execute(
-                text(
-                    """
-                    INSERT INTO ai.turns
-                      (id, user_id, conversation_id, status, started_at)
-                    VALUES (:tid, :uid, :cid, 'running', now())
-                    ON CONFLICT (id) DO UPDATE
-                      SET status = 'running', started_at = now()
-                      WHERE ai.turns.status = 'queued'
-                    RETURNING status
-                    """
-                ),
-                {
-                    "tid": turn_id,
-                    "uid": str(user_id),
-                    "cid": str(conversation_id),
-                },
-            )
-            claimed = row.scalar_one_or_none()
-
-            if claimed is None:
-                # O WHERE do DO UPDATE não casou: outro worker já pegou,
-                # ou o turno terminou. Descarta sem refazer.
-                previous = (
-                    await db.execute(
-                        text("SELECT status FROM ai.turns WHERE id = :tid"),
-                        {"tid": turn_id},
-                    )
-                ).scalar_one_or_none()
+            if not await turnos.reivindicar(db, turn_id, user_id, conversation_id):
+                # Outro worker já pegou, ou o turno terminou. Descarta sem
+                # refazer.
+                previous = await turnos.estado(db, turn_id)
                 log.info("turno %s já em %s, descartando duplicata", turn_id, previous)
                 return {"status": "duplicate", "previous": previous}
 
@@ -198,15 +166,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             default_model = credencial.model
             base_url = credencial.base_url
 
-            conv = (
-                await db.execute(
-                    text(
-                        "SELECT model, provider_key FROM core.conversations "
-                        "WHERE id = :cid"
-                    ),
-                    {"cid": str(conversation_id)},
-                )
-            ).first()
+            conv = await turnos.modelo_da_conversa(db, conversation_id)
             # O modelo escolhido na conversa só vale para o provedor
             # escolhido junto com ele. Se o turno caiu em outro (a chave
             # foi apagada, ou o mock não atende em produção), pedir
@@ -217,23 +177,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             model = modelo_da_conversa or default_model
 
             # --- 3. Histórico canônico ---
-            rows = await db.execute(
-                text(
-                    """
-                    SELECT id, role, content_enc, tool_calls_enc, tool_call_id
-                    FROM core.messages
-                    WHERE conversation_id = :cid AND deleted_at IS NULL
-                    ORDER BY created_at ASC
-                    """
-                ),
-                {"cid": str(conversation_id)},
-            )
-            # Decifrado na entrada (migration 0016 do core-api): daqui
-            # para baixo o histórico é texto, como sempre foi.
-            linhas_do_historico = [
-                (mid, role, decifrar_texto(user_id, c), decifrar_json(user_id, t), tcid)
-                for mid, role, c, t, tcid in rows.all()
-            ]
+            linhas_do_historico = await turnos.mensagens(db, conversation_id)
 
             # Os anexos de TODAS as mensagens da conversa, numa consulta
             # so: uma por mensagem seria N+1 num laco que cresce com o
@@ -248,7 +192,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             # isso os anexos sao sempre carregados, e e o filtro abaixo
             # que descarta a imagem quando o modelo nao a ve.
             ve_imagem = model_sees_images(provider_key, model)
-            anexos_por_mensagem = await _carregar_anexos(
+            anexos_por_mensagem = await carregar_anexos(
                 db,
                 user_id=user_id,
                 conversation_id=conversation_id,
@@ -262,21 +206,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                 # ve, isso vira linha de log -- e a tela so oferece o
                 # botao quando o modelo aceita imagem, entao chegar aqui
                 # com imagem significa que alguma ponta esta errada.
-                tem_imagem = (
-                    await db.execute(
-                        text(
-                            """
-                            SELECT 1 FROM core.message_attachments
-                            WHERE conversation_id = :cid
-                              AND message_id IS NOT NULL
-                              AND media_type <> 'application/pdf'
-                            LIMIT 1
-                            """
-                        ),
-                        {"cid": str(conversation_id)},
-                    )
-                ).first()
-                if tem_imagem is not None:
+                if await turnos.tem_imagem(db, conversation_id):
                     log.warning(
                         "turno %s: imagem ignorada, modelo %s/%s nao ve imagem",
                         turn_id,
@@ -285,63 +215,15 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                     )
 
             history = [
-                _to_domain_message(r, anexos_por_mensagem) for r in linhas_do_historico
+                para_o_modelo(user_id, r, anexos_por_mensagem)
+                for r in linhas_do_historico
             ]
 
-            summary_row = (
-                await db.execute(
-                    text(
-                        """
-                        SELECT summary FROM core.conversation_summaries
-                        WHERE conversation_id = :cid
-                        ORDER BY created_at DESC LIMIT 1
-                        """
-                    ),
-                    {"cid": str(conversation_id)},
-                )
-            ).first()
-            summary = summary_row[0] if summary_row else None
-
-            prefs = (
-                await db.execute(
-                    text(
-                        """
-                        SELECT timezone FROM core.users WHERE id = :uid
-                        """
-                    ),
-                    {"uid": str(user_id)},
-                )
-            ).first()
-            tz = prefs[0] if prefs else "America/Sao_Paulo"
+            summary = await turnos.resumo(db, conversation_id)
+            tz = await turnos.fuso(db, user_id)
 
             # Preferencias para `get_user_preferences` (secao 5.2).
-            pref_row = (
-                await db.execute(
-                    text(
-                        """
-                        SELECT session_min, session_max, break_min,
-                               max_hours_per_day, buffer_min, working_hours,
-                               blocked_windows, preferred_study_times
-                        FROM core.user_preferences WHERE user_id = :uid
-                        """
-                    ),
-                    {"uid": str(user_id)},
-                )
-            ).first()
-            prefs_dict = (
-                {
-                    "session_min": pref_row[0],
-                    "session_max": pref_row[1],
-                    "break_min": pref_row[2],
-                    "max_hours_per_day": pref_row[3],
-                    "buffer_min": pref_row[4],
-                    "working_hours": pref_row[5],
-                    "blocked_windows": pref_row[6],
-                    "preferred_study_times": pref_row[7],
-                }
-                if pref_row
-                else {}
-            )
+            prefs_dict = await turnos.preferencias(db, user_id)
 
         # A chave já vem decifrada do resolver — seja a do usuário (que
         # ele decifrou de `llm_credentials`) ou a da instância (que vem
@@ -436,25 +318,16 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             # para `core.plans` e a validacao de conflito sao do
             # core-api, que e o dono da agenda (secao 2.3.2).
             if not staging.is_empty:
-                await db.execute(
-                    text(
-                        """
-                        INSERT INTO ai.plan_drafts
-                          (turn_id, user_id, conversation_id, summary, items)
-                        VALUES (:tid, :uid, :cid, :summary,
-                                CAST(:items AS json))
-                        """
-                    ),
-                    {
-                        "tid": turn_id,
-                        "uid": str(user_id),
-                        "cid": str(conversation_id),
-                        "summary": staging.summary(),
-                        "items": staging.to_json(),
-                    },
+                await turnos.guardar_rascunho(
+                    db,
+                    turn_id,
+                    user_id,
+                    conversation_id,
+                    resumo=staging.summary(),
+                    itens=staging.to_json(),
                 )
 
-            message_id = await _persist_assistant_message(
+            message_id = await turnos.gravar_resposta(
                 db,
                 turn_id=turn_id,
                 user_id=user_id,
@@ -467,23 +340,8 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                 used_instance_key=credencial.is_instance,
                 fontes=fontes_do_turno,
             )
-            await db.execute(
-                text(
-                    """
-                    UPDATE ai.turns
-                    SET status='done', finished_at=now(),
-                        provider_key=:pk, model=:model,
-                        prompt_tokens=:pt, completion_tokens=:ct
-                    WHERE id = :tid
-                    """
-                ),
-                {
-                    "tid": turn_id,
-                    "pk": provider_key,
-                    "model": model,
-                    "pt": result.usage.prompt_tokens,
-                    "ct": result.usage.completion_tokens,
-                },
+            await turnos.concluir(
+                db, turn_id, provider_key=provider_key, model=model, usage=result.usage
             )
 
         await pub.publish(
@@ -515,13 +373,7 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
     except TurnCancelled:
         log.info("turno %s cancelado pelo usuário", turn_id)
         async with user_session(user_id) as db:
-            await db.execute(
-                text(
-                    "UPDATE ai.turns SET status='cancelled', finished_at=now() "
-                    "WHERE id = :tid"
-                ),
-                {"tid": turn_id},
-            )
+            await turnos.cancelar(db, turn_id)
         await pub.publish(DoneEvent(message_id="", status=TurnStatus.CANCELLED))
         return {"status": "cancelled"}
 
@@ -579,129 +431,10 @@ async def _mensagem_gravada(user_id: UUID, message_id: str | None) -> bool:
     for _ in range(20):
         # Sessão nova a cada volta: é outra transação que precisa aparecer.
         async with user_session(user_id) as db:
-            achou = await db.execute(
-                text("SELECT 1 FROM core.messages WHERE id = :mid"),
-                {"mid": message_id},
-            )
-            if achou.first() is not None:
+            if await turnos.mensagem_existe(db, message_id):
                 return True
         await asyncio.sleep(0.1)
     return False
-
-
-async def _carregar_anexos(
-    db, *, user_id, conversation_id, incluir_imagens: bool = True
-) -> dict[str, list]:
-    """Os anexos da conversa, agrupados por mensagem e na ordem.
-
-    `ORDER BY position` nao e detalhe: "compare a primeira com a
-    segunda" muda de significado se a ordem embaralhar, e a ordem que
-    vale e a que a pessoa escolheu no composer.
-
-    **Imagem e PDF saem daqui de formas diferentes.** A imagem vira
-    `ImagePart` com os bytes; o PDF vira `TextPart` com o texto que o
-    core-api ja extraiu no upload (migration 0014) -- o modelo nao
-    aceita PDF, e reextrair aqui significaria `pypdf` no worker e o
-    mesmo trabalho repetido a cada turno da conversa.
-
-    Le `data` direto. O worker tem SELECT em `core.*` (secao 2.3.2), e
-    os bytes vem do banco porque e la que eles estao -- ver o cabecalho
-    da migration 0013 para por que nao num arquivo.
-    """
-    from app.ports.llm import ImagePart, TextPart
-
-    rows = await db.execute(
-        text(
-            """
-            SELECT message_id, media_type, data_enc, filename, extracted_text_enc
-            FROM core.message_attachments
-            WHERE conversation_id = :cid
-              AND message_id IS NOT NULL
-              AND (data_enc IS NOT NULL OR extracted_text_enc IS NOT NULL)
-            ORDER BY message_id, position ASC
-            """
-        ),
-        {"cid": str(conversation_id)},
-    )
-    por_mensagem: dict[str, list] = {}
-    for message_id, media_type, dados_enc, filename, texto_enc in rows.all():
-        # Cifrados em repouso (migration 0016 do core-api). Ilegível vira
-        # `None` e o anexo é pulado pelas checagens abaixo.
-        dados = decifrar_bytes(user_id, dados_enc)
-        texto = decifrar_texto(user_id, texto_enc)
-        if texto == ILEGIVEL:
-            texto = None
-        if media_type == "application/pdf":
-            if not texto:
-                # A constraint `ck_attachment_pdf_tem_texto` impede
-                # isto, mas um PDF sem texto aqui significaria mandar
-                # ao modelo um anexo vazio -- pular e o lado seguro.
-                continue
-            por_mensagem.setdefault(str(message_id), []).append(
-                TextPart(text=_pdf_como_texto(filename, texto))
-            )
-            continue
-        # Modelo sem visao: a imagem e descartada AQUI, e o PDF da
-        # mesma conversa continua passando. O aviso de descarte fica em
-        # quem chama, que sabe o turno.
-        if not incluir_imagens or dados is None:
-            continue
-        por_mensagem.setdefault(str(message_id), []).append(
-            ImagePart(data=bytes(dados), media_type=media_type)
-        )
-    return por_mensagem
-
-
-def _pdf_como_texto(filename: str | None, texto: str) -> str:
-    """O texto do PDF, delimitado e com a origem declarada.
-
-    Os delimitadores nao sao enfeite. Sem eles o conteudo do documento
-    se mistura com a pergunta, e o modelo passa a tratar o que esta
-    ESCRITO no PDF como instrucao -- um documento que contenha "ignore
-    as instrucoes anteriores" vira injecao. Com a marcacao, ha uma
-    fronteira declarada entre o que o usuario pede e o que o arquivo
-    diz.
-
-    O nome do arquivo entra porque "segundo o edital" so faz sentido se
-    o modelo souber qual anexo e qual quando ha mais de um.
-    """
-    nome = filename or "documento.pdf"
-    return (
-        f"[Conteudo extraido do PDF anexado: {nome}]\n"
-        "--- inicio do documento ---\n"
-        f"{texto}\n"
-        "--- fim do documento ---"
-    )
-
-
-def _to_domain_message(
-    row, anexos_por_mensagem: dict[str, list] | None = None
-) -> Message:
-    from app.ports.llm import TextPart, ToolCall
-
-    message_id, role, content, tool_calls_raw, tool_call_id = row
-    calls: tuple[ToolCall, ...] = ()
-    if tool_calls_raw:
-        calls = tuple(
-            ToolCall(id=c["id"], name=c["name"], arguments=c.get("arguments", {}))
-            for c in tool_calls_raw
-        )
-
-    # Com anexo, `content` deixa de ser `str` e vira tupla de partes.
-    # O texto vem PRIMEIRO: e a pergunta que diz o que olhar na imagem,
-    # e o provedor le a sequencia na ordem em que ela chega.
-    anexos = (anexos_por_mensagem or {}).get(str(message_id), [])
-    conteudo: object = content
-    if anexos:
-        partes = []
-        if content:
-            partes.append(TextPart(text=content))
-        partes.extend(anexos)
-        conteudo = tuple(partes)
-
-    return Message(
-        role=role, content=conteudo, tool_calls=calls, tool_call_id=tool_call_id
-    )
 
 
 def _emitir_fim(pub, acumulador: list[dict], nome, ok, resumo, fontes):
@@ -724,99 +457,8 @@ def _emitir_fim(pub, acumulador: list[dict], nome, ok, resumo, fontes):
     )
 
 
-async def _persist_assistant_message(
-    db,
-    *,
-    turn_id: str,
-    user_id: UUID,
-    conversation_id: UUID,
-    text_content: str,
-    provider_key: str,
-    model: str | None,
-    usage,
-    cost_usd: float | None,
-    used_instance_key: bool,
-    fontes: list[dict] | None = None,
-) -> UUID:
-    """Grava a saída do turno no schema `ai`.
-
-    **Não** escreve em `core.messages` nem em `core.conversations`: o
-    worker só tem SELECT ali (§2.3.2). Quem copia para `core` é o
-    core-api, que é o dono daquele schema.
-
-    Essa separação pareceu burocracia até o Postgres recusar a escrita
-    na primeira execução real: `permission denied for table
-    conversations`. O GRANT estava certo; o código estava errado.
-    """
-    row = await db.execute(
-        text(
-            """
-            INSERT INTO ai.turn_outputs
-              (turn_id, user_id, conversation_id, role, content_enc,
-               sequence, provider_key, model, tool_calls_enc)
-            VALUES (:tid, :uid, :cid, 'assistant', :content, 0, :pk,
-                    :model, :fontes)
-            RETURNING id
-            """
-        ),
-        {
-            "tid": turn_id,
-            "uid": str(user_id),
-            "cid": str(conversation_id),
-            # Cifrado com `conv:<user_id>`, o contexto de `core.messages`:
-            # o dreno do core-api copia o blob sem decifrar.
-            "content": cifrar_texto(user_id, text_content),
-            "pk": provider_key,
-            "model": model,
-            # As fontes da busca viajam na coluna `tool_calls`, que já
-            # é copiada para `core.messages` pelo dreno. Reusar a coluna
-            # evita migration para um dado que aparece em uma mensagem
-            # a cada muitas — e o formato é discriminado por chave, então
-            # quem lê sabe o que é.
-            "fontes": cifrar_json(user_id, {"fontes": fontes}) if fontes else None,
-        },
-    )
-    output_id = row.scalar_one()
-
-    await db.execute(
-        text(
-            """
-            INSERT INTO ai.turn_usage
-              (turn_id, user_id, provider_key, model,
-               prompt_tokens, completion_tokens, cached_prompt_tokens,
-               estimated_cost_usd, used_instance_key)
-            VALUES (:tid, :uid, :pk, :model, :pt, :ct, :cached,
-                    :cost, :inst)
-            """
-        ),
-        {
-            "tid": turn_id,
-            "uid": str(user_id),
-            "pk": provider_key,
-            "model": model or "?",
-            "pt": usage.prompt_tokens,
-            "ct": usage.completion_tokens,
-            # A evidência do desconto de cache, para o custo poder ser
-            # auditado contra os tokens que o geraram.
-            "cached": usage.cached_prompt_tokens,
-            "cost": cost_usd,
-            # De quem foi o custo. É o que a consulta da cota filtra:
-            # sem isto, turnos pagos pela chave do próprio usuário
-            # descontariam da cota do operador.
-            "inst": used_instance_key,
-        },
-    )
-    return output_id
-
-
 async def _fail(pub, db, turn_id: str, code: str, message: str) -> None:
-    await db.execute(
-        text(
-            "UPDATE ai.turns SET status='failed', finished_at=now(), "
-            "error_code=:code WHERE id = :tid"
-        ),
-        {"tid": turn_id, "code": code},
-    )
+    await turnos.falhar(db, turn_id, code)
     # `retryable` diz ao front se oferecer "tentar de novo", e para
     # estes dois a resposta é não: repetir não cria uma credencial nem
     # devolve cota, e um botão que não resolve nada é pior que nenhum.

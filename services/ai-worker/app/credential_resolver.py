@@ -49,11 +49,11 @@ from decimal import Decimal
 from uuid import UUID
 
 from age_contracts import PROVEDORES_SO_DE_TESTE
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.crypto import cofre, llm_context
+from app.repositories import credenciais as repo
 
 log = logging.getLogger("ai-worker.credential")
 
@@ -114,21 +114,7 @@ async def month_usage_usd(db: AsyncSession, user_id: UUID) -> Decimal:
     "seu limite deste mês" — e é o que vai bater com uma fatura, no dia
     em que houver.
     """
-    row = (
-        await db.execute(
-            text(
-                """
-                SELECT COALESCE(SUM(estimated_cost_usd), 0)
-                FROM ai.turn_usage
-                WHERE user_id = :uid
-                  AND used_instance_key = true
-                  AND created_at >= date_trunc('month', now())
-                """
-            ),
-            {"uid": str(user_id)},
-        )
-    ).first()
-    return Decimal(str(row[0])) if row and row[0] is not None else Decimal(0)
+    return await repo.gasto_da_casa_no_mes(db, user_id)
 
 
 async def resolve(
@@ -144,36 +130,14 @@ async def resolve(
     """
     settings = get_settings()
 
-    cred = (
-        await db.execute(
-            text(
-                """
-                SELECT provider_key, encrypted_api_key, default_model
-                FROM core.llm_credentials
-                WHERE user_id = :uid AND is_active = true
-                  AND NOT (provider_key = ANY(CAST(:proibidos AS text[])))
-                  AND provider_key = COALESCE(
-                      (SELECT provider_key FROM core.conversations
-                       WHERE id = :cid),
-                      provider_key
-                  )
-                LIMIT 1
-                """
-            ),
-            {
-                "uid": str(user_id),
-                "cid": str(conversation_id),
-                "proibidos": provedores_proibidos(),
-            },
-        )
-    ).first()
+    cred = await repo.da_conversa(
+        db, user_id, conversation_id, proibidos=provedores_proibidos()
+    )
 
     if cred is not None:
         provider_key, blob, default_model = cred[:3]
         return ResolvedCredential(
-            api_key=cofre().decrypt(
-                bytes(blob), llm_context(user_id)
-            ),
+            api_key=cofre().decrypt(bytes(blob), llm_context(user_id)),
             provider_key=provider_key,
             model=default_model,
             # Nunca o que está salvo na linha: `base_url` já foi campo
@@ -219,12 +183,4 @@ async def _quota_limit(db: AsyncSession, user_id: UUID) -> Decimal:
     liberar uma conta específica (a sua, por exemplo) não depende de
     adivinhar um teto que nunca será atingido.
     """
-    row = (
-        await db.execute(
-            text("SELECT monthly_quota_usd FROM core.users WHERE id = :uid"),
-            {"uid": str(user_id)},
-        )
-    ).first()
-    if row is None or row[0] is None:
-        return Decimal(0)
-    return Decimal(str(row[0]))
+    return await repo.cota_mensal(db, user_id) or Decimal(0)

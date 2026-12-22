@@ -50,9 +50,7 @@ async def echo(ctx: dict, payload: dict) -> dict:
 
             await pub.publish(ToolStartEvent(name=tool))
             await asyncio.sleep(0.4)
-            await pub.publish(
-                ToolEndEvent(name=tool, ok=True, summary="ok (simulado)")
-            )
+            await pub.publish(ToolEndEvent(name=tool, ok=True, summary="ok (simulado)"))
 
         # Fase de texto: streaming token a token.
         resposta = f"Recebi sua mensagem: {message}"
@@ -72,9 +70,7 @@ async def echo(ctx: dict, payload: dict) -> dict:
                 provider_key="mock",
             )
         )
-        await pub.publish(
-            DoneEvent(message_id=turn_id, status=TurnStatus.DONE)
-        )
+        await pub.publish(DoneEvent(message_id=turn_id, status=TurnStatus.DONE))
         return {"status": "done"}
 
     except Exception:
@@ -96,6 +92,4 @@ async def echo(ctx: dict, payload: dict) -> dict:
 async def _cancel(pub: TurnPublisher) -> None:
     from age_contracts import DoneEvent as _Done
 
-    await pub.publish(
-        _Done(message_id="", status=TurnStatus.CANCELLED)
-    )
+    await pub.publish(_Done(message_id="", status=TurnStatus.CANCELLED))
