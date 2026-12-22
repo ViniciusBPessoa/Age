@@ -166,8 +166,8 @@ export function useAnexos(): EstadoDeAnexos {
           if (!res.ok) {
             const erro = await res.json().catch(() => null);
             const motivo =
-              erro?.detail?.message ??
-              erro?.message ??
+              erro?.detail?.error?.message ??
+              erro?.error?.message ??
               "não deu para enviar esta imagem";
             setAnexos((a) =>
               a.map((item) =>

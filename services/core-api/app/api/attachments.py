@@ -111,7 +111,7 @@ async def upload_attachment(
         # não serve. E `motivo` é escrito para quem está olhando a tela.
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "imagem_recusada", "message": e.motivo},
+            detail={"error": {"code": "imagem_recusada", "message": e.motivo}},
         ) from e
 
     nome = (file.filename or ("documento.pdf" if anexo.e_pdf else "imagem"))[:200]
@@ -133,7 +133,7 @@ async def upload_attachment(
         except PdfRecusado as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": "pdf_recusado", "message": e.motivo},
+                detail={"error": {"code": "pdf_recusado", "message": e.motivo}},
             ) from e
         texto, paginas, lidas = pdf.texto, pdf.paginas, pdf.paginas_lidas
 
@@ -200,8 +200,10 @@ async def vincular_anexos(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
-                "code": "anexos_demais",
-                "message": f"No máximo {MAXIMO_POR_MENSAGEM} imagens por mensagem.",
+                "error": {
+                    "code": "anexos_demais",
+                    "message": f"No máximo {MAXIMO_POR_MENSAGEM} imagens por mensagem.",
+                }
             },
         )
 
@@ -221,17 +223,21 @@ async def vincular_anexos(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={
-                    "code": "anexo_desconhecido",
-                    "message": "Um dos anexos não existe mais. Envie a imagem de novo.",
-                },
+                "error": {
+                        "code": "anexo_desconhecido",
+                        "message": "Um dos anexos não existe mais. Envie a imagem de novo.",
+                }
+            },
             )
         if anexo.message_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={
-                    "code": "anexo_ja_usado",
-                    "message": "Este anexo já foi enviado em outra mensagem.",
-                },
+                "error": {
+                        "code": "anexo_ja_usado",
+                        "message": "Este anexo já foi enviado em outra mensagem.",
+                }
+            },
             )
 
     for posicao, anexo_id in enumerate(unicos):
@@ -290,7 +296,7 @@ async def attachment_content(
     if dados is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "anexo_nao_encontrado", "message": "Anexo não existe."},
+            detail={"error": {"code": "anexo_nao_encontrado", "message": "Anexo não existe."}},
         )
 
     return Response(

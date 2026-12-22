@@ -1265,7 +1265,12 @@
   "pedido": "POST /tasks/lists {\"json\": {\"name\": \"  \"}}",
   "status": 422,
   "r": {
-   "detail": "Dê um nome à lista."
+   "detail": {
+    "error": {
+     "code": "invalid_input",
+     "message": "Dê um nome à lista."
+    }
+   }
   }
  },
  {
@@ -1860,7 +1865,12 @@
   "pedido": "POST /routines/preview {\"json\": {\"title\": \"Academia\", \"rrule\": \"FREQ=MINUTELY\", \"duration_min\": 60, \"started_at\": \"2027-01-04T19:00:00-03:00\"}}",
   "status": 422,
   "r": {
-   "detail": "rrule inválida: a menor frequência aceita é a diária"
+   "detail": {
+    "error": {
+     "code": "invalid_input",
+     "message": "rrule inválida: a menor frequência aceita é a diária"
+    }
+   }
   }
  },
  {
@@ -2888,7 +2898,12 @@
   "pedido": "POST /privacy/delete-account {\"json\": {\"confirm_email\": \"a@b.c\"}}",
   "status": 422,
   "r": {
-   "detail": "Digite o e-mail da conta para confirmar. Isso existe para um clique acidental não apagar tudo."
+   "detail": {
+    "error": {
+     "code": "invalid_input",
+     "message": "Digite o e-mail da conta para confirmar. Isso existe para um clique acidental não apagar tudo."
+    }
+   }
   }
  }
 ]

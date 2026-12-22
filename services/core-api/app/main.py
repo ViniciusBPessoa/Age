@@ -20,6 +20,7 @@ from app.api import (
     calendar,
     conversations,
     echo,
+    erros,
     health,
     llm,
     plans,
@@ -94,6 +95,9 @@ app.add_middleware(
 # antes da autenticação, porque um 401 é exatamente o tipo de resposta
 # que se vai querer rastrear.
 app.add_middleware(tracing.TraceMiddleware)
+
+# Um formato de erro para tudo, inclusive o que ninguém previu.
+erros.instalar(app)
 
 # /healthz e /readyz na raiz: o Compose e o orquestrador esperam ali,
 # não sob /api/v1.
