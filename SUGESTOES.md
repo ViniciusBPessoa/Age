@@ -20,23 +20,30 @@ Esforço: **P** (até 1 dia), **M** (2 a 5 dias), **G** (1 a 2 semanas).
 
 | # | Sugestão | Por quê | Esforço |
 |---|---|---|---|
-| 1 | **Criptografia dos dados sensíveis em repouso** | Já combinada como próxima etapa. Títulos, descrições e conversas são o que há de mais pessoal no banco. A infraestrutura de chave por usuário já existe (`core/crypto.py`, HKDF a partir da `MASTER_KEY`). | M |
 | 2 | **Importar a grade da faculdade por foto ou PDF** | O primeiro uso de quem chega é cadastrar as aulas, e isso é chato. O chat já lê imagem e PDF: falta uma intenção dedicada que devolva eventos **fixos e recorrentes** como proposta. É o momento "uau" do onboarding. | M |
 | 3 | **Importar e exportar `.ics`** (iCalendar) | Importar o calendário acadêmico ou o de outro app sem esperar os adaptadores do Google. Exportar um link somente leitura deixa a agenda do Age aparecer no celular, no app de calendário nativo. Resolve "não há app nativo" sem fazer um. | M |
 | 4 | **Adaptadores Google Calendar e Google Tasks** | Já planejados, com a suíte de contrato escrita e esperando (`README`, "O que ainda não tem"). Quem usa o Google não vai largar o Google; o Age precisa ler de lá. | G |
-| 5 | **Modo foco ligado ao bloco da agenda** | Um cronômetro (estilo Pomodoro) que abre a partir de uma sessão de estudo e registra o tempo **real** ao terminar. O Age já recalibra estimativas pelo tempo real (§5.5); hoje esse dado depende de a pessoa contar no chat. | M |
 
 ## Prioridade média
 
 | # | Sugestão | Por quê | Esforço |
 |---|---|---|---|
-| 6 | **Paleta de comandos (Ctrl+K)** | Buscar evento, tarefa ou conversa e executar ações ("nova tarefa", "ir para sexta") de qualquer tela. É o padrão do Linear, do Notion e do Notion Calendar, e combina com os atalhos que a agenda ganhou. | M |
-| 7 | **Linguagem natural na criação rápida, sem LLM** | Escrever "dentista qui 15h" no balão da agenda e o horário se ajustar sozinho, com um parser local de datas em pt-BR. Rápido, grátis e funciona sem chave de API. | P |
-| 8 | **Mapa de carga no mês** | A rota `GET /calendar/workload` já existe e não aparece em nenhuma tela. Pintar os dias do mês (e do mês em miniatura) pela carga mostra a semana sobrecarregada antes de marcar mais. | P |
 | 9 | **Provas como entidade** | Hoje a prova é só a data-limite de um plano. Tratá-la como coisa própria (matéria, data, peso) dá uma contagem regressiva na agenda e deixa o Age priorizar entre duas provas na mesma semana. | M |
-| 10 | **Revisão semanal guiada** | Um botão "Planejar a semana" que abre uma conversa com roteiro: o que ficou para trás, o que vence, proposta para a semana. Respeita §1.2, porque é a pessoa que inicia. | P |
-| 11 | **PWA instalável** | Manifesto e ícone para "Adicionar à tela inicial", com abertura em tela cheia no celular. Leitura offline da agenda da semana é o passo seguinte. | P |
-| 12 | **Passkey ou 2FA (TOTP)** | O login já é sólido (Argon2id, refresh rotativo, limite por IP agora corrigido). O próximo degrau de segurança da conta é um segundo fator. | M |
+
+## Já feito
+
+Os números são os da lista original.
+
+- **5. Modo foco:** o Pomodoro registra o tempo real pela integração (§7.4).
+- **6. Paleta de comandos**, **7. criação rápida em português sem LLM**,
+  **8. carga no mês**, **10. planejar a semana** e **11. instalar no
+  celular:** rodada 3.
+- **1. Criptografia em repouso:** conversas e anexos.
+
+## Fora, por decisão
+
+- **1.** Cifrar títulos e descrições: o planejador consulta os dois no SQL.
+- **12.** Segundo fator no login.
 
 ## Pedem decisão sua
 
@@ -47,17 +54,15 @@ Esforço: **P** (até 1 dia), **M** (2 a 5 dias), **G** (1 a 2 semanas).
 
 ## Qualidade e operação
 
-- ~~Teste de acessibilidade automático na CI~~ (feito na rodada 3).
-- **Backup automático do Postgres** com restauração testada. É o único
-  dado do produto que não se recupera.
+- **Backup automático do Postgres.** O `.\age.ps1 backup` existe e a
+  restauração foi testada, mas depende de alguém lembrar de rodar.
 - **Rastreamento de erros no front** (Sentry ou OpenTelemetry). O
   `trace_id` já atravessa os três serviços; falta o navegador.
-- ~~CSP com *nonce*~~ (feito na rodada 3).
-- **README desatualizado em dois pontos**: "Arrastar evento na
-  timeline" já existe (esta branch), e a frase "O Age não tem chave
-  própria" contradiz a chave de instância opcional (§3451).
 
-## Velocidade das rotas (medida nesta revisão)
+## Velocidade das rotas
+
+Medida antes da CSP com *nonce* da rodada 3; o custo dela está em
+[SEGURANCA.md](SEGURANCA.md).
 
 Build de produção, servidor local, mediana de 3 cargas a frio por rota,
 navegador real (Chromium):
@@ -83,8 +88,3 @@ celular, a barra lateral e os balões podem ser carregados sob demanda.
 **Ponto de atenção:** essas medidas são do modo de produção
 (`.\age.ps1 prod`). O modo de desenvolvimento (`up`) recompila cada tela
 na primeira visita e leva segundos; não é a velocidade real do app.
-
-**Defeito encontrado ao medir:** depois de 15 minutos parado, abrir
-qualquer tela mandava para o login, mesmo com a sessão de 30 dias
-válida. A renovação só acontecia nas chamadas de API, não no
-carregamento da página. Corrigido nesta branch (`middleware.ts`).

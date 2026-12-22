@@ -116,6 +116,28 @@ isto** — ele avisa e para, mas o aviso existe por um motivo: perder a
 `MASTER_KEY` significa perder as credenciais salvas (sua chave da
 DeepSeek, entre elas).
 
+### Em outro computador
+
+```powershell
+git clone https://github.com/ViniciusBPessoa/Age.git
+cd Age
+```
+
+Se o repositório virar privado, o jeito mais simples é o **GitHub
+Desktop** (`File → Clone repository`), que cuida do login.
+
+O `.env` **não vem no clone**, porque é segredo. Rode `.\age.ps1 env`
+(`make env` no Linux e no Mac) e depois decida:
+
+- **Banco novo:** não precisa mexer em mais nada.
+- **Levar os seus dados:** faça `.\age.ps1 backup` aqui, leve o arquivo e
+  copie do `.env` antigo a `MASTER_KEY` e a `BACKUP_PASSPHRASE` antes de
+  restaurar. Com outra `MASTER_KEY` o Age sobe, mas não lê as chaves de
+  API nem as conversas.
+
+Antes de trocar de máquina, `Push origin`; ao chegar na outra,
+`Pull origin`. Commit que não subiu não existe no outro computador.
+
 ---
 
 ## Conferir se está no ar

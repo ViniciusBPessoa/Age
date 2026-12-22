@@ -27,12 +27,10 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 
-# Gerado
+# Capturas do `scripts/telas.mjs`
+services/web/telas/
 
 # Editores e SO
-.vscode/*
-!.vscode/settings.json
-.idea/
 .DS_Store
 Thumbs.db
 

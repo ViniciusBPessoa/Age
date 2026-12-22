@@ -7,8 +7,8 @@ for flexível quando necessário.
 
 Nada é escrito sem você aprovar.
 
-- **Como subir e encerrar:** [COMO-RODAR.md](COMO-RODAR.md)
-- **Clonar noutra máquina:** [SUBIR-NO-GITHUB.md](SUBIR-NO-GITHUB.md)
+- **Como subir, encerrar e levar para outro computador:** [COMO-RODAR.md](COMO-RODAR.md)
+- **Regras visuais:** [DESIGN.md](DESIGN.md)
 - **Especificação completa:** [ARQUITETURA.md](ARQUITETURA.md)
 - **Acompanhamento:** [PROGRESSO.md](PROGRESSO.md)
 - **Auditoria de segurança:** [SEGURANCA.md](SEGURANCA.md)
@@ -43,17 +43,16 @@ O que funciona, ponta a ponta, contra containers reais:
   reserva. O que *você* faz é decisão tomada, não proposta a aprovar.
 - **Uso e custo** por dia e por mensagem, com preço fora de pico e
   acerto de cache contabilizados.
+- **Pomodoro**: um aplicativo de fora lê o dia e registra o tempo de foco
+  com um token próprio, que não abre mais nada (§7.4).
 - **Interface**: onboarding que não deixa ninguém num chat morto,
-  chat com streaming token a token, revisão de plano item por item,
-  timeline com proposto hachurado, e as telas de tarefa, estudo, rotina,
-  relatório e privacidade. Paleta **Céu** (azul de agenda, laranja no
-  fixo, roxo no proposto) calculada em OKLCH com contraste AA nos dois
-  modos; tema sistema, claro ou escuro à escolha de quem usa;
-  tipografia Inter auto-hospedada e ícones próprios.
+  revisão de plano item por item, proposto e confirmado distintos de
+  relance em todas as telas, busca com Ctrl+K, temas claro e escuro e
+  instalação no celular.
 
 Validado: **290 verificações de smoke** (22 + 35 + 27 + 30 + 38 + 56 +
-82) contra containers reais, **686 testes** no backend (384 no core-api,
-302 no ai-worker) e **377** no front. Lint limpo nos três serviços, `tsc --noEmit` e
+82) contra containers reais, **1207 testes** no backend (805 no core-api,
+402 no ai-worker) e **550** no front. Lint limpo nos três serviços, `tsc --noEmit` e
 `prettier --check` sem erros, `next build` passando.
 
 Abra <http://localhost:3000> (desenvolvimento, `.\age.ps1 up`) ou
@@ -115,8 +114,8 @@ bash infra/smoke-ui.sh     # interface
 Os dois expõem os mesmos comandos; `.\age.ps1 help` ou `make help` lista
 todos.
 
-Depois: <http://localhost:3000> (diagnóstico) e
-<http://localhost:8000/docs> (API).
+Depois: <http://localhost:3000> (o app; `/diagnostics` testa o encanamento
+sem gastar token) e <http://localhost:8000/docs> (API).
 
 > `make env` gera uma `MASTER_KEY` aleatória. **Perdê-la significa perder
 > todas as credenciais salvas** — elas são cifradas com uma chave
@@ -192,12 +191,14 @@ cifrado. O histórico das três auditorias está em
 
 ```
 services/
-  web/          Next.js 15 — UI e BFF
-  core-api/     FastAPI — auth, planos, agenda, tarefas
-  ai-worker/    FastAPI + ARQ — LLM e sincronização
+  web/            Next.js 15: UI e BFF
+  core-api/       FastAPI: auth, planos, agenda, tarefas
+  ai-worker/      FastAPI + ARQ: LLM e jobs longos
 packages/
-  age-contracts/  payloads de fila e eventos (compartilhado)
-  age-cofre/      a cifra em repouso (compartilhado)
-infra/
-  docker-compose.yml, Dockerfiles, init-db.sql, smoke.sh
+  age-contracts/  payloads de fila, eventos e token de serviço
+  age-cofre/      a cifra em repouso
+infra/            composes, Dockerfiles, Caddy, init-db e smokes
+age.ps1           comandos no Windows (no Linux e no Mac, Makefile)
 ```
+
+As camadas dentro de cada serviço estão em [ARQUITETURA.md](ARQUITETURA.md) §2.5.

@@ -303,7 +303,7 @@ age/
 │       │   ├── calendar/         # idem, para a agenda
 │       │   ├── calendar-timeline/  # encapsula a lib (§2.4)
 │       │   ├── busca/            # a paleta do Ctrl+K e as ações dela
-│       │   ├── plan-review/  settings/  tasks/ …
+│       │   ├── plan-review/  settings/  tasks/ …   # uma pasta por tela
 │       │   └── ui/               # primitivas (DESIGN.md)
 │       ├── lib/                  # api-client, sse, tipos com nome de gente
 │       └── tests/
