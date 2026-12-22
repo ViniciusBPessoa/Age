@@ -98,7 +98,7 @@ export function EditarTarefaDialog({
           <Input
             id="t-titulo"
             value={titulo}
-            autoFocus
+            data-foco
             onChange={(e) => {
               setTitulo(e.target.value);
               setErro(null);

@@ -15,6 +15,10 @@ import { Button } from "./botao";
  * errado: Escape fecha, o foco fica preso dentro, e o resto da página
  * fica inerte para leitor de tela. Um `<div>` com `position: fixed` não
  * tem nada disso.
+ *
+ * O campo com `data-foco` recebe o foco ao abrir. `autoFocus` não serve
+ * aqui: roda antes do `showModal`, que em seguida foca o "Fechar", e a
+ * primeira barra de espaço digitada fechava o formulário.
  */
 export function Dialog({
   open,
@@ -40,7 +44,10 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      el.querySelector<HTMLElement>("[data-foco]")?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
 

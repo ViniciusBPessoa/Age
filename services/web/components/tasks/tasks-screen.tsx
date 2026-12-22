@@ -712,7 +712,7 @@ function CreateTaskDialog({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={500}
-            autoFocus
+            data-foco
           />
         </Field>
 
