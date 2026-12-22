@@ -9,7 +9,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Bloco } from "@/components/settings/secao";
 import {
@@ -17,7 +17,6 @@ import {
   Badge,
   Button,
   Dialog,
-  Field,
   Input,
   LoadError,
   Spinner,
@@ -36,6 +35,8 @@ export function ConexaoDoPomodoro({ timezone }: { timezone: string }) {
   const conexao = useQuery({
     queryKey: CHAVE,
     queryFn: () => api.get<PomodoroConnection>("/pomodoro/connection"),
+    // Quem volta do aplicativo quer ver se ele já entrou.
+    staleTime: 0,
   });
   const reler = () => queryClient.invalidateQueries({ queryKey: CHAVE });
 
@@ -56,14 +57,13 @@ export function ConexaoDoPomodoro({ timezone }: { timezone: string }) {
   });
 
   const atual = conexao.data;
+  // Depois do primeiro uso não há mais o que ensinar.
+  const falta = atual && (token !== null || !atual.last_used_at);
 
   return (
     <Bloco className="py-3.5">
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
-        Pomodoro
-        {atual?.connected ? <Badge tone="ok">conectado</Badge> : null}
-      </p>
-      <p className="mt-1 text-sm leading-relaxed text-muted">
+      <h3 className="font-sans text-sm font-semibold">Pomodoro</h3>
+      <p className="mt-1 max-w-[36rem] text-sm leading-relaxed text-muted">
         O aplicativo lê o seu dia, registra o tempo de foco e conclui sessões e tarefas.
         Ele não cria, move nem apaga nada na agenda, e não vê suas conversas.
       </p>
@@ -79,33 +79,77 @@ export function ConexaoDoPomodoro({ timezone }: { timezone: string }) {
         </p>
       ) : null}
 
-      {token ? <TokenNovo token={token} onPronto={() => setToken(null)} /> : null}
-
-      {atual?.connected ? (
+      {atual ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="tnum min-w-0 flex-1 text-sm text-muted">
-            {atual.last_used_at
-              ? `Último uso: ${momentoCurto(atual.last_used_at, timezone)}`
-              : "Ainda não foi usado."}
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => setConfirmando(true)}>
-            Revogar acesso
-          </Button>
-        </div>
-      ) : atual ? (
-        <div className="mt-3">
-          <Button size="sm" loading={criar.isPending} onClick={() => criar.mutate()}>
-            Criar token
-          </Button>
+          <Estado conexao={atual} timezone={timezone} />
+          {atual.connected ? (
+            <Button variant="secondary" onClick={() => setConfirmando(true)}>
+              Revogar acesso
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
-      {criar.isError ? (
-        <Alerta className="mt-3">
-          {criar.error instanceof RequestFailed
-            ? criar.error.message
-            : "Não consegui criar o token. Tente de novo."}
-        </Alerta>
+      {falta ? (
+        <ol className="mt-5 max-w-[36rem] space-y-5">
+          <Passo n={1} titulo="Cole o endereço no aplicativo">
+            <Copiavel rotulo="Endereço do Age" valor={window.location.origin} />
+          </Passo>
+          <Passo n={2} titulo="Crie o token e copie">
+            {token ? (
+              <Copiavel
+                rotulo="Token do Pomodoro"
+                valor={token}
+                botao="Copiar token"
+                principal
+              />
+            ) : atual.connected ? (
+              <p className="text-sm leading-relaxed text-muted">
+                O token já foi criado e não aparece de novo. Se você não copiou, revogue
+                o acesso e crie outro.
+              </p>
+            ) : (
+              <>
+                <p className="mb-2 text-sm leading-relaxed text-muted">
+                  Ele aparece uma vez só. Tenha o aplicativo aberto para colar.
+                </p>
+                <Button
+                  variant="primary"
+                  loading={criar.isPending}
+                  onClick={() => criar.mutate()}
+                >
+                  Criar token
+                </Button>
+              </>
+            )}
+            {token ? (
+              <Alerta tom="aviso" className="mt-3">
+                Copie agora: ao sair desta tela, o token não aparece de novo.
+              </Alerta>
+            ) : null}
+            {criar.isError ? (
+              <Alerta className="mt-3">
+                {criar.error instanceof RequestFailed
+                  ? criar.error.message
+                  : "Não consegui criar o token. Tente de novo."}
+              </Alerta>
+            ) : null}
+          </Passo>
+          <Passo n={3} titulo="Cole o token no aplicativo">
+            <p className="text-sm leading-relaxed text-muted">
+              Quando ele ler o seu dia, o último uso aparece aqui.
+            </p>
+            {token ? (
+              <Button
+                variant="ghost"
+                className="-ml-4 mt-1"
+                onClick={() => setToken(null)}
+              >
+                Já colei
+              </Button>
+            ) : null}
+          </Passo>
+        </ol>
       ) : null}
 
       <Dialog
@@ -139,12 +183,73 @@ export function ConexaoDoPomodoro({ timezone }: { timezone: string }) {
   );
 }
 
-function TokenNovo({ token, onPronto }: { token: string; onPronto: () => void }) {
+/** Um dos três: sem token, criado e nunca usado, em uso. */
+function Estado({
+  conexao,
+  timezone,
+}: {
+  conexao: PomodoroConnection;
+  timezone: string;
+}) {
+  const [tom, nome, detalhe] = !conexao.connected
+    ? (["neutral", "sem token", "O aplicativo ainda não tem acesso."] as const)
+    : conexao.last_used_at
+      ? ([
+          "ok",
+          "conectado",
+          `Último uso: ${momentoCurto(conexao.last_used_at, timezone)}`,
+        ] as const)
+      : (["warn", "token criado", "Ainda não foi usado."] as const);
+  return (
+    <p
+      role="status"
+      className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-3"
+    >
+      <Badge tone={tom}>{nome}</Badge>
+      <span className="tnum text-sm text-muted">{detalhe}</span>
+    </p>
+  );
+}
+
+function Passo({
+  n,
+  titulo,
+  children,
+}: {
+  n: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2">
+      <span aria-hidden className="tnum text-sm font-semibold text-muted">
+        {n}.
+      </span>
+      <div className="min-w-0">
+        <p className="mb-2 text-sm font-semibold">{titulo}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** Um valor para levar ao aplicativo. Se copiar falhar, dá para selecionar. */
+function Copiavel({
+  rotulo,
+  valor,
+  botao = "Copiar",
+  principal = false,
+}: {
+  rotulo: string;
+  valor: string;
+  botao?: string;
+  principal?: boolean;
+}) {
   const [aviso, setAviso] = useState("");
 
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(token);
+      await navigator.clipboard.writeText(valor);
       setAviso("Copiado.");
     } catch {
       setAviso("Não consegui copiar. Selecione o texto e copie.");
@@ -152,32 +257,29 @@ function TokenNovo({ token, onPronto }: { token: string; onPronto: () => void })
   }
 
   return (
-    <div className="mt-4 max-w-[36rem] space-y-3">
-      <Field
-        label="Token do Pomodoro"
-        htmlFor="pomodoro-token"
-        hint="Copie agora e cole no aplicativo. Ele não aparece de novo."
-      >
+    <>
+      <div className="flex flex-wrap gap-2">
         <Input
-          id="pomodoro-token"
+          aria-label={rotulo}
           readOnly
           autoComplete="off"
           spellCheck={false}
-          value={token}
+          value={valor}
           onFocus={(e) => e.target.select()}
+          className="min-w-[12rem] flex-1"
         />
-      </Field>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="primary" onClick={() => void copiar()}>
-          Copiar token
+        <Button
+          variant={principal ? "primary" : "secondary"}
+          className="h-11"
+          aria-label={botao === "Copiar" ? `Copiar: ${rotulo}` : undefined}
+          onClick={() => void copiar()}
+        >
+          {botao}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onPronto}>
-          Já colei
-        </Button>
-        <span role="status" className="text-sm text-muted">
-          {aviso}
-        </span>
       </div>
-    </div>
+      <p role="status" className="mt-1 text-sm text-muted empty:hidden">
+        {aviso}
+      </p>
+    </>
   );
 }

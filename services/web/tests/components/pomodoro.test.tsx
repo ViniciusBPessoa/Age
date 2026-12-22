@@ -70,6 +70,46 @@ it("revogar pede confirmação", async () => {
   expect(await screen.findByRole("button", { name: "Criar token" })).toBeTruthy();
 });
 
+it("diz em que pé está, e só ensina enquanto falta", async () => {
+  const { unmount } = abre();
+  expect(await screen.findByText("sem token")).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByText(/aparece uma vez só/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Revogar acesso" })).toBeNull();
+  unmount();
+
+  // Criado em outra visita: o token não volta, e a tela diz o que fazer.
+  conexao = { ...conexao, connected: true };
+  cliente.clear();
+  const segunda = abre();
+  expect(await screen.findByText("token criado")).toBeTruthy();
+  expect(screen.getByText(/revogue o acesso e crie outro/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Criar token" })).toBeNull();
+  segunda.unmount();
+
+  conexao = { ...conexao, last_used_at: "2026-12-22T17:30:00Z" };
+  cliente.clear();
+  abre();
+  expect(await screen.findByText("conectado")).toBeTruthy();
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+it("copia o endereço do Age, sem caminho nenhum", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  abre();
+  const campo = await screen.findByLabelText("Endereço do Age");
+  expect((campo as HTMLInputElement).value).toBe(window.location.origin);
+  fireEvent.click(screen.getByRole("button", { name: "Copiar: Endereço do Age" }));
+  expect(await screen.findByText("Copiado.")).toBeTruthy();
+  expect(writeText).toHaveBeenCalledWith(window.location.origin);
+
+  writeText.mockRejectedValue(new Error("sem permissão"));
+  fireEvent.click(screen.getByRole("button", { name: "Copiar: Endereço do Age" }));
+  expect(await screen.findByText(/Selecione o texto/)).toBeTruthy();
+  vi.unstubAllGlobals();
+});
+
 it("diz o que falhou ao criar e ao carregar", async () => {
   vi.spyOn(api, "post").mockRejectedValue(
     new RequestFailed(409, "already_connected", "O Pomodoro já está conectado."),
