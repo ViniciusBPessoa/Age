@@ -273,3 +273,54 @@ def test_normalize_is_idempotent() -> None:
 def test_estimate_tokens_is_monotonic() -> None:
     assert estimate_tokens(None) == 0
     assert estimate_tokens("a" * 400) > estimate_tokens("a" * 40)
+
+
+# ---------------------------------------------------------------
+# Anexos: o conteúdo é uma tupla de partes
+# ---------------------------------------------------------------
+def test_pdf_conta_pelo_texto_e_nao_pelo_numero_de_partes() -> None:
+    """Um PDF de 40 mil caracteres valia 1 token, e a conversa estourava o
+    contexto do provedor sem que nada fosse cortado."""
+    from app.domain.history import _message_tokens
+    from app.ports.llm import ImagePart, TextPart
+
+    pdf = Message(
+        role="user", content=(TextPart(text="resuma"), TextPart(text="x" * 40_000))
+    )
+    assert _message_tokens(pdf) >= 10_000
+
+    imagem = Message(
+        role="user", content=(ImagePart(data=b"x", media_type="image/png"),)
+    )
+    assert _message_tokens(imagem) >= 500
+
+
+def test_pdf_antigo_sai_quando_a_janela_nao_comporta() -> None:
+    from app.domain.history import _truncate_to_window
+    from app.ports.llm import TextPart
+
+    antigas = [
+        Message(role="user", content=(TextPart(text="x" * 40_000),)),
+        Message(role="assistant", content="ok"),
+    ]
+    ultima = Message(role="user", content="e agora?")
+    fica = _truncate_to_window([*antigas, ultima], 5_000, summary=None)
+    assert fica[-1] == ultima
+    assert antigas[0] not in fica
+
+
+def test_instrucoes_entram_como_parte_quando_ha_anexo() -> None:
+    """Colar o prefixo num f-string mandava o `repr` da imagem ao modelo."""
+    from app.domain.history import _fold_system_into_first_user
+    from app.ports.llm import ImagePart, TextPart
+
+    imagem = ImagePart(data=b"x", media_type="image/png")
+    [saida] = _fold_system_into_first_user(
+        [
+            Message(role="system", content="Seja breve."),
+            Message(role="user", content=(TextPart(text="o que é?"), imagem)),
+        ]
+    )
+    assert isinstance(saida.content, tuple)
+    assert saida.content[0] == TextPart(text="Seja breve.\n\n---\n\n")
+    assert saida.content[-1] is imagem

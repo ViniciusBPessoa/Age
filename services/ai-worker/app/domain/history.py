@@ -17,7 +17,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.ports.llm import Message, ModelCapabilities, ToolCall
+from app.ports.llm import (
+    ContentPart,
+    ImagePart,
+    Message,
+    ModelCapabilities,
+    TextPart,
+    ToolCall,
+)
 
 
 def normalize_for(
@@ -102,7 +109,7 @@ def _narrate_tool_exchanges(messages: list[Message]) -> list[Message]:
     consultado e o que voltou.
     """
     results: dict[str, str] = {
-        m.tool_call_id: (m.content or "")
+        m.tool_call_id: _so_texto(m.content)
         for m in messages
         if m.role == "tool" and m.tool_call_id
     }
@@ -119,7 +126,8 @@ def _narrate_tool_exchanges(messages: list[Message]) -> list[Message]:
                 for tc in msg.tool_calls
             ]
             narration = "[Consultas feitas anteriormente:\n" + "\n".join(lines) + "\n]"
-            content = f"{msg.content}\n\n{narration}" if msg.content else narration
+            texto = _so_texto(msg.content)
+            content = f"{texto}\n\n{narration}" if texto else narration
             out.append(Message(role="assistant", content=content))
             continue
 
@@ -183,7 +191,9 @@ def _split_parallel_tool_calls(messages: list[Message]) -> list[Message]:
 # ---------------------------------------------------------------
 def _fold_system_into_first_user(messages: list[Message]) -> list[Message]:
     """Vira prefixo da primeira mensagem de usuário."""
-    system_parts = [m.content for m in messages if m.role == "system" and m.content]
+    system_parts = [
+        _so_texto(m.content) for m in messages if m.role == "system" and m.content
+    ]
     if not system_parts:
         return messages
 
@@ -192,8 +202,14 @@ def _fold_system_into_first_user(messages: list[Message]) -> list[Message]:
 
     for index, msg in enumerate(rest):
         if msg.role == "user":
+            separado = f"{prefix}\n\n---\n\n"
             merged = replace(
-                msg, content=f"{prefix}\n\n---\n\n{msg.content or ''}".strip()
+                msg,
+                content=(
+                    (TextPart(text=separado), *msg.content)
+                    if isinstance(msg.content, tuple)
+                    else (separado + (msg.content or "")).strip()
+                ),
             )
             return [*rest[:index], merged, *rest[index + 1 :]]
 
@@ -216,8 +232,24 @@ def estimate_tokens(text: str | None) -> int:
     return max(1, len(text) // 4)
 
 
+# Quanto uma imagem ocupa do contexto. Os provedores cobram perto disto,
+# e para decidir corte basta não ser zero.
+_TOKENS_POR_IMAGEM = 1_000
+
+
+def _so_texto(content: str | tuple[ContentPart, ...] | None) -> str:
+    """O texto de uma mensagem, com ou sem anexo."""
+    if content is None or isinstance(content, str):
+        return content or ""
+    return "\n".join(p.text for p in content if isinstance(p, TextPart))
+
+
 def _message_tokens(msg: Message) -> int:
-    total = estimate_tokens(msg.content) + 4  # overhead de role/estrutura
+    total = estimate_tokens(_so_texto(msg.content)) + 4  # role/estrutura
+    if isinstance(msg.content, tuple):
+        total += _TOKENS_POR_IMAGEM * sum(
+            isinstance(p, ImagePart) for p in msg.content
+        )
     for tc in msg.tool_calls:
         total += estimate_tokens(tc.name) + estimate_tokens(str(tc.arguments)) + 8
     return total
