@@ -63,6 +63,7 @@ import { AjudaDeAtalhos } from "@/components/calendar/ajuda-de-atalhos";
 import { DialogosDePropostas } from "@/components/calendar/dialogos-de-propostas";
 import { mensagem } from "@/components/calendar/mensagem";
 import { useAgenda } from "@/components/calendar/use-agenda";
+import { useCarga } from "@/components/calendar/use-carga";
 import { useEdicao } from "@/components/calendar/use-edicao";
 import { usePropostasDaAgenda } from "@/components/calendar/use-propostas-da-agenda";
 
@@ -110,6 +111,11 @@ export function CalendarScreen({
   const { view, setView, cursor, setCursor, shift, periodLabel, events } = agenda;
   const { proposals, planosPendentes, byId } = agenda;
   const { recarregarEventos, recarregarPropostas } = agenda;
+  const mes = useCarga(
+    new Date(agenda.janela.start),
+    new Date(agenda.janela.end),
+    view === "month" && cursor !== null,
+  );
 
   // ---------------------------------------------------------------
   // Estado da tela
@@ -329,6 +335,15 @@ export function CalendarScreen({
         </div>
       </header>
 
+      {view === "month" && mes.falhou && !events.isError ? (
+        <div className="px-4 pb-3 md:px-9 lg:px-11">
+          <LoadError
+            message="Não consegui ler as horas ocupadas de cada dia."
+            onRetry={() => void mes.tentarDeNovo()}
+          />
+        </div>
+      ) : null}
+
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 px-2 pb-2 md:pb-5 md:pl-6 md:pr-9 lg:pl-7 lg:pr-11 xl:pr-0">
           {events.isError ? (
@@ -343,6 +358,7 @@ export function CalendarScreen({
               timezone={timezone}
               carregando={events.isLoading}
               recem={propostas.recem}
+              carga={mes.carga}
               view={view}
               date={cursor}
               onView={setView}

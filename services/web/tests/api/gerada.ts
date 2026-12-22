@@ -2415,6 +2415,20 @@ export interface components {
             /** Provider Key */
             provider_key: string;
         };
+        /** DayLoadOut */
+        DayLoadOut: {
+            /** Busy Hours */
+            busy_hours: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Event Count */
+            event_count: number;
+            /** Over Limit */
+            over_limit: boolean;
+        };
         /**
          * DeleteAccountIn
          * @description Confirmação por digitação, não por checkbox.
@@ -3645,6 +3659,13 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** WorkloadOut */
+        WorkloadOut: {
+            /** Days */
+            days: components["schemas"]["DayLoadOut"][];
+            /** Max Hours Per Day */
+            max_hours_per_day: number;
+        };
         /** ConflictOut */
         app__api__plans__ConflictOut: {
             /** Kind */
@@ -4334,9 +4355,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WorkloadOut"];
                 };
             };
             /** @description Validation Error */

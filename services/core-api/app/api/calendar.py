@@ -15,7 +15,7 @@ diverge.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Query, status
@@ -116,6 +116,18 @@ class UpdateEventIn(BaseModel):
 
 class UpdateFlexibilityIn(BaseModel):
     flexibility: Literal["fixed", "semi_flexible", "flexible"]
+
+
+class DayLoadOut(BaseModel):
+    day: date
+    busy_hours: float
+    event_count: int
+    over_limit: bool
+
+
+class WorkloadOut(BaseModel):
+    days: list[DayLoadOut]
+    max_hours_per_day: float
 
 
 class SlotOut(BaseModel):
@@ -318,20 +330,20 @@ async def get_workload(
     db: DbSession,
     start: Instante = Query(...),
     end: Instante = Query(...),
-) -> dict:
+) -> WorkloadOut:
     """Carga por dia — responde "minha semana está pesada?" (§5.9.1)."""
     loads, policy = await calendar.carga(db, user.id, start, end)
-    return {
-        "days": [
-            {
-                "day": load.day.isoformat(),
-                "busy_hours": round(load.busy.total_seconds() / 3600, 2),
-                "event_count": load.event_count,
-                "over_limit": load.over_limit,
-            }
+    return WorkloadOut(
+        days=[
+            DayLoadOut(
+                day=load.day,
+                busy_hours=round(load.busy.total_seconds() / 3600, 2),
+                event_count=load.event_count,
+                over_limit=load.over_limit,
+            )
             for load in loads
         ],
-        "max_hours_per_day": policy.max_hours_per_day.total_seconds() / 3600,
-    }
+        max_hours_per_day=policy.max_hours_per_day.total_seconds() / 3600,
+    )
 
 

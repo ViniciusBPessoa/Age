@@ -314,6 +314,18 @@ export interface ApplyResult {
 // ---------------------------------------------------------------
 // Conversas (§6.2)
 // ---------------------------------------------------------------
+/** Carga por dia: `GET /calendar/workload`. */
+export interface Workload {
+  days: {
+    /** `YYYY-MM-DD`, no fuso da conta. */
+    day: string;
+    busy_hours: number;
+    event_count: number;
+    over_limit: boolean;
+  }[];
+  max_hours_per_day: number;
+}
+
 export interface Conversation {
   id: string;
   title: string | null;

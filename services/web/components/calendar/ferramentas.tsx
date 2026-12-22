@@ -73,7 +73,7 @@ export function FerramentasDaAgenda({
 
   return (
     <div className="space-y-7">
-      <MiniMes selecionado={cursor} onEscolher={onEscolherDia} timezone={timezone} />
+      <MiniMes selecionado={cursor} onEscolher={onEscolherDia} />
 
       <section aria-labelledby="sem-horario">
         <h2 id="sem-horario" className="text-lg">
@@ -149,6 +149,16 @@ export function FerramentasDaAgenda({
               {texto}
             </li>
           ))}
+          <li className="flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className="flex h-4 w-6 shrink-0 flex-col justify-center gap-px"
+            >
+              <span className="h-0.5 bg-warn" />
+              <span className="h-0.5 bg-warn" />
+            </span>
+            passou do seu limite de horas no dia
+          </li>
         </ul>
       </section>
 

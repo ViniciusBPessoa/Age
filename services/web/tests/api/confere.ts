@@ -72,6 +72,7 @@ export type Conferidos = [
   Verdade<Confere<T.VerifyResult, Schemas["VerifyResult"]>>,
   Verdade<Confere<T.CalendarRef, Schemas["CalendarOut"]>>,
   Verdade<Confere<T.AgeEvent, Schemas["EventOut"]>>,
+  Verdade<Confere<T.Workload, Schemas["WorkloadOut"]>>,
   Verdade<Confere<T.Slot, Schemas["SlotOut"]>>,
   Verdade<Confere<T.TaskListRef, Schemas["TaskListOut"]>>,
   Verdade<Confere<T.Reserved, Schemas["ReservedOut"]>>,

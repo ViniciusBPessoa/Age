@@ -2,13 +2,13 @@
  * O mês em miniatura, para pular de dia.
  *
  * Serve para pular para qualquer dia sem clicar "próximo" cinco vezes, e
- * mostra com um ponto os dias que já têm alguma coisa: dá para ver a
- * semana carregada antes de abrir a semana.
+ * mostra sob cada dia uma barra com quanto do limite de horas já foi: dá
+ * para ver a semana carregada antes de abrir a semana. O dia que passou
+ * do limite tem a barra dupla, para não depender da cor.
  */
 
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import {
   addDays,
   addMonths,
@@ -21,23 +21,19 @@ import {
   startOfWeek,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { TZDate } from "@date-fns/tz";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
+import { useCarga } from "@/components/calendar/use-carga";
 import { Button, IconChevronLeft, IconChevronRight, cx } from "@/components/ui";
-import { api } from "@/lib/api-client";
-import type { AgeEvent } from "@/lib/types";
 
 const SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 export function MiniMes({
   selecionado,
   onEscolher,
-  timezone,
 }: {
   selecionado: Date;
   onEscolher: (dia: Date) => void;
-  timezone: string;
 }) {
   const [mes, setMes] = useState(() => startOfMonth(selecionado));
   // Quando a grade navega para outro mês, a miniatura acompanha.
@@ -50,23 +46,7 @@ export function MiniMes({
   const inicio = startOfWeek(startOfMonth(mes), { locale: ptBR });
   const fim = endOfWeek(endOfMonth(mes), { locale: ptBR });
 
-  const eventos = useQuery({
-    queryKey: ["events", inicio.toISOString(), fim.toISOString()],
-    queryFn: () =>
-      api.get<{ events: AgeEvent[] }>("/calendar/events", {
-        start: inicio.toISOString(),
-        end: fim.toISOString(),
-      }),
-    staleTime: 30_000,
-  });
-
-  const diasComEvento = useMemo(() => {
-    const set = new Set<string>();
-    for (const ev of eventos.data?.events ?? []) {
-      set.add(format(new TZDate(new Date(ev.start), timezone), "yyyy-MM-dd"));
-    }
-    return set;
-  }, [eventos.data, timezone]);
+  const { carga, falhou, tentarDeNovo } = useCarga(inicio, fim);
 
   const dias: Date[] = [];
   for (let d = inicio; d <= fim; d = addDays(d, 1)) dias.push(d);
@@ -114,36 +94,58 @@ export function MiniMes({
           const ehHoje = isSameDay(d, hoje);
           const ehSelecionado = isSameDay(d, selecionado);
           const foraDoMes = !isSameMonth(d, mes);
+          const doDia = carga.get(chave);
           return (
             <button
               key={chave}
               type="button"
               onClick={() => onEscolher(d)}
-              aria-label={format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}
+              aria-label={`${format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}${
+                doDia?.texto ? `, ${doDia.descricao}` : ""
+              }`}
+              title={doDia?.texto ? doDia.descricao : undefined}
               aria-current={ehHoje ? "date" : undefined}
               aria-pressed={ehSelecionado}
               className={cx(
-                "tnum relative grid h-9 w-full place-items-center rounded-md text-sm transition-colors xl:h-8",
+                "tnum relative grid h-9 w-full place-items-center rounded-md pb-1.5 text-sm transition-colors xl:h-8",
                 ehSelecionado
                   ? "bg-surface font-semibold text-ink"
                   : foraDoMes
                     ? "text-faint hover:bg-surface-2"
                     : "text-ink-2 hover:bg-surface-2",
                 ehHoje &&
-                  "font-semibold text-ink underline decoration-2 underline-offset-4",
+                  "font-semibold text-ink underline decoration-2 underline-offset-2",
               )}
             >
               {format(d, "d")}
-              {diasComEvento.has(chave) && !ehHoje ? (
+              {doDia?.texto ? (
                 <span
                   aria-hidden
-                  className="absolute bottom-1 h-[3px] w-[3px] rounded-[1px] bg-muted"
-                />
+                  className="absolute inset-x-1.5 bottom-[3px] flex flex-col gap-px"
+                >
+                  {doDia.acima ? <span className="h-0.5 bg-warn" /> : null}
+                  <span
+                    className={cx("h-0.5", doDia.acima ? "bg-warn" : "bg-muted")}
+                    style={{ width: `${Math.max(15, doDia.parte * 100)}%` }}
+                  />
+                </span>
               ) : null}
             </button>
           );
         })}
       </div>
+      {falhou ? (
+        <p role="alert" className="mt-1.5 text-sm text-muted">
+          Não consegui ler a carga dos dias.{" "}
+          <button
+            type="button"
+            onClick={() => void tentarDeNovo()}
+            className="elo min-h-[2rem]"
+          >
+            Tentar de novo
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }

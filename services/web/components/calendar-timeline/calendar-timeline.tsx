@@ -50,6 +50,7 @@ import {
   Calendar,
   dateFnsLocalizer,
   type Components,
+  type DateHeaderProps,
   type Event as RBCEvent,
 } from "react-big-calendar";
 import withDragAndDrop, {
@@ -61,7 +62,7 @@ import { ptBR } from "date-fns/locale";
 import { daGrade, paraGrade } from "@/lib/fuso-da-grade";
 import { convite, vaos, type Trecho } from "@/lib/parede";
 
-import { IconAge, IconLock, IconPlus } from "@/components/ui/icons";
+import { IconAge, IconAlert, IconLock, IconPlus } from "@/components/ui/icons";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
 
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -115,6 +116,41 @@ const Ocupado = createContext<{
   /** Clicar no vazio cria um compromisso. */
   cria: boolean;
 }>({ entries: [], fechada: true, cria: false });
+
+/** Quanto cada dia do mês já tem ocupado, por `YYYY-MM-DD`. */
+const SEM_CARGA = new Map<string, ResumoDoDia>();
+const CargaPorDia = createContext(SEM_CARGA);
+
+export interface ResumoDoDia {
+  texto: string;
+  descricao: string;
+  acima: boolean;
+}
+
+/** O dia no mês: o número, que abre o dia, e as horas já ocupadas. */
+function DiaDoMes({ date, label, onDrillDown }: DateHeaderProps) {
+  const resumo = useContext(CargaPorDia).get(format(date, "yyyy-MM-dd"));
+  return (
+    <span className="age-dia-do-mes">
+      <button type="button" className="rbc-button-link" onClick={onDrillDown}>
+        {label}
+      </button>
+      {resumo?.texto ? (
+        <span
+          className="age-carga"
+          data-acima={resumo.acima || undefined}
+          title={resumo.descricao}
+        >
+          <span aria-hidden>
+            {resumo.acima ? <IconAlert className="age-carga-aviso" /> : null}
+            {resumo.texto}
+          </span>
+          <span className="sr-only">{resumo.descricao}</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 /**
  * A coluna de um dia, com as janelas do tempo livre atrás dos eventos.
@@ -220,6 +256,7 @@ export function CalendarTimeline({
   arrastandoDeFora,
   carregando = false,
   recem,
+  carga,
 }: {
   events: AgeEvent[];
   proposals?: Proposal[];
@@ -244,6 +281,8 @@ export function CalendarTimeline({
   ) => void;
   /** Agenda ainda não lida: nenhuma janela aparece como livre. */
   carregando?: boolean;
+  /** Horas ocupadas por dia, mostradas na visão de mês. */
+  carga?: Map<string, ResumoDoDia>;
   /** Eventos que acabaram de ser aprovados, para a passagem de cor. */
   recem?: Set<string>;
   /** Uma tarefa da barra lateral solta na grade. */
@@ -386,6 +425,7 @@ export function CalendarTimeline({
       day: {
         header: ({ date }: { date: Date }) => <CabecalhoDoDia date={date} />,
       },
+      month: { dateHeader: DiaDoMes },
     }),
     [],
   );
@@ -397,169 +437,173 @@ export function CalendarTimeline({
 
   return (
     <Ocupado.Provider value={ocupado}>
-      <div className="age-timeline h-full" aria-busy={carregando || undefined}>
-        <DnDCalendar
-          localizer={localizer}
-          culture="pt-BR"
-          events={entries}
-          view={view}
-          date={date}
-          views={["day", "week", "month", "agenda"]}
-          resizable
-          showMultiDayTimes
-          onView={(next) => onView?.(next as TimelineView)}
-          onNavigate={(next) => onNavigate?.(next)}
-          onSelectEvent={(entry, e) => {
-            if (!entry.payload) return;
-            const alvo = (e?.currentTarget ?? e?.target) as HTMLElement | undefined;
-            const r = alvo?.getBoundingClientRect?.();
-            onSelectEvent?.(
-              entry.payload.id,
-              entry.payload.kind,
-              r
-                ? { x: r.left, y: r.top, largura: r.width, altura: r.height }
-                : { x: globalThis.innerWidth / 2, y: globalThis.innerHeight / 3 },
-            );
-          }}
-          /*
-           * Arrastar e redimensionar (§8.0): mover um bloco que VOCÊ está
-           * olhando é a mesma decisão que mudar a hora no diálogo de
-           * edição, que já grava direto. Proposta também arrasta: vira a
-           * remarcação que o painel de propostas fazia por formulário.
-           * Evento recorrente não arrasta: mover "só esta" ou "todas" é
-           * uma pergunta que a grade não sabe fazer.
-           */
-          draggableAccessor={(entry: Entry) =>
-            Boolean(onEventDrop) && entry.payload?.routineId === null
-          }
-          resizableAccessor={(entry: Entry) =>
-            Boolean(onEventDrop) && entry.payload?.routineId === null && !entry.allDay
-          }
-          onEventDrop={soltar("mover")}
-          onEventResize={soltar("duracao")}
-          onDropFromOutside={({ start, end, allDay }) => {
-            if (!onSoltarDeFora || allDay) return;
-            const inicio = toAccount(new Date(start));
-            const minutos = arrastandoDeFora?.minutos ?? 60;
-            const fim =
-              arrastandoDeFora === null || arrastandoDeFora === undefined
-                ? toAccount(new Date(end))
-                : new Date(inicio.getTime() + minutos * 60_000);
-            onSoltarDeFora(inicio, fim);
-          }}
-          dragFromOutsideItem={
-            arrastandoDeFora
-              ? () =>
-                  ({
-                    title: arrastandoDeFora.titulo,
-                    start: new Date(),
-                    end: new Date(Date.now() + arrastandoDeFora.minutos * 60_000),
-                  }) as never
-              : undefined
-          }
-          /*
-           * Arrastar numa faixa vazia cria um compromisso.
-           *
-           * `selectable` é da lib e já trata ponteiro e toque, então não
-           * reimplemento `pointerdown/move/up` à mão.
-           *
-           * Um CLIQUE seco também chega aqui, com `start === end` ou uma
-           * faixa de um slot. Sem o mínimo abaixo, ele viraria um bloco
-           * de 0 ou 30 minutos que ninguém pediu — por isso a duração é
-           * elevada a 1h, que é o que a pessoa quase sempre quer e pode
-           * ajustar no diálogo que abre em seguida.
-           */
-          selectable={onCriarNoGrid ? true : false}
-          onSelectSlot={(slot) => {
-            if (!onCriarNoGrid) return;
-            const inicio = new Date(slot.start);
-            const fim = new Date(slot.end);
-            const minimo = new Date(inicio.getTime() + 60 * 60_000);
-            // `box` vem do clique, `bounds` do arrasto: os dois dizem onde
-            // ancorar o balão de criação rápida, ao lado do que foi marcado.
-            const caixa = (slot as { box?: { x: number; y: number } }).box;
-            const limites = (
-              slot as {
-                bounds?: { left: number; top: number; right: number; bottom: number };
-              }
-            ).bounds;
-            const ancora: Ancora | null = limites
-              ? {
-                  x: limites.left,
-                  y: limites.top,
-                  largura: limites.right - limites.left,
-                  altura: limites.bottom - limites.top,
+      <CargaPorDia.Provider value={carga ?? SEM_CARGA}>
+        <div className="age-timeline h-full" aria-busy={carregando || undefined}>
+          <DnDCalendar
+            localizer={localizer}
+            culture="pt-BR"
+            events={entries}
+            view={view}
+            date={date}
+            views={["day", "week", "month", "agenda"]}
+            resizable
+            showMultiDayTimes
+            onView={(next) => onView?.(next as TimelineView)}
+            onNavigate={(next) => onNavigate?.(next)}
+            onSelectEvent={(entry, e) => {
+              if (!entry.payload) return;
+              const alvo = (e?.currentTarget ?? e?.target) as HTMLElement | undefined;
+              const r = alvo?.getBoundingClientRect?.();
+              onSelectEvent?.(
+                entry.payload.id,
+                entry.payload.kind,
+                r
+                  ? { x: r.left, y: r.top, largura: r.width, altura: r.height }
+                  : { x: globalThis.innerWidth / 2, y: globalThis.innerHeight / 3 },
+              );
+            }}
+            /*
+             * Arrastar e redimensionar (§8.0): mover um bloco que VOCÊ está
+             * olhando é a mesma decisão que mudar a hora no diálogo de
+             * edição, que já grava direto. Proposta também arrasta: vira a
+             * remarcação que o painel de propostas fazia por formulário.
+             * Evento recorrente não arrasta: mover "só esta" ou "todas" é
+             * uma pergunta que a grade não sabe fazer.
+             */
+            draggableAccessor={(entry: Entry) =>
+              Boolean(onEventDrop) && entry.payload?.routineId === null
+            }
+            resizableAccessor={(entry: Entry) =>
+              Boolean(onEventDrop) && entry.payload?.routineId === null && !entry.allDay
+            }
+            onEventDrop={soltar("mover")}
+            onEventResize={soltar("duracao")}
+            onDropFromOutside={({ start, end, allDay }) => {
+              if (!onSoltarDeFora || allDay) return;
+              const inicio = toAccount(new Date(start));
+              const minutos = arrastandoDeFora?.minutos ?? 60;
+              const fim =
+                arrastandoDeFora === null || arrastandoDeFora === undefined
+                  ? toAccount(new Date(end))
+                  : new Date(inicio.getTime() + minutos * 60_000);
+              onSoltarDeFora(inicio, fim);
+            }}
+            dragFromOutsideItem={
+              arrastandoDeFora
+                ? () =>
+                    ({
+                      title: arrastandoDeFora.titulo,
+                      start: new Date(),
+                      end: new Date(Date.now() + arrastandoDeFora.minutos * 60_000),
+                    }) as never
+                : undefined
+            }
+            /*
+             * Arrastar numa faixa vazia cria um compromisso.
+             *
+             * `selectable` é da lib e já trata ponteiro e toque, então não
+             * reimplemento `pointerdown/move/up` à mão.
+             *
+             * Um CLIQUE seco também chega aqui, com `start === end` ou uma
+             * faixa de um slot. Sem o mínimo abaixo, ele viraria um bloco
+             * de 0 ou 30 minutos que ninguém pediu — por isso a duração é
+             * elevada a 1h, que é o que a pessoa quase sempre quer e pode
+             * ajustar no diálogo que abre em seguida.
+             */
+            selectable={onCriarNoGrid ? true : false}
+            onSelectSlot={(slot) => {
+              if (!onCriarNoGrid) return;
+              const inicio = new Date(slot.start);
+              const fim = new Date(slot.end);
+              const minimo = new Date(inicio.getTime() + 60 * 60_000);
+              // `box` vem do clique, `bounds` do arrasto: os dois dizem onde
+              // ancorar o balão de criação rápida, ao lado do que foi marcado.
+              const caixa = (slot as { box?: { x: number; y: number } }).box;
+              const limites = (
+                slot as {
+                  bounds?: { left: number; top: number; right: number; bottom: number };
                 }
-              : caixa
-                ? { x: caixa.x, y: caixa.y }
-                : null;
-            // No mês, o clique é num DIA: sem hora, o padrão é 9h às 10h.
-            const semHora =
-              view === "month" ||
-              (slot.slots.length === 1 &&
-                inicio.getHours() === 0 &&
-                fim.getHours() === 0);
-            if (semHora && view === "month") {
-              const nove = new Date(inicio);
-              nove.setHours(9, 0, 0, 0);
+              ).bounds;
+              const ancora: Ancora | null = limites
+                ? {
+                    x: limites.left,
+                    y: limites.top,
+                    largura: limites.right - limites.left,
+                    altura: limites.bottom - limites.top,
+                  }
+                : caixa
+                  ? { x: caixa.x, y: caixa.y }
+                  : null;
+              // No mês, o clique é num DIA: sem hora, o padrão é 9h às 10h.
+              const semHora =
+                view === "month" ||
+                (slot.slots.length === 1 &&
+                  inicio.getHours() === 0 &&
+                  fim.getHours() === 0);
+              if (semHora && view === "month") {
+                const nove = new Date(inicio);
+                nove.setHours(9, 0, 0, 0);
+                onCriarNoGrid(
+                  toAccount(nove),
+                  toAccount(new Date(nove.getTime() + 60 * 60_000)),
+                  ancora,
+                );
+                return;
+              }
               onCriarNoGrid(
-                toAccount(nove),
-                toAccount(new Date(nove.getTime() + 60 * 60_000)),
+                toAccount(inicio),
+                toAccount(
+                  fim.getTime() - inicio.getTime() < 60 * 60_000 ? minimo : fim,
+                ),
                 ancora,
               );
-              return;
-            }
-            onCriarNoGrid(
-              toAccount(inicio),
-              toAccount(fim.getTime() - inicio.getTime() < 60 * 60_000 ? minimo : fim),
-              ancora,
-            );
-          }}
-          eventPropGetter={eventPropGetter}
-          components={components}
-          popup
-          step={30}
-          timeslots={2}
-          // Começa às 6h em vez de 0h: doze linhas vazias no topo empurram
-          // o dia útil para fora da tela, e a pessoa abre a agenda e vê
-          // madrugada.
-          min={new Date(1970, 0, 1, INICIO, 0)}
-          max={new Date(1970, 0, 1, 23, 30)}
-          // Sem isto a lib rola sozinha para perto da hora atual e para
-          // alguns pixels adiante do começo do primeiro bloco: o
-          // "08:00 – 10:00" das aulas ficava com a primeira linha cortada
-          // pela borda do cabeçalho. Ancorar às 7h deixa a manhã inteira
-          // visível de cara, com uma hora de folga acima.
-          scrollToTime={new Date(1970, 0, 1, 6, 45)}
-          formats={{
-            weekdayFormat: (d: Date) => DIAS_CURTOS[d.getDay()],
-            agendaDateFormat: (d: Date) =>
-              format(d, "EEE, d 'de' MMM", { locale: ptBR }),
-            agendaTimeRangeFormat: ({ start, end }: { start: Date; end: Date }) =>
-              `${format(start, "HH:mm")} – ${format(end, "HH:mm")}`,
-            agendaHeaderFormat: ({ start, end }: { start: Date; end: Date }) =>
-              `${format(start, "d MMM", { locale: ptBR })} – ${format(end, "d MMM", { locale: ptBR })}`,
-            eventTimeRangeFormat: ({ start, end }: { start: Date; end: Date }) =>
-              `${format(start, "HH:mm")} – ${format(end, "HH:mm")}`,
-            timeGutterFormat: (d: Date) => format(d, "HH'h'"),
-          }}
-          length={30}
-          messages={{
-            today: "hoje",
-            previous: "anterior",
-            next: "próximo",
-            day: "dia",
-            week: "semana",
-            month: "mês",
-            date: "data",
-            time: "hora",
-            event: "evento",
-            allDay: "dia todo",
-            noEventsInRange: "Nada marcado neste período.",
-            showMore: (count: number) => `+${count}`,
-          }}
-        />
-      </div>
+            }}
+            eventPropGetter={eventPropGetter}
+            components={components}
+            popup
+            step={30}
+            timeslots={2}
+            // Começa às 6h em vez de 0h: doze linhas vazias no topo empurram
+            // o dia útil para fora da tela, e a pessoa abre a agenda e vê
+            // madrugada.
+            min={new Date(1970, 0, 1, INICIO, 0)}
+            max={new Date(1970, 0, 1, 23, 30)}
+            // Sem isto a lib rola sozinha para perto da hora atual e para
+            // alguns pixels adiante do começo do primeiro bloco: o
+            // "08:00 – 10:00" das aulas ficava com a primeira linha cortada
+            // pela borda do cabeçalho. Ancorar às 7h deixa a manhã inteira
+            // visível de cara, com uma hora de folga acima.
+            scrollToTime={new Date(1970, 0, 1, 6, 45)}
+            formats={{
+              weekdayFormat: (d: Date) => DIAS_CURTOS[d.getDay()],
+              agendaDateFormat: (d: Date) =>
+                format(d, "EEE, d 'de' MMM", { locale: ptBR }),
+              agendaTimeRangeFormat: ({ start, end }: { start: Date; end: Date }) =>
+                `${format(start, "HH:mm")} – ${format(end, "HH:mm")}`,
+              agendaHeaderFormat: ({ start, end }: { start: Date; end: Date }) =>
+                `${format(start, "d MMM", { locale: ptBR })} – ${format(end, "d MMM", { locale: ptBR })}`,
+              eventTimeRangeFormat: ({ start, end }: { start: Date; end: Date }) =>
+                `${format(start, "HH:mm")} – ${format(end, "HH:mm")}`,
+              timeGutterFormat: (d: Date) => format(d, "HH'h'"),
+            }}
+            length={30}
+            messages={{
+              today: "hoje",
+              previous: "anterior",
+              next: "próximo",
+              day: "dia",
+              week: "semana",
+              month: "mês",
+              date: "data",
+              time: "hora",
+              event: "evento",
+              allDay: "dia todo",
+              noEventsInRange: "Nada marcado neste período.",
+              showMore: (count: number) => `+${count}`,
+            }}
+          />
+        </div>
+      </CargaPorDia.Provider>
     </Ocupado.Provider>
   );
 }

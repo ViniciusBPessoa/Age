@@ -839,6 +839,35 @@
     "title": "CredentialOut",
     "type": "object"
    },
+   "DayLoadOut": {
+    "properties": {
+     "busy_hours": {
+      "title": "Busy Hours",
+      "type": "number"
+     },
+     "day": {
+      "format": "date",
+      "title": "Day",
+      "type": "string"
+     },
+     "event_count": {
+      "title": "Event Count",
+      "type": "integer"
+     },
+     "over_limit": {
+      "title": "Over Limit",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "day",
+     "busy_hours",
+     "event_count",
+     "over_limit"
+    ],
+    "title": "DayLoadOut",
+    "type": "object"
+   },
    "DeleteAccountIn": {
     "description": "Confirmação por digitação, não por checkbox.\n\nApagar a conta é a ação mais destrutiva do produto, e um clique\nacidental não deve bastar. Digitar o próprio e-mail é o padrão que\no usuário já conhece de outros serviços.",
     "properties": {
@@ -4481,6 +4510,27 @@
     "title": "VerifyResult",
     "type": "object"
    },
+   "WorkloadOut": {
+    "properties": {
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/DayLoadOut"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "max_hours_per_day": {
+      "title": "Max Hours Per Day",
+      "type": "number"
+     }
+    },
+    "required": [
+     "days",
+     "max_hours_per_day"
+    ],
+    "title": "WorkloadOut",
+    "type": "object"
+   },
    "app__api__plans__ConflictOut": {
     "properties": {
      "kind": {
@@ -5443,9 +5493,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Get Workload Api V1 Calendar Workload Get",
-         "type": "object"
+         "$ref": "#/components/schemas/WorkloadOut"
         }
        }
       },

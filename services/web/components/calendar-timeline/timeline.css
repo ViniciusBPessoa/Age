@@ -413,6 +413,52 @@
   min-height: 2rem;
   text-align: left;
 }
+.age-dia-do-mes {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+/* Horas já ocupadas. Acima do limite tem ícone e peso, além da cor. */
+.age-carga {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgb(var(--muted));
+}
+.age-carga[data-acima] {
+  font-weight: 600;
+  color: rgb(var(--warn));
+}
+.age-carga-aviso {
+  display: inline;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.125rem;
+  vertical-align: -1px;
+}
+/* No celular a coluna tem 50px: as horas descem, e o traço duplo (o mesmo
+   do mini-mês) faz o papel do ícone. */
+@media (max-width: 640px) {
+  .age-timeline .rbc-date-cell {
+    padding: 0.25rem 0.25rem 0 0.375rem;
+  }
+  .age-dia-do-mes {
+    flex-direction: column;
+    gap: 0;
+  }
+  .age-carga {
+    padding-bottom: 3px;
+    line-height: 1rem;
+  }
+  .age-carga[data-acima] {
+    text-decoration: underline double;
+    text-underline-offset: 2px;
+  }
+  .age-carga-aviso {
+    display: none;
+  }
+}
 .age-timeline .rbc-date-cell.rbc-off-range {
   color: rgb(var(--muted));
 }
@@ -420,7 +466,7 @@
   font-weight: 700;
   color: rgb(var(--ink));
 }
-.age-timeline .rbc-date-cell.rbc-now > * {
+.age-timeline .rbc-date-cell.rbc-now .rbc-button-link {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;

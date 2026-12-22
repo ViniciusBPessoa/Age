@@ -20,6 +20,7 @@ Os quatro estados têm a mesma aparência na conversa, na grade e nas tarefas. C
 - Fora da grade, use `<Estado tipo="…" />`: é a mesma forma em miniatura.
 - A proposta mostra **onde** cada sessão cai, com os vizinhos: parede em telas largas, lista de dias em telas estreitas.
 - Aprovar anima o bloco do amarelo até o estado confirmado (`age-confirma`, 0,6 s). É a única animação que chama atenção.
+- A carga do dia são horas escritas (mês) ou uma barra sob o número (mini-mês). Passar do limite dobra o traço, além da cor `warn`.
 - Enquanto a agenda carrega, a parede fica fechada. Nunca mostre como livre um horário que ainda não foi lido.
 - A cor de categoria (as 11 do banco) é uma faixa na borda do bloco. Nunca preenche: o fundo é do estado.
 
