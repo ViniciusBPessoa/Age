@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -47,6 +48,22 @@ log = logging.getLogger("ai-worker.llm")
 _TIMEOUT = httpx.Timeout(connect=10.0, read=120.0, write=30.0, pool=10.0)
 
 
+# Código de erro do provedor ("invalid_api_key"): curto e sem espaço, é
+# identificador. Qualquer coisa fora disso pode ser texto livre.
+_CODIGO = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,59}")
+
+
+def _corpo_do_erro(response: httpx.Response) -> tuple[str, str]:
+    """(texto para classificar, código seguro para o log)."""
+    try:
+        erro = response.json().get("error") or {}
+        texto = str(erro.get("message") or "")
+        codigo = str(erro.get("code") or erro.get("type") or "")
+    except (ValueError, AttributeError):
+        return "", "-"
+    return texto, codigo if _CODIGO.fullmatch(codigo) else "-"
+
+
 class OpenAICompatibleProvider(LLMProvider):
     """Implementação compartilhada. Subclasses só declaram metadados."""
 
@@ -67,6 +84,9 @@ class OpenAICompatibleProvider(LLMProvider):
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
             timeout=_TIMEOUT,
+            # Explícito, embora seja o default do httpx: um 302 do
+            # provedor levaria a chave para outro endereço.
+            follow_redirects=False,
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
@@ -181,18 +201,22 @@ class OpenAICompatibleProvider(LLMProvider):
     # Erros HTTP -> erros tipados
     # -----------------------------------------------------------
     def _raise_for_status(self, response: httpx.Response) -> None:
-        if response.status_code < 400:
+        """Traduz status HTTP em erro tipado, com mensagem NOSSA.
+
+        O corpo é lido só para decidir o tipo do erro. Ele não entra na
+        exceção nem no log: ver `domain/erros_llm.py`.
+        """
+        if response.is_success:
             return
 
-        try:
-            detail = response.json().get("error", {}).get("message", response.text)
-        except Exception:  # noqa: BLE001
-            detail = response.text[:300]
+        detail, codigo = _corpo_do_erro(response)
+        log.warning(
+            "%s respondeu %s (codigo=%s)", self.key, response.status_code, codigo
+        )
 
         if response.status_code in (401, 403):
             raise AuthenticationError(
-                f"credencial rejeitada pelo {self.display_name}: {detail}",
-                provider=self.key,
+                f"credencial rejeitada pelo {self.display_name}", provider=self.key
             )
         if response.status_code == 429:
             raise RateLimitError(
@@ -203,14 +227,29 @@ class OpenAICompatibleProvider(LLMProvider):
             raise ContextTooLong(
                 f"conversa longa demais para {self._model}", provider=self.key
             )
-        if response.status_code >= 500:
+        # 3xx entra aqui: não seguimos redirecionamento, então ele é uma
+        # resposta que não serve, como um 5xx.
+        if response.status_code >= 500 or response.status_code < 400:
             raise ProviderUnavailable(
                 f"{self.display_name} indisponível ({response.status_code})",
                 provider=self.key,
             )
         raise LLMError(
-            f"{self.display_name} recusou a requisição: {detail}", provider=self.key
+            f"{self.display_name} recusou a requisição ({response.status_code})",
+            provider=self.key,
         )
+
+    def _json_da_resposta(self, response: httpx.Response) -> dict[str, Any]:
+        """O corpo de um 200, ou erro tipado se não for o formato esperado."""
+        try:
+            data = response.json()
+            data["choices"][0]["message"]
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise ProviderUnavailable(
+                f"{self.display_name} respondeu num formato inesperado",
+                provider=self.key,
+            ) from exc
+        return data
 
     # -----------------------------------------------------------
     # complete
@@ -246,7 +285,7 @@ class OpenAICompatibleProvider(LLMProvider):
             ) from exc
 
         self._raise_for_status(response)
-        data = response.json()
+        data = self._json_da_resposta(response)
         choice = data["choices"][0]
         raw_message = choice["message"]
 
@@ -337,7 +376,7 @@ class OpenAICompatibleProvider(LLMProvider):
             async with self._client.stream(
                 "POST", "/chat/completions", json=payload
             ) as response:
-                if response.status_code >= 400:
+                if not response.is_success:
                     await response.aread()
                     self._raise_for_status(response)
 

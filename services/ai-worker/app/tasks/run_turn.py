@@ -44,6 +44,7 @@ from app.crypto import (
     decifrar_texto,
 )
 from app.db import user_session
+from app.domain.erros_llm import mensagem_amigavel
 from app.domain.orchestrator import TurnCancelled, run_conversation_turn
 from app.domain.tools import (
     ToolContext,
@@ -184,11 +185,21 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
 
             conv = (
                 await db.execute(
-                    text("SELECT model FROM core.conversations WHERE id = :cid"),
+                    text(
+                        "SELECT model, provider_key FROM core.conversations "
+                        "WHERE id = :cid"
+                    ),
                     {"cid": str(conversation_id)},
                 )
             ).first()
-            model = (conv[0] if conv else None) or default_model
+            # O modelo escolhido na conversa só vale para o provedor
+            # escolhido junto com ele. Se o turno caiu em outro (a chave
+            # foi apagada, ou o mock não atende em produção), pedir
+            # "mock-chat" ao DeepSeek seria um 400 em toda mensagem.
+            modelo_da_conversa = (
+                conv[0] if conv and conv[1] in (None, provider_key) else None
+            )
+            model = modelo_da_conversa or default_model
 
             # --- 3. Histórico canônico ---
             rows = await db.execute(
@@ -488,9 +499,9 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
         return {"status": "cancelled"}
 
     except LLMError as exc:
-        log.warning("turno %s falhou no provedor: %s", turn_id, exc)
+        log.warning("turno %s falhou no provedor: %s", turn_id, exc.code)
         async with user_session(user_id) as db:
-            await _fail(pub, db, turn_id, exc.code, _friendly(exc))
+            await _fail(pub, db, turn_id, exc.code, mensagem_amigavel(exc))
         return {"status": "failed", "reason": exc.code}
 
     except Exception:  # noqa: BLE001
@@ -758,36 +769,3 @@ async def _fail(pub, db, turn_id: str, code: str, message: str) -> None:
             retryable=code not in NAO_RESOLVE_REPETINDO,
         )
     )
-
-
-def _friendly(exc: LLMError) -> str:
-    """Mensagem para o usuário, no padrão de §5.9.13.
-
-    Diz o que aconteceu, o estado real e o próximo passo — nunca "ops,
-    algo deu errado".
-    """
-    name = exc.provider or "o provedor"
-    match exc.code:
-        case "llm_auth_failed":
-            return (
-                f"A chave do {name} foi rejeitada. Confira em Configurações → Modelos."
-            )
-        case "llm_rate_limited":
-            return (
-                f"{name} limitou as requisições. Espere alguns segundos "
-                "ou troque de modelo no seletor."
-            )
-        case "llm_timeout":
-            return (
-                f"{name} não respondeu. Tente de novo, ou troque de modelo "
-                "— seu histórico é preservado."
-            )
-        case "llm_unavailable":
-            return f"{name} está indisponível agora. Tente em instantes."
-        case "llm_context_too_long":
-            return (
-                "A conversa ficou longa demais para este modelo. "
-                "Comece uma conversa nova ou escolha um modelo com mais contexto."
-            )
-        case _:
-            return str(exc)

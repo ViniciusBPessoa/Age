@@ -26,6 +26,7 @@ from app.adapters.llm import deepseek, mock, openai  # noqa: F401
 from app.adapters.llm.registry import available_providers, build_llm
 from app.config import get_settings
 from app.db import get_engine
+from app.domain.erros_llm import NAO_CONFIRMADA, mensagem_amigavel
 from app.ports.llm import AuthenticationError, LLMError
 from app.publishers import turn_cancel_key
 
@@ -137,7 +138,6 @@ class VerifyRequest(BaseModel):
     provider_key: str = Field(min_length=1, max_length=50)
     api_key: str = Field(min_length=1, max_length=500)
     model: str | None = None
-    base_url: str | None = None
 
 
 class VerifyResponse(BaseModel):
@@ -155,16 +155,18 @@ async def verify_credential(body: VerifyRequest) -> VerifyResponse:
             body.provider_key,
             api_key=body.api_key,
             model=body.model,
-            base_url=body.base_url,
         )
     except LLMError as exc:
-        return VerifyResponse(ok=False, error_code=exc.code, message=str(exc))
+        return VerifyResponse(
+            ok=False, error_code=exc.code, message=mensagem_amigavel(exc)
+        )
 
     try:
         ok = await provider.health_check()
         caps = provider.capabilities
         return VerifyResponse(
             ok=ok,
+            message=None if ok else NAO_CONFIRMADA,
             capabilities={
                 "supports_tools": caps.supports_tools,
                 "context_window": caps.context_window,
@@ -179,7 +181,9 @@ async def verify_credential(body: VerifyRequest) -> VerifyResponse:
             message="A chave foi rejeitada pelo provedor.",
         )
     except LLMError as exc:
-        return VerifyResponse(ok=False, error_code=exc.code, message=str(exc))
+        return VerifyResponse(
+            ok=False, error_code=exc.code, message=mensagem_amigavel(exc)
+        )
     finally:
         await provider.aclose()
 
