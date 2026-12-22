@@ -128,6 +128,7 @@ async def propose_study_plan(ctx: ToolContext, args: dict) -> dict:
             end=session["end"],
             reason=session["reason"],
             flexibility="flexible",
+            study=session.get("study"),
         )
         staged.append(item_id)
 
@@ -144,6 +145,13 @@ async def propose_study_plan(ctx: ToolContext, args: dict) -> dict:
 
     if result.get("slack_days") is not None:
         response["slack_days"] = result["slack_days"]
+
+    if result.get("adjusted_topics"):
+        response["adjusted_topics"] = result["adjusted_topics"]
+        response["calibration_note"] = (
+            "As durações destes tópicos foram corrigidas pelo tempo real das "
+            "sessões anteriores. Conte isso ao usuário em uma frase."
+        )
 
     # A parte honesta: o que não couber é reportado ao modelo para ele
     # dizer ao usuário, com as opções reais (§5.5 passo 6).
@@ -165,7 +173,9 @@ async def propose_study_plan(ctx: ToolContext, args: dict) -> dict:
     description=(
         "Progresso dos assuntos de estudo: sessões feitas, puladas, horas "
         "reais vs. estimadas. Use para responder sobre andamento, e antes "
-        "de reagendar uma sessão perdida."
+        "de reagendar uma sessão perdida. Para reagendar, mova o bloco que "
+        "já está na agenda com `propose_move`: um evento novo não conta "
+        "como estudo deste assunto."
     ),
     parameters={
         "type": "object",

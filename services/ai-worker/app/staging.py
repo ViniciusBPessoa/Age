@@ -78,18 +78,24 @@ class StagingBuilder:
         reason: str,
         description: str | None = None,
         flexibility: str = "flexible",
+        study: dict[str, Any] | None = None,
     ) -> str:
+        """`study` vem pronto do core-api e volta para ele: é o que faz
+        deste evento uma sessão de estudo quando a pessoa aprovar."""
+        payload: dict[str, Any] = {
+            "title": title,
+            "start": start,
+            "end": end,
+            "description": description,
+            "flexibility": flexibility,
+        }
+        if study:
+            payload["study"] = study
         item = StagedItem(
             id=uuid4(),
             op="CREATE",
             reason=reason,
-            payload={
-                "title": title,
-                "start": start,
-                "end": end,
-                "description": description,
-                "flexibility": flexibility,
-            },
+            payload=payload,
             sequence=self._next(),
         )
         self.items.append(item)

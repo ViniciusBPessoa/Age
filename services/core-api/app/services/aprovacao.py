@@ -29,6 +29,7 @@ from app.domain.plan_executor import ExecutionResult, apply_plan
 from app.repositories.plans import load_plan, mark_applied, record_undo_log
 from app.repositories.study import link_sessions_to_events
 from app.repositories.tasks import LOCAL_EVENTS, LOCAL_TASKS, create_link
+from app.services import sessoes_do_plano
 from app.services.registros import Registros
 
 log = logging.getLogger("core-api.aprovacao")
@@ -82,6 +83,7 @@ async def aprovar_plano(
 
     await mark_applied(db, user_id, plan_id, result)
     await record_undo_log(db, user_id, plan_id, result)
+    await sessoes_do_plano.acompanhar(db, user_id, plan, result)
     await _vincular(db, user_id, plan, result)
     return result
 

@@ -20,6 +20,7 @@ from app.domain.plan_diff import Plan
 from app.domain.registro import Registro
 from app.repositories import plans
 from app.repositories.tasks import remove_links_for_plan
+from app.services import sessoes_do_plano
 from app.services.plan_store import promote_drafts
 from app.services.registros import Registros
 
@@ -138,6 +139,7 @@ async def desfazer_plano(db: AsyncSession, user_id: UUID, plan_id: UUID) -> Desf
                     await provider.delete_event("", applied_ref)
                 elif op in ("MOVE", "UPDATE") and snapshot:
                     await provider.restore_from_snapshot(snapshot)
+                    await sessoes_do_plano.seguir_evento(db, user_id, snapshot["id"])
                 elif op == "DELETE" and applied_ref:
                     await provider.restore_event(applied_ref)
             undone += 1
@@ -153,6 +155,7 @@ async def desfazer_plano(db: AsyncSession, user_id: UUID, plan_id: UUID) -> Desf
     except Exception as exc:  # noqa: BLE001
         log.warning("não foi possível remover vínculos do plano: %s", descreve(exc))
 
+    await sessoes_do_plano.desfazer(db, user_id, plan_id)
     await plans.marcar_desfeito(db, user_id, plan_id)
     return Desfeito(feitos=undone, total=len(records), problemas=problems)
 

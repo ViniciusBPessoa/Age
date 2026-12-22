@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.nomes import chave
 from app.domain.planner import StudyPlan, Topic
 from app.repositories.resultado import linhas_afetadas
 
@@ -36,6 +37,24 @@ _MIN_SAMPLES = 2
 # desistiu no meio) cortaria a estimativa do tópico em 80% e o plano
 # seguinte ficaria absurdo.
 _MAX_ADJUST = 0.4
+
+
+def de_pe(s: str) -> str:
+    """Condição SQL: a sessão `s` ainda tem o bloco dela na agenda.
+
+    Apagar o evento não mexe na sessão, porque o desfazer o traz de volta.
+    Quem lê sessão A FAZER é que confere (`a_valer`); a que já aconteceu
+    vale sem o evento.
+    """
+    return (
+        f"({s}.event_ref IS NULL OR EXISTS (SELECT 1 FROM core.local_events de_pe "
+        f"WHERE de_pe.id::text = {s}.event_ref AND de_pe.user_id = {s}.user_id "
+        "AND de_pe.deleted_at IS NULL))"
+    )
+
+
+def a_valer(s: str) -> str:
+    return f"({s}.status <> 'planned' OR {de_pe(s)})"
 
 
 @dataclass(frozen=True)
@@ -162,9 +181,10 @@ async def link_sessions_to_events(
     """Liga cada sessão ao evento que o `PlanExecutor` criou.
 
     Roda depois da aplicação: até ali as sessões existem mas não têm
-    evento. O casamento é por horário porque o `plan_item_id` não
-    atravessa o `StagingBuilder` (§5.2) — e horário é único o bastante
-    dentro de um plano, já que sessões não se sobrepõem.
+    evento. É o caminho de quem criou o assunto pela API e aprovou os
+    horários à parte; o plano da conversa já nasce ligado
+    (`services/sessoes_do_plano.py`). O casamento é por horário e tópico:
+    só o horário tomaria um compromisso que coincidiu.
     """
     result = await db.execute(
         text(
@@ -175,12 +195,18 @@ async def link_sessions_to_events(
             FROM core.plan_items i
             JOIN core.local_events e ON e.plan_item_id IS NULL
                                     AND e.id::text = i.applied_ref
+            CROSS JOIN core.study_topics t
             WHERE i.plan_id = :pid
               AND i.user_id = :uid
               AND i.status = 'applied'
               AND s.user_id = :uid
               AND s.event_ref IS NULL
               AND s.scheduled_start = e.start_at
+              AND t.id = s.topic_id
+              AND strpos(lower(e.title), lower(trim(t.name))) > 0
+              AND NOT EXISTS (SELECT 1 FROM core.study_sessions dona
+                              WHERE dona.user_id = :uid
+                                AND dona.event_ref = e.id::text)
             """
         ),
         {"pid": str(plan_id), "uid": str(user_id)},
@@ -256,7 +282,7 @@ async def mark_session(
     calibration = None
     if status == "done":
         calibration = await recalibrate_topic(db, user_id, topic_id)
-        await _maybe_complete_topic(db, user_id, topic_id)
+        await concluir_topico(db, user_id, topic_id)
 
     streak = await _skip_streak(db, user_id, topic_id)
 
@@ -287,13 +313,18 @@ async def recalibrate_topic(
             text(
                 """
                 SELECT
-                  count(*) FILTER (WHERE actual_min IS NOT NULL),
-                  sum(actual_min),
-                  sum(EXTRACT(EPOCH FROM (scheduled_end - scheduled_start)) / 60)
-                      FILTER (WHERE actual_min IS NOT NULL)
-                FROM core.study_sessions
-                WHERE topic_id = :tid AND user_id = :uid
-                  AND status = 'done' AND kind = 'study'
+                  count(*) FILTER (WHERE s.actual_min IS NOT NULL),
+                  sum(s.actual_min),
+                  -- O planejado, como seria sem o ajuste que ele já tinha.
+                  sum(EXTRACT(EPOCH FROM (s.scheduled_end - s.scheduled_start))
+                      / 60
+                      / COALESCE(CAST(i.after->'study'->>'ajuste' AS numeric), 1))
+                      FILTER (WHERE s.actual_min IS NOT NULL)
+                FROM core.study_sessions s
+                LEFT JOIN core.plan_items i
+                       ON i.id = s.plan_item_id AND i.user_id = s.user_id
+                WHERE s.topic_id = :tid AND s.user_id = :uid
+                  AND s.status = 'done' AND s.kind = 'study'
                 """
             ),
             {"tid": str(topic_id), "uid": str(user_id)},
@@ -351,13 +382,39 @@ async def recalibrate_topic(
     }
 
 
-async def _maybe_complete_topic(
-    db: AsyncSession, user_id: UUID, topic_id: UUID
-) -> None:
-    """Marca o tópico como concluído quando todas as sessões saíram."""
-    await db.execute(
+async def ajustes_de_estimativa(
+    db: AsyncSession, user_id: UUID, assunto: str
+) -> dict[str, float]:
+    """Quanto o tempo real corrigiu cada tópico já estudado do assunto."""
+    rows = await db.execute(
         text(
             """
+            SELECT a.name, t.name, t.calibrated_min::float / t.estimated_min
+            FROM core.study_topics t
+            JOIN core.study_subjects a ON a.id = t.subject_id
+            WHERE t.user_id = :uid AND t.calibrated_min IS NOT NULL
+              AND t.estimated_min > 0
+            ORDER BY a.created_at
+            """
+        ),
+        {"uid": str(user_id)},
+    )
+    return {chave(r[1]): r[2] for r in rows.all() if chave(r[0]) == chave(assunto)}
+
+
+async def concluir_topico(
+    db: AsyncSession, user_id: UUID, topic_id: UUID, *, so_se_estudado: bool = False
+) -> None:
+    """Marca o tópico como concluído quando todas as sessões saíram."""
+    estudado = (
+        "AND EXISTS (SELECT 1 FROM core.study_sessions f WHERE f.topic_id = t.id "
+        "AND f.kind = 'study' AND f.status = 'done')"
+        if so_se_estudado
+        else ""
+    )
+    await db.execute(
+        text(
+            f"""
             UPDATE core.study_topics t
             SET status = 'completed', completed_at = now()
             WHERE t.id = :tid AND t.user_id = :uid
@@ -365,8 +422,9 @@ async def _maybe_complete_topic(
               AND NOT EXISTS (
                   SELECT 1 FROM core.study_sessions s
                   WHERE s.topic_id = t.id AND s.kind = 'study'
-                    AND s.status = 'planned'
+                    AND s.status = 'planned' AND {de_pe('s')}
               )
+              {estudado}
             """
         ),
         {"tid": str(topic_id), "uid": str(user_id)},
@@ -422,12 +480,13 @@ async def subject_progress(
     row = (
         await db.execute(
             text(
-                """
+                f"""
                 SELECT
                   s.name, s.deadline, s.total_estimated_min,
                   (SELECT count(*) FROM core.study_sessions ss
                    JOIN core.study_topics tt ON tt.id = ss.topic_id
-                   WHERE tt.subject_id = s.id AND ss.kind = 'study'),
+                   WHERE tt.subject_id = s.id AND ss.kind = 'study'
+                     AND {a_valer('ss')}),
                   (SELECT count(*) FROM core.study_sessions ss
                    JOIN core.study_topics tt ON tt.id = ss.topic_id
                    WHERE tt.subject_id = s.id AND ss.status = 'done'
@@ -478,12 +537,13 @@ async def subject_progress(
 async def list_subjects(db: AsyncSession, user_id: UUID) -> list[dict]:
     rows = await db.execute(
         text(
-            """
+            f"""
             SELECT s.id, s.name, s.deadline, s.status,
                    s.total_estimated_min,
                    (SELECT count(*) FROM core.study_sessions ss
                     JOIN core.study_topics tt ON tt.id = ss.topic_id
-                    WHERE tt.subject_id = s.id AND ss.kind = 'study'),
+                    WHERE tt.subject_id = s.id AND ss.kind = 'study'
+                      AND {a_valer('ss')}),
                    (SELECT count(*) FROM core.study_sessions ss
                     JOIN core.study_topics tt ON tt.id = ss.topic_id
                     WHERE tt.subject_id = s.id AND ss.status = 'done'
@@ -521,7 +581,7 @@ async def pending_sessions(
     """
     rows = await db.execute(
         text(
-            """
+            f"""
             SELECT s.id, t.name, sub.name, s.scheduled_start,
                    s.scheduled_end, s.kind, s.part, s.of_parts,
                    (SELECT COALESCE(round(sum(f.seconds) / 60.0), 0)::integer
@@ -534,6 +594,7 @@ async def pending_sessions(
             WHERE s.user_id = :uid
               AND s.status = 'planned'
               AND s.scheduled_end < now()
+              AND {de_pe('s')}
             ORDER BY s.scheduled_start DESC
             LIMIT :lim
             """

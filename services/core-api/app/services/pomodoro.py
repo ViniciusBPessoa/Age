@@ -195,7 +195,7 @@ async def concluir(
     if status != "planned":
         raise Conflito(
             "item_changed",
-            "Essa sessão foi pulada ou remarcada no Age. Atualize a lista.",
+            "Essa sessão foi pulada, remarcada ou apagada no Age. Atualize a lista.",
         )
     focado = await repo.segundos_no_item(db, user_id, tipo, item_id)
     await mark_session(

@@ -21,7 +21,7 @@ from app.domain.plan_diff import (
     Target,
 )
 from app.domain.registro import Registro
-from app.ports.calendar import Event, Flexibility
+from app.ports.calendar import BlocoDeEstudo, Event, Flexibility
 from app.ports.tasks import Priority, Task, TaskStatus
 
 
@@ -128,6 +128,7 @@ def _event_json(event: Event | None) -> dict | None:
         "source": event.source,
         "routine_id": event.routine_id,
         "color": event.color,
+        **({"study": event.study.para_json()} if event.study else {}),
     }
 
 
@@ -149,6 +150,7 @@ def _event_from_json(raw: dict | None) -> Event | None:
         source=raw.get("source"),
         routine_id=raw.get("routine_id"),
         color=raw.get("color"),
+        study=BlocoDeEstudo.de_json(raw.get("study")),
     )
 
 

@@ -23,6 +23,7 @@ from app.domain.scheduler import (
 from app.ports.calendar import CalendarRef, Event, Flexibility
 from app.repositories.calendar import buscar_por_titulo, definir_flexibilidade
 from app.repositories.tasks import resolve_events
+from app.services import sessoes_do_plano
 from app.services.calendar_access import (
     classify_flexibility,
     load_policy,
@@ -194,6 +195,7 @@ async def editar_evento(
         )
     except ValueError as exc:
         raise PedidoInvalido("invalid_event", str(exc)) from exc
+    await sessoes_do_plano.seguir_evento(db, user_id, event_id)
     return atualizado
 
 

@@ -24,9 +24,10 @@ Nada neste arquivo importa SDK, httpx ou SQLAlchemy — invariante de
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Any
 
 # ---------------------------------------------------------------
 # Entidades
@@ -74,6 +75,57 @@ class Flexibility(StrEnum):
 
 
 @dataclass(frozen=True)
+class BlocoDeEstudo:
+    """O que faz de um evento uma sessão de estudo (§5.5).
+
+    Vai em cada evento do plano, e não uma vez no plano: aprovar só parte
+    dele tem de criar só aquela parte.
+    """
+
+    assunto: str
+    topico: str
+    # A estimativa do modelo, antes do ajuste pelo tempo real.
+    estimado_min: int
+    ordem: int = 0
+    prerequisitos: tuple[str, ...] = ()
+    prazo: datetime | None = None
+    tipo: str = "study"  # study | review
+    parte: int = 1
+    de_partes: int = 1
+    # Quanto a duração deste bloco já foi corrigida pelo tempo real. Sem
+    # isto, a próxima calibração mediria a correção, e a desfaria.
+    ajuste: float = 1.0
+
+    @classmethod
+    def de_json(cls, bruto: dict[str, Any] | None) -> BlocoDeEstudo | None:
+        if not bruto:
+            return None
+        prazo = bruto.get("prazo")
+        return cls(
+            **{
+                **bruto,
+                "prerequisitos": tuple(bruto.get("prerequisitos") or ()),
+                "prazo": datetime.fromisoformat(prazo) if prazo else None,
+            }
+        )
+
+    def para_json(self) -> dict[str, Any]:
+        return {
+            **asdict(self),
+            "prerequisitos": list(self.prerequisitos),
+            "prazo": self.prazo.isoformat() if self.prazo else None,
+        }
+
+    def __post_init__(self) -> None:
+        if not self.assunto.strip() or not self.topico.strip():
+            raise ValueError("bloco de estudo sem assunto ou tópico")
+        if self.tipo not in ("study", "review"):
+            raise ValueError(f"tipo de sessão inválido: {self.tipo}")
+        if self.estimado_min <= 0 or self.ajuste <= 0:
+            raise ValueError("bloco de estudo com estimativa inválida")
+
+
+@dataclass(frozen=True)
 class Event:
     """Um compromisso com hora marcada.
 
@@ -109,6 +161,8 @@ class Event:
     # escuro pintam o mesmo nome com tons diferentes, e hex livre ficaria
     # ilegível num dos dois. Metadado local, como `flexibility`.
     color: str | None = None
+    # Só em proposta: aprovado, o vínculo mora em `study_sessions`.
+    study: BlocoDeEstudo | None = None
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None or self.end.tzinfo is None:

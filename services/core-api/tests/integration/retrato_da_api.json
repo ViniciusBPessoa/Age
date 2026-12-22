@@ -1621,7 +1621,19 @@
      "start": "2027-02-11T18:00:00-03:00",
      "end": "2027-02-11T19:00:00-03:00",
      "duration_min": 60,
-     "reason": "parte 1 de 2"
+     "reason": "parte 1 de 2",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Integrais",
+      "estimado_min": 120,
+      "ordem": 0,
+      "prerequisitos": [],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "study",
+      "parte": 1,
+      "de_partes": 2,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Integrais (2/2)",
@@ -1630,7 +1642,19 @@
      "start": "2027-02-11T20:45:00-03:00",
      "end": "2027-02-11T21:45:00-03:00",
      "duration_min": 60,
-     "reason": "parte 2 de 2"
+     "reason": "parte 2 de 2",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Integrais",
+      "estimado_min": 120,
+      "ordem": 0,
+      "prerequisitos": [],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "study",
+      "parte": 2,
+      "de_partes": 2,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Séries",
@@ -1639,7 +1663,21 @@
      "start": "2027-02-12T18:00:00-03:00",
      "end": "2027-02-12T19:30:00-03:00",
      "duration_min": 90,
-     "reason": "horário livre antes do prazo"
+     "reason": "horário livre antes do prazo",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Séries",
+      "estimado_min": 90,
+      "ordem": 1,
+      "prerequisitos": [
+       "Integrais"
+      ],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "study",
+      "parte": 1,
+      "de_partes": 1,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Integrais (revisão)",
@@ -1648,7 +1686,19 @@
      "start": "2027-02-13T18:00:00-03:00",
      "end": "2027-02-13T18:25:00-03:00",
      "duration_min": 25,
-     "reason": "revisão D+1 para fixar"
+     "reason": "revisão D+1 para fixar",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Integrais",
+      "estimado_min": 120,
+      "ordem": 0,
+      "prerequisitos": [],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "review",
+      "parte": 1,
+      "de_partes": 1,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Séries (revisão)",
@@ -1657,7 +1707,21 @@
      "start": "2027-02-14T18:00:00-03:00",
      "end": "2027-02-14T18:25:00-03:00",
      "duration_min": 25,
-     "reason": "revisão D+1 para fixar"
+     "reason": "revisão D+1 para fixar",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Séries",
+      "estimado_min": 90,
+      "ordem": 1,
+      "prerequisitos": [
+       "Integrais"
+      ],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "review",
+      "parte": 1,
+      "de_partes": 1,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Integrais (revisão)",
@@ -1666,7 +1730,19 @@
      "start": "2027-02-15T18:00:00-03:00",
      "end": "2027-02-15T18:25:00-03:00",
      "duration_min": 25,
-     "reason": "revisão D+3 para fixar"
+     "reason": "revisão D+3 para fixar",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Integrais",
+      "estimado_min": 120,
+      "ordem": 0,
+      "prerequisitos": [],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "review",
+      "parte": 1,
+      "de_partes": 1,
+      "ajuste": 1.0
+     }
     },
     {
      "title": "Cálculo II: Séries (revisão)",
@@ -1675,7 +1751,21 @@
      "start": "2027-02-16T18:00:00-03:00",
      "end": "2027-02-16T18:25:00-03:00",
      "duration_min": 25,
-     "reason": "revisão D+3 para fixar"
+     "reason": "revisão D+3 para fixar",
+     "study": {
+      "assunto": "Cálculo II",
+      "topico": "Séries",
+      "estimado_min": 90,
+      "ordem": 1,
+      "prerequisitos": [
+       "Integrais"
+      ],
+      "prazo": "2027-02-20T00:00:00+00:00",
+      "tipo": "review",
+      "parte": 1,
+      "de_partes": 1,
+      "ajuste": 1.0
+     }
     }
    ],
    "total_hours": 3.5,
@@ -1683,7 +1773,8 @@
    "days_used": 6,
    "slack_days": 3,
    "unplaced": [],
-   "shortfall": ""
+   "shortfall": "",
+   "adjusted_topics": []
   }
  },
  {

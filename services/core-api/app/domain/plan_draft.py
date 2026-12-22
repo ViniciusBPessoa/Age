@@ -14,7 +14,7 @@ from app.domain.plan_diff import (
     Op,
     Target,
 )
-from app.ports.calendar import Event, Flexibility
+from app.ports.calendar import BlocoDeEstudo, Event, Flexibility
 from app.ports.tasks import Priority, Task
 
 log = logging.getLogger("core-api.plan_store")
@@ -84,6 +84,7 @@ def build_item(
                     # veio, e é isso que permite mover uma ocorrência
                     # sem perder a aderência dela.
                     routine_id=payload.get("routine_id"),
+                    study=BlocoDeEstudo.de_json(payload.get("study")),
                 ),
             )
 

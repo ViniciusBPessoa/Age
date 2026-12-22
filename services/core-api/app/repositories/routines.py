@@ -40,6 +40,7 @@ from app.domain.routines import (
 )
 from app.ports.calendar import Flexibility
 from app.repositories.resultado import linhas_afetadas
+from app.repositories.study import a_valer
 
 log = logging.getLogger("core-api.routine_store")
 
@@ -560,7 +561,7 @@ async def totais_de_estudo(
     return (
         await db.execute(
             text(
-                """
+                f"""
                 SELECT
                   count(*) AS planned,
                   count(*) FILTER (WHERE s.status = 'done') AS done,
@@ -576,6 +577,7 @@ async def totais_de_estudo(
                 WHERE s.user_id = :uid
                   AND s.scheduled_start >= :ps
                   AND s.scheduled_start < :pe
+                  AND {a_valer('s')}
                 """
             ),
             {"uid": str(user_id), "ps": period_start, "pe": period_end},

@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.erros import NaoEncontrado, PedidoInvalido
+from app.domain.nomes import chave
 from app.domain.planner import (
     PlannedSession,
     SessionKind,
@@ -17,8 +18,10 @@ from app.domain.planner import (
     build_study_plan,
     describe_shortfall,
 )
+from app.ports.calendar import BlocoDeEstudo
 from app.repositories.plans import load_plan
 from app.repositories.study import (
+    ajustes_de_estimativa,
     learned_preferences,
     link_sessions_to_events,
     list_subjects,
@@ -85,15 +88,39 @@ async def montar_plano(
             "sessions": [],
         }
 
+    # O tempo real das sessões anteriores do assunto corrige o palpite
+    # novo (§5.9.8): o do próprio tópico, ou a média dos outros.
+    ajustes = await ajustes_de_estimativa(db, user_id, subject)
     domain_topics = [
         Topic(
             name=t["name"],
-            estimated=timedelta(minutes=int(t["estimated_min"])),
+            estimated=timedelta(
+                minutes=_ajustado(int(t["estimated_min"]), t["name"], ajustes)
+            ),
             order=index,
             prerequisites=tuple(t.get("prerequisites") or ()),
         )
         for index, t in enumerate(topics)
     ]
+    pedidos = {t["name"]: int(t["estimated_min"]) for t in topics}
+    por_nome = {t.name: t for t in domain_topics}
+
+    def bloco(s: PlannedSession) -> dict:
+        topico = por_nome[s.topic_name]
+        return BlocoDeEstudo(
+            assunto=plan.subject,
+            topico=topico.name,
+            estimado_min=pedidos[topico.name],
+            ordem=topico.order,
+            prerequisitos=topico.prerequisites,
+            prazo=deadline_at,
+            tipo=s.kind.value,
+            parte=s.part,
+            de_partes=s.of_parts,
+            ajuste=round(
+                topico.estimated / timedelta(minutes=pedidos[topico.name]), 4
+            ),
+        ).para_json()
 
     busy = await read_busy(db, user_id, window_start, window_end)
 
@@ -127,6 +154,8 @@ async def montar_plano(
                 "end": s.end.isoformat(),
                 "duration_min": int(s.duration.total_seconds() // 60),
                 "reason": _session_reason(s, plan),
+                # Segue com a proposta: é o que vira sessão ao aprovar.
+                "study": bloco(s),
             }
             for s in plan.sessions
         ],
@@ -139,7 +168,24 @@ async def montar_plano(
             for name, d in plan.unplaced
         ],
         "shortfall": describe_shortfall(plan),
+        "adjusted_topics": [
+            {
+                "topic": t.name,
+                "estimated_min": pedidos[t.name],
+                "calibrated_min": int(t.estimated.total_seconds() // 60),
+            }
+            for t in domain_topics
+            if t.estimated != timedelta(minutes=pedidos[t.name])
+        ],
     }
+
+
+def _ajustado(estimado: int, topico: str, ajustes: dict[str, float]) -> int:
+    if not ajustes:
+        return estimado
+    media = sum(ajustes.values()) / len(ajustes)
+    fator = ajustes.get(chave(topico), media)
+    return estimado if fator == 1 else max(15, round(estimado * fator))
 
 
 def _session_reason(session, plan) -> str:
@@ -261,6 +307,8 @@ async def criar_assunto(
                 kind=SessionKind(s["kind"]),
                 start=datetime.fromisoformat(s["start"]),
                 end=datetime.fromisoformat(s["end"]),
+                part=s["study"]["parte"],
+                of_parts=s["study"]["de_partes"],
             )
             for s in built["sessions"]
         ],

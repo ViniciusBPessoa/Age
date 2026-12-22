@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.pomodoro import Sessao, TipoDeItem
 from app.repositories.resultado import linhas_afetadas
+from app.repositories.study import a_valer
 
 
 # ---------------------------------------------------------------
@@ -132,12 +133,16 @@ async def sessoes(
 async def status_da_sessao(
     db: AsyncSession, user_id: UUID, session_id: str, *, travar: bool = False
 ) -> str | None:
-    """`travar` põe em fila duas conclusões simultâneas da mesma sessão."""
+    """`travar` põe em fila duas conclusões simultâneas da mesma sessão.
+
+    A que perdeu o bloco na agenda não está mais a fazer.
+    """
     return (
         await db.execute(
             text(
-                "SELECT status FROM core.study_sessions "
-                "WHERE id = :sid AND user_id = :uid" + (" FOR UPDATE" if travar else "")
+                f"SELECT CASE WHEN {a_valer('s')} THEN s.status ELSE 'fora' END "
+                "FROM core.study_sessions s WHERE s.id = :sid AND s.user_id = :uid"
+                + (" FOR UPDATE" if travar else "")
             ),
             {"sid": session_id, "uid": str(user_id)},
         )
