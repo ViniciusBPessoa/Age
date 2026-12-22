@@ -74,6 +74,14 @@ async def desconectar(db: AsyncSession, user_id: UUID) -> None:
     await repo.revogar(db, user_id)
 
 
+@dataclass(frozen=True)
+class Aplicativo:
+    """Quem entrou pelo token, e a transação da conta dela."""
+
+    user_id: UUID
+    db: AsyncSession
+
+
 async def entrar(db: AsyncSession, user_id: UUID, token: str) -> bool:
     if not await repo.token_vale(db, user_id, hash_token(token)):
         return False

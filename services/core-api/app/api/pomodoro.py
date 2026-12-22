@@ -9,14 +9,12 @@ as outras rotas o recusam sozinhas.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import AfterValidator, BaseModel, Field, model_validator
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import user_session
@@ -26,6 +24,7 @@ from app.core.rate_limit import enforce
 from app.core.tracing import set_user_id as set_log_user_id
 from app.domain.pomodoro import UM_DIA, TipoDeItem
 from app.services import pomodoro
+from app.services.pomodoro import Aplicativo
 
 # ---------------------------------------------------------------
 # Configurações > Conexões
@@ -75,12 +74,6 @@ async def desconectar(user: CurrentUser, db: DbSession) -> None:
 # Fora de `/api/v1`: quem fala aqui não é a tela, e o repasse geral do BFF
 # só alcança `/api/v1`.
 integracao = APIRouter(prefix="/api/integracoes/pomodoro/v1", tags=["integracoes"])
-
-
-@dataclass(frozen=True)
-class Aplicativo:
-    user_id: UUID
-    db: AsyncSession
 
 
 async def _entrar(request: Request) -> AsyncIterator[Aplicativo]:
