@@ -155,6 +155,9 @@ export function TaskRow({
               <span>sem prazo</span>
             )}
             {task.estimated_min ? <span>{duration(task.estimated_min)}</span> : null}
+            {task.focused_minutes > 0 ? (
+              <span className="tnum">{duration(task.focused_minutes)} de foco</span>
+            ) : null}
             {task.labels
               .filter((label) => label !== omitir?.tema)
               .map((label) => (

@@ -147,6 +147,11 @@ export function StudyScreen({ timezone }: { timezone: string }) {
                           timezone,
                         )}
                       </span>
+                      {session.focused_min > 0 ? (
+                        <span className="tnum">
+                          {duration(session.focused_min)} de foco
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -280,6 +285,9 @@ function SubjectCard({
                 value={`${progress.topics_completed}/${progress.topics_total}`}
               />
               <Stat label="Feito" value={duration(progress.total_done_min)} />
+              {progress.focused_min > 0 ? (
+                <Stat label="Focado" value={duration(progress.focused_min)} />
+              ) : null}
               <Stat label="Estimado" value={duration(progress.total_estimated_min)} />
               <Stat label="Puladas" value={String(progress.sessions_skipped)} />
               <Stat label="Concluído" value={percent(progress.completion)} />
@@ -380,7 +388,8 @@ function MarkDoneDialog({
       new Date(session.scheduled_start).getTime()) /
       60000,
   );
-  const [actual, setActual] = useState(String(planned));
+  // O que o Pomodoro mediu é melhor palpite que o planejado.
+  const [actual, setActual] = useState(String(session.focused_min || planned));
   const [difficulty, setDifficulty] = useState("");
 
   const mark = useMutation({

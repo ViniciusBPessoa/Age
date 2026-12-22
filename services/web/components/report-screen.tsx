@@ -118,6 +118,14 @@ export function ReportScreen({ timezone }: { timezone: string }) {
                 valor={duration(report.data.study_done_minutes)}
                 nota={`de ${duration(report.data.study_planned_minutes)} planejados`}
               />
+              {/* Zero aqui seria ruído para quem não usa o Pomodoro. */}
+              {report.data.focus_minutes > 0 ? (
+                <Linha
+                  rotulo="Tempo focado"
+                  valor={duration(report.data.focus_minutes)}
+                  nota="no Pomodoro"
+                />
+              ) : null}
               <Linha
                 rotulo="Eventos na agenda"
                 valor={String(report.data.events_total)}

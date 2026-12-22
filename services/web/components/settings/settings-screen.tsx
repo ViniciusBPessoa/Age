@@ -61,7 +61,7 @@ export function SettingsScreen({ me }: { me: Me }) {
         <ProfileSection me={me} />
         <AppearanceSection />
         <CredentialsSection />
-        <ConnectionsSection />
+        <ConnectionsSection timezone={me.timezone} />
         <SchedulingSection />
         <SessionsSection />
         <InstalarSection />

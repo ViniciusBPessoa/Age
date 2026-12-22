@@ -237,7 +237,8 @@ export function PrivacyScreen({
                 Sai tudo: {accountPreview.data.will_delete.conversations} conversas,{" "}
                 {accountPreview.data.will_delete.events} eventos,{" "}
                 {accountPreview.data.will_delete.tasks} tarefas,{" "}
-                {accountPreview.data.will_delete.routines} rotinas.
+                {accountPreview.data.will_delete.routines} rotinas,{" "}
+                {accountPreview.data.will_delete.focus_sessions} registros de foco.
                 {accountPreview.data.external_events_created > 0 ? (
                   <>
                     {" "}

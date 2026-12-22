@@ -24,6 +24,7 @@ import type {
   Target,
   TaskListRef,
 } from "@/lib/types";
+import { ConexaoDoPomodoro } from "@/components/settings/pomodoro";
 import { Section, Bloco } from "@/components/settings/secao";
 
 const TARGET_LABEL: Record<Target, string> = {
@@ -60,7 +61,7 @@ export function AppearanceSection() {
 }
 
 // ---------------------------------------------------------------
-export function ConnectionsSection() {
+export function ConnectionsSection({ timezone }: { timezone: string }) {
   const calendars = useQuery({
     queryKey: ["calendars"],
     queryFn: () => api.get<CalendarRef[]>("/calendar/calendars"),
@@ -104,6 +105,8 @@ export function ConnectionsSection() {
             {list.is_default ? <Badge>padrão</Badge> : null}
           </Bloco>
         ))}
+
+        <ConexaoDoPomodoro timezone={timezone} />
 
         {/* Dito na cara em vez de um botão que não funciona: §8.1 põe
             "conectar Google →" na tela, mas o adaptador foi adiado de
