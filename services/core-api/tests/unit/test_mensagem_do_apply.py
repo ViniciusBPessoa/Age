@@ -17,7 +17,7 @@ escrita tambem, e essa nao estava sendo lida.
 
 from __future__ import annotations
 
-from app.api.calendar import _mensagem_do_apply
+from app.api.internal.calendar import _mensagem_do_apply
 
 
 class TestAlgoEntrou:

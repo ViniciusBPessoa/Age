@@ -30,6 +30,10 @@ from app.api import (
     tasks,
     usage,
 )
+from app.api.internal import calendar as internal_calendar
+from app.api.internal import routines as internal_routines
+from app.api.internal import study as internal_study
+from app.api.internal import tasks as internal_tasks
 from app.core import tracing
 from app.core.config import get_settings
 from app.core.db import dispose_engine
@@ -122,10 +126,13 @@ app.include_router(v1)
 
 # Rotas internas: fora de /api/v1 e fora do ingress (secao 7.3).
 # O ai-worker le a agenda por aqui, com JWT de servico.
-app.include_router(calendar.internal)
-app.include_router(study.internal)
-app.include_router(tasks.internal)
-app.include_router(routines.internal)
+for interno in (
+    internal_calendar,
+    internal_study,
+    internal_tasks,
+    internal_routines,
+):
+    app.include_router(interno.internal)
 
 
 @app.get("/")
