@@ -106,6 +106,93 @@ class Occurrence:
 
 
 # ---------------------------------------------------------------
+# Recorrência aceita
+# ---------------------------------------------------------------
+_FREQUENCIAS = {"DAILY", "WEEKLY", "MONTHLY", "YEARLY"}
+_PARTES = {
+    "FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST", "BYDAY", "BYMONTHDAY",
+    "BYMONTH", "BYSETPOS", "BYHOUR", "BYMINUTE", "BYSECOND",
+}  # fmt: skip
+_INTERVALO_MAXIMO = 400
+_FREQUENCIA_MINIMA = "a menor frequência aceita é a diária"
+
+
+def _regra(texto: str, inicio: datetime):
+    """A RRULE pronta para iterar, ou `ValueError`.
+
+    O `dateutil` aceita a especificação inteira, e ela permite regra que
+    não termina de calcular: `FREQ=SECONDLY` com início antigo gera
+    milhões de instantes antes da janela, `INTERVAL=0` não sai do lugar,
+    e "30 de fevereiro" é procurado dia a dia até o ano 9999. Uma rotina
+    dessas parava a API para todo mundo, porque a conta é síncrona.
+
+    A horária só passa sem filtro (`BY...`): aí toda hora é ocorrência e
+    o `limit` de `expand` alcança. Criar uma é recusado em
+    `validar_recorrencia`.
+    """
+    corpo = texto.strip().removeprefix("RRULE:")
+    if any(c in corpo for c in "\r\n"):
+        raise ValueError("só uma regra por rotina")
+
+    partes: dict[str, str] = {}
+    for pedaco in corpo.upper().rstrip(";").split(";"):
+        nome, _, valor = pedaco.partition("=")
+        if nome not in _PARTES or not valor or nome in partes:
+            raise ValueError(f"parte não aceita: {pedaco[:30]}")
+        partes[nome] = valor
+
+    horaria = partes.get("FREQ") == "HOURLY"
+    if horaria and any(n.startswith("BY") for n in partes):
+        raise ValueError("frequência horária não aceita filtro")
+    if not horaria and partes.get("FREQ") not in _FREQUENCIAS:
+        raise ValueError(_FREQUENCIA_MINIMA)
+    if not 1 <= int(partes.get("INTERVAL", "1")) <= _INTERVALO_MAXIMO:
+        raise ValueError(f"INTERVAL vai de 1 a {_INTERVALO_MAXIMO}")
+    for nome in ("BYHOUR", "BYMINUTE", "BYSECOND"):
+        if "," in partes.get(nome, ""):
+            raise ValueError(f"{nome} aceita um valor só")
+
+    regra = rrulestr(corpo, dtstart=inicio)
+    if not horaria:
+        _exige_ocorrencia(partes, inicio)
+    return regra
+
+
+def validar_recorrencia(texto: str, inicio: datetime) -> None:
+    """Para série NOVA: tudo de `_regra`, e no mínimo diária.
+
+    O Age marca compromisso; de hora em hora é lembrete, e uma série
+    dessas começada há anos deixaria lenta toda leitura da conta.
+    """
+    _regra(texto, inicio)
+    if "FREQ=HOURLY" in texto.upper():
+        raise ValueError(_FREQUENCIA_MINIMA)
+
+
+def _exige_ocorrencia(partes: dict[str, str], inicio: datetime) -> None:
+    """Recusa a regra que nunca acontece.
+
+    O `dateutil` só desiste no ano 9999, e procurar por oito mil anos
+    leva segundos. O calendário se repete, então a mesma busca começa
+    num ano equivalente perto do fim: mesmo dia da semana em 1º de
+    janeiro e mesma posição no ciclo de bissextos. Sobram de 30 a 60
+    anos para procurar, em centésimos de segundo.
+    """
+    equivalente = next(
+        ano
+        for ano in range(9939, 9967)
+        if ano % 4 == inicio.year % 4
+        and date(ano, 1, 1).weekday() == date(inicio.year, 1, 1).weekday()
+    )
+    sem_fim = ";".join(
+        f"{n}={v}" for n, v in partes.items() if n not in ("UNTIL", "COUNT")
+    )
+    sonda = rrulestr(sem_fim, dtstart=inicio.replace(year=equivalente, tzinfo=None))
+    if next(iter(sonda), None) is None:
+        raise ValueError("a regra nunca acontece")
+
+
+# ---------------------------------------------------------------
 # Expansão
 # ---------------------------------------------------------------
 def expand(
@@ -117,9 +204,8 @@ def expand(
 ) -> list[Occurrence]:
     """Ocorrências da série dentro da janela.
 
-    O `limit` não é defensividade vaga: uma RRULE sem `UNTIL` nem
-    `COUNT` é infinita, e `FREQ=MINUTELY` expandido num ano trava o
-    processo. O corte é por segurança e o chamador trabalha em janelas.
+    O `limit` conta só o que caiu DENTRO da janela. O que protege do
+    resto é `_regra`, que recusa série que não termina de calcular.
 
     Respeita pausa e fim: uma série pausada não materializa ocorrências
     novas, mas as antigas continuam valendo para a aderência histórica
@@ -140,7 +226,7 @@ def expand(
         return []
 
     try:
-        rule = rrulestr(routine.rrule, dtstart=routine.started_at)
+        rule = _regra(routine.rrule, routine.started_at)
     except (ValueError, TypeError) as exc:
         raise ValueError(
             f"Routine '{routine.title}': rrule inválida ({exc}). "

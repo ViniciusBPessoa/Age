@@ -8,9 +8,11 @@ que permite reiniciar ou escalar o worker sem derrubar conexão de usuário.
 from __future__ import annotations
 
 import logging
+from uuid import UUID
 
 from age_contracts import StreamEvent
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.config import get_settings
 
@@ -24,6 +26,11 @@ def turn_stream_key(turn_id: str) -> str:
 
 def turn_cancel_key(turn_id: str) -> str:
     return f"cancel:{turn_id}"
+
+
+def turnos_abertos_key(user_id: str) -> str:
+    """Mesma convenção de `core.redis` do core-api, que ocupa a vaga."""
+    return f"turnos:{user_id}"
 
 
 class TurnPublisher:
@@ -53,6 +60,17 @@ class TurnPublisher:
         e precisa reler o que perdeu. Uma hora é folga suficiente.
         """
         await self._redis.expire(self._key, get_settings().turn_stream_ttl_seconds)
+
+    async def liberar_vaga(self, user_id: UUID) -> None:
+        """Tira este turno da conta de turnos simultâneos da pessoa.
+
+        Falhar aqui não derruba o turno que já terminou: a vaga vence
+        sozinha no core-api.
+        """
+        try:
+            await self._redis.zrem(turnos_abertos_key(str(user_id)), self._turn_id)
+        except RedisError:
+            log.warning("vaga do turno %s vai vencer sozinha", self._turn_id)
 
     async def is_cancelled(self) -> bool:
         """Checado entre iterações do laço (§7.1).

@@ -44,6 +44,7 @@ banco: a rota dá a frase legível, a constraint garante a invariante.
 
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
@@ -51,8 +52,10 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.crypto import cifrar_bytes, cifrar_texto, decifrar_bytes
 from app.core.deps import CurrentUser, DbSession
+from app.core.rate_limit import enforce
 from app.models import MessageAttachment
 from app.services.imagem_recebida import (
     MAXIMO_POR_MENSAGEM,
@@ -88,6 +91,13 @@ async def upload_attachment(
     user: CurrentUser,
     file: UploadFile = File(...),
 ) -> AttachmentOut:
+    await enforce(
+        "upload",
+        str(user.id),
+        get_settings().rate_limit_upload_per_user,
+        "Muitos arquivos em pouco tempo. Aguarde um momento.",
+    )
+
     # `file.size` vem do cliente e pode mentir; o que vale é o que
     # chegou. Lê no máximo um byte além do limite: é o bastante para
     # `validar` recusar com a frase de tamanho, e um envio de 2 GB não
@@ -117,7 +127,9 @@ async def upload_attachment(
     lidas: int | None = None
     if anexo.e_pdf:
         try:
-            pdf = extrair(anexo.dados, nome=nome)
+            # Em outra thread: a extração é CPU pura, e no laço de eventos
+            # um PDF lento deixava a API inteira esperando.
+            pdf = await asyncio.to_thread(extrair, anexo.dados, nome=nome)
         except PdfRecusado as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

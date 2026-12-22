@@ -24,9 +24,11 @@ from pydantic import BaseModel, Field
 from app.api.calendar import WorkerUser
 from app.core.db import user_session
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Id, Instante
 from app.domain.routines import (
     expand,
     find_conflicts,
+    validar_recorrencia,
 )
 from app.services.calendar_access import load_policy, read_events
 from app.services.routine_store import (
@@ -57,7 +59,7 @@ class RoutineIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     rrule: str = Field(min_length=3, max_length=500)
     duration_min: int = Field(ge=5, le=1440)
-    started_at: datetime
+    started_at: Instante
     flexibility: Literal["fixed", "semi_flexible", "flexible"] = "flexible"
     target_per_week: int | None = Field(default=None, ge=1, le=21)
     category: str | None = Field(default=None, max_length=50)
@@ -103,11 +105,11 @@ class AdherenceOut(BaseModel):
 
 
 class MarkOccurrenceIn(BaseModel):
-    scheduled_start: datetime
+    scheduled_start: Instante
     status: Literal["done", "skipped", "moved"]
     actual_min: int | None = Field(default=None, ge=1, le=1440)
     notes: str | None = Field(default=None, max_length=1000)
-    moved_to: datetime | None = None
+    moved_to: Instante | None = None
 
 
 class ConflictOut(BaseModel):
@@ -234,6 +236,7 @@ async def preview(
             flexibility=Flexibility(payload.flexibility),
             target_per_week=payload.target_per_week,
         )
+        validar_recorrencia(payload.rrule, payload.started_at)
         window_end = payload.started_at + timedelta(days=28)
         occurrences = expand(
             probe,
@@ -357,8 +360,8 @@ async def occurrences(
     routine_id: UUID,
     user: CurrentUser,
     db: DbSession,
-    from_: Annotated[datetime | None, Query(alias="from")] = None,
-    to: Annotated[datetime | None, Query()] = None,
+    from_: Annotated[Instante | None, Query(alias="from")] = None,
+    to: Annotated[Instante | None, Query()] = None,
 ) -> list[OccurrenceOut]:
     found = await load_occurrences(
         db,
@@ -439,8 +442,8 @@ async def adherence(
     user: CurrentUser,
     db: DbSession,
     days: Annotated[int, Query(ge=7, le=366)] = 28,
-    from_: Annotated[datetime | None, Query(alias="from")] = None,
-    to: Annotated[datetime | None, Query()] = None,
+    from_: Annotated[Instante | None, Query(alias="from")] = None,
+    to: Annotated[Instante | None, Query()] = None,
 ) -> AdherenceOut:
     """Aderência da série num período.
 
@@ -524,8 +527,8 @@ class ReportOut(BaseModel):
 async def report_period(
     user: CurrentUser,
     db: DbSession,
-    start: Annotated[datetime | None, Query()] = None,
-    end: Annotated[datetime | None, Query()] = None,
+    start: Annotated[Instante | None, Query()] = None,
+    end: Annotated[Instante | None, Query()] = None,
 ) -> ReportOut:
     """Planejado vs. realizado (§5.9.9).
 
@@ -813,11 +816,11 @@ async def internal_mark(
 
 class ExternalChangeIn(BaseModel):
     change_kind: Literal["created", "moved", "deleted", "updated"]
-    title: str | None = None
-    starts_at: datetime | None = None
-    ends_at: datetime | None = None
-    event_ref_kind: str | None = None
-    event_ref_id: str | None = None
+    title: str | None = Field(default=None, max_length=300)
+    starts_at: Instante | None = None
+    ends_at: Instante | None = None
+    event_ref_kind: str | None = Field(default=None, max_length=30)
+    event_ref_id: Id | None = None
 
 
 @internal.post("/external-change")

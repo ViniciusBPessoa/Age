@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import JsonPequeno, MapaPequeno
 from app.models import UserPreferences
 from app.services.exibicao_de_custo import mostrar_custo
 
@@ -44,9 +45,11 @@ class PreferencesOut(BaseModel):
 
 
 class PreferencesIn(BaseModel):
-    working_hours: dict | None = None
-    blocked_windows: dict | None = None
-    preferred_study_times: list | None = None
+    working_hours: MapaPequeno | None = None
+    blocked_windows: MapaPequeno | None = None
+    preferred_study_times: list[JsonPequeno] | None = Field(
+        default=None, max_length=50
+    )
     session_min: int | None = Field(default=None, ge=15, le=180)
     session_max: int | None = Field(default=None, ge=15, le=300)
     break_min: int | None = Field(default=None, ge=0, le=60)

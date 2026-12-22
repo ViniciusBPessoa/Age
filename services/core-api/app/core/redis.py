@@ -52,6 +52,11 @@ def turn_cancel_key(turn_id: str) -> str:
     return f"cancel:{turn_id}"
 
 
+def turnos_abertos_key(user_id: str) -> str:
+    """Turnos em andamento da pessoa. O worker tira o seu ao terminar."""
+    return f"turnos:{user_id}"
+
+
 async def close_redis() -> None:
     global _redis, _arq
     if _redis is not None:

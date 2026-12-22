@@ -17,6 +17,11 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+# Quantas propostas cabem num turno. Um semestre inteiro de sessões de
+# estudo fica perto de cem; acima disto ninguém revisa item por item, e
+# a aprovação deixa de querer dizer alguma coisa.
+MAXIMO_DE_PROPOSTAS = 150
+
 
 @dataclass
 class StagedItem:
@@ -54,6 +59,13 @@ class StagingBuilder:
 
     def _next(self) -> int:
         value = self._sequence
+        if value >= MAXIMO_DE_PROPOSTAS:
+            # Volta ao modelo como erro da ferramenta, e ele conta à
+            # pessoa que faltou parte.
+            raise ValueError(
+                f"já há {MAXIMO_DE_PROPOSTAS} propostas neste turno e esta não "
+                "entrou; avise que o resto fica para uma próxima mensagem"
+            )
         self._sequence += 1
         return value
 

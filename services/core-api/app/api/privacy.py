@@ -471,7 +471,7 @@ class DeleteAccountIn(BaseModel):
     o usuário já conhece de outros serviços.
     """
 
-    confirm_email: str = Field(min_length=3)
+    confirm_email: str = Field(min_length=3, max_length=320)
     understood_external_events: bool = False
 
 

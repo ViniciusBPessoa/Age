@@ -33,7 +33,9 @@ from app.api import (
 from app.core import tracing
 from app.core.config import get_settings
 from app.core.db import dispose_engine
+from app.core.limites import LimiteDeCorpo
 from app.core.redis import close_redis
+from app.services.imagem_recebida import TAMANHO_MAXIMO
 
 # Formato e filtro numa chamada só: era `basicConfig` com `%(trace_id)s`
 # mais um `install()` separado, e a separação permitiu o formato entrar
@@ -73,6 +75,15 @@ app = FastAPI(
     docs_url="/docs" if _EXPOR_DOCS else None,
     redoc_url="/redoc" if _EXPOR_DOCS else None,
     openapi_url="/openapi.json" if _EXPOR_DOCS else None,
+)
+
+# Incluído antes do trace, portanto por dentro dele: a recusa também sai
+# com `x-trace-id`.
+app.add_middleware(
+    LimiteDeCorpo,
+    # Folga sobre o limite do arquivo: quem errou por pouco recebe a
+    # frase que diz qual é o limite, e não um 413 seco.
+    excecoes={"/api/v1/attachments": 5 * TAMANHO_MAXIMO},
 )
 
 # Primeiro da pilha, portanto o mais externo: o trace precisa existir

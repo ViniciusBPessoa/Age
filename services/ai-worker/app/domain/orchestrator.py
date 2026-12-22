@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.domain.history import normalize_for
+from app.domain.orcamento import AVISO_CONSULTAS, Orcamento
 from app.ports.llm import (
     LLMProvider,
     MalformedToolCall,
@@ -154,13 +156,20 @@ async def run_conversation_turn(
     summary: str | None = None,
     temperature: float = 0.3,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    orcamento: Orcamento | None = None,
+    relogio: Callable[[], float] = time.monotonic,
 ) -> TurnResult:
     """Roda um turno completo até o modelo parar de pedir ferramenta.
 
     `now` é injetável porque o custo de cada chamada depende do instante
     dela (provedor com horário de pico). Sem poder controlar o relógio,
     o teste da travessia de faixa seria impossível de escrever.
+
+    `orcamento` limita tokens, custo, chamadas de ferramenta e tempo
+    (ver `domain/orcamento.py`); `max_iterations` continua valendo.
     """
+    orcamento = orcamento or Orcamento()
+    inicio = relogio()
     caps = provider.capabilities
 
     # Histórico canônico -> formato que ESTE provedor aceita (§3.1.3).
@@ -178,12 +187,25 @@ async def run_conversation_turn(
     malformed_retries = 0
     iteration = 0
     finish_reason = "stop"
+    aviso: str | None = None
 
     while iteration < max_iterations:
-        iteration += 1
-
         if await is_cancelled():
             raise TurnCancelled()
+
+        aviso = orcamento.aviso(
+            usage=total_usage, custo_usd=custo_total, segundos=relogio() - inicio
+        )
+        if aviso is not None:
+            log.warning(
+                "turno parado pelo orçamento: %s tokens, %s ferramentas, %.0fs",
+                total_usage.prompt_tokens + total_usage.completion_tokens,
+                tool_calls_made,
+                relogio() - inicio,
+            )
+            break
+
+        iteration += 1
 
         text_parts: list[str] = []
         pending: dict[int, dict] = {}
@@ -292,6 +314,25 @@ async def run_conversation_turn(
             if await is_cancelled():
                 raise TurnCancelled()
 
+            if not orcamento.cabe_ferramenta(tool_calls_made):
+                # Toda chamada precisa de resposta no histórico, senão o
+                # provedor recusa o turno inteiro. A recusa vai como dado
+                # e o modelo responde com o que já leu.
+                recusada = Message(
+                    role="tool",
+                    content=json.dumps(
+                        {
+                            "error": "limite de consultas deste turno; "
+                            "responda com o que já tem"
+                        },
+                        ensure_ascii=False,
+                    ),
+                    tool_call_id=call.id,
+                )
+                working.append(recusada)
+                appended.append(recusada)
+                continue
+
             tool_calls_made += 1
             await emit_tool_start(call.name)
             fontes: list[dict] | None = None
@@ -319,15 +360,13 @@ async def run_conversation_turn(
 
     else:
         # Estourou o limite de iterações (§5.1).
+        aviso = AVISO_CONSULTAS
+
+    if aviso is not None:
         finish_reason = "length"
-        note = (
-            "Cheguei ao limite de consultas neste turno. "
-            "Posso continuar se você me der mais contexto."
-        )
-        await emit_text("\n\n" + note)
-        accumulated_text.append("\n\n" + note)
-        final = Message(role="assistant", content=note)
-        appended.append(final)
+        await emit_text("\n\n" + aviso)
+        accumulated_text.append("\n\n" + aviso)
+        appended.append(Message(role="assistant", content=aviso))
 
     return TurnResult(
         text=_juntar_segmentos(accumulated_text),

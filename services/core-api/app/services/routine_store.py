@@ -37,6 +37,7 @@ from app.domain.routines import (
     find_skip_patterns,
     format_moment,
     summarize_adherence,
+    validar_recorrencia,
 )
 from app.ports.calendar import Flexibility
 
@@ -80,6 +81,7 @@ async def create_routine(
         flexibility=Flexibility(flexibility),
         target_per_week=target_per_week,
     )
+    validar_recorrencia(rrule, started_at)
     expand(
         probe,
         window_start=started_at,

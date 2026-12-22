@@ -55,12 +55,20 @@ from __future__ import annotations
 
 import io
 import re
+import time
 from dataclasses import dataclass
 
 # Acima disto, o custo deixa de ser desprezível: ~25.700 tokens, mais
 # que o prompt do Age inteiro, cobrados de novo a cada mensagem
 # seguinte da conversa.
 MAXIMO_DE_PAGINAS = 50
+
+# Página não tem tamanho: um PDF gerado para isso põe um livro numa
+# página só. Cinquenta páginas densas ficam perto deste número.
+MAXIMO_DE_CARACTERES = 200_000
+
+# Tempo total de extração. Conferido entre páginas.
+MAXIMO_DE_SEGUNDOS = 10.0
 
 # Abaixo disto, o "texto" extraído é ruído de layout (números de página,
 # cabeçalhos soltos) e não conteúdo. Um PDF escaneado às vezes devolve
@@ -161,9 +169,15 @@ def extrair(dados: bytes, *, nome: str = "documento.pdf") -> PdfExtraido:
     if total == 0:
         raise PdfRecusado("Este PDF não tem páginas.")
 
-    lidas = min(total, MAXIMO_DE_PAGINAS)
+    lidas = 0
+    caracteres = 0
+    limite = time.monotonic() + MAXIMO_DE_SEGUNDOS
     partes: list[str] = []
-    for indice in range(lidas):
+    for indice in range(min(total, MAXIMO_DE_PAGINAS)):
+        if caracteres >= MAXIMO_DE_CARACTERES or time.monotonic() > limite:
+            # `lidas` menor que o total é o que a tela usa para avisar
+            # que o documento não foi lido inteiro.
+            break
         try:
             partes.append(leitor.pages[indice].extract_text() or "")
         except Exception:
@@ -171,8 +185,11 @@ def extrair(dados: bytes, *, nome: str = "documento.pdf") -> PdfExtraido:
             # têm páginas com fontes exóticas, e perder uma é melhor
             # que recusar as outras 49.
             partes.append("")
+        caracteres += len(partes[-1])
+        lidas += 1
 
     texto = _limpar("\n\n".join(p for p in partes if p.strip()))
+    texto = texto[:MAXIMO_DE_CARACTERES]
 
     if len(texto) < MINIMO_DE_CARACTERES:
         raise PdfRecusado(

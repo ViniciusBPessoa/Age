@@ -67,7 +67,7 @@ async def start_echo(body: EchoRequest) -> EchoAccepted:
 async def stream_echo(
     turn_id: UUID,
     request: Request,
-    last_event_id: str | None = Query(default=None, alias="last_event_id"),
+    last_event_id: str | None = Query(default=None, max_length=64),
 ) -> EventSourceResponse:
     """Relay do Redis Stream como SSE.
 

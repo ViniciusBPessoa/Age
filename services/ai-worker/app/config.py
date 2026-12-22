@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # Orçamento do laço do orquestrador (§5.1).
     max_tool_iterations: int = 8
 
+    # Tetos de UM turno (domain/orcamento.py). Folgados de propósito: um
+    # turno normal gasta de 15 a 60 mil tokens, e um com PDF de 50
+    # páginas e várias consultas passa de 200 mil. Existem para o turno
+    # que saiu do controle, não para o pedido grande.
+    turn_max_tokens: int = Field(default=400_000, ge=1)
+    turn_max_cost_usd: float = Field(default=0.50, gt=0)
+    turn_max_tool_calls: int = Field(default=40, ge=1)
+
     # --- Chave de instância (§3451) ---
     # A saída que a própria especificação previu para o atrito da chave
     # de API: "um modo opcional em que o operador fornece a chave com
@@ -60,6 +68,21 @@ class Settings(BaseSettings):
     instance_llm_provider: str = "deepseek"
     instance_llm_model: str = ""
     instance_llm_base_url: str = ""
+
+    @property
+    def turn_soft_deadline_seconds(self) -> float:
+        """Depois disto o laço não começa outra volta."""
+        return self.turn_timeout_seconds * 0.8
+
+    @property
+    def turn_hard_deadline_seconds(self) -> float:
+        """Corta a chamada em andamento.
+
+        Antes do `job_timeout` do ARQ: aquele cancela a tarefa inteira,
+        e o turno ficava em `running` para sempre, com a tela esperando
+        um fim que não vinha.
+        """
+        return self.turn_timeout_seconds * 0.95
 
     @property
     def is_production(self) -> bool:

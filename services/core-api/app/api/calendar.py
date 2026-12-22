@@ -30,6 +30,7 @@ from app.adapters.calendar.local import LocalCalendar
 from app.core.config import get_settings
 from app.core.db import user_session
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Id, Instante, MapaPequeno
 from app.domain.scheduler import find_free_slots, summarize_workload
 from app.ports.calendar import Event, Flexibility
 from app.services.calendar_access import (
@@ -97,9 +98,9 @@ class CalendarOut(BaseModel):
 
 class CreateEventIn(BaseModel):
     title: str = Field(min_length=1, max_length=300)
-    start: datetime
-    end: datetime
-    calendar_id: str | None = None
+    start: Instante
+    end: Instante
+    calendar_id: Id | None = None
     description: str | None = Field(default=None, max_length=5000)
     location: str | None = Field(default=None, max_length=300)
     all_day: bool = False
@@ -117,8 +118,8 @@ class UpdateEventIn(BaseModel):
     """
 
     title: str | None = Field(default=None, min_length=1, max_length=300)
-    start: datetime | None = None
-    end: datetime | None = None
+    start: Instante | None = None
+    end: Instante | None = None
     description: str | None = Field(default=None, max_length=5000)
     location: str | None = Field(default=None, max_length=300)
     all_day: bool | None = None
@@ -203,8 +204,8 @@ async def list_calendars(
 async def list_events(
     user: CurrentUser,
     db: DbSession,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
 ) -> EventList:
     try:
         events = await read_events(db, user.id, start, end)
@@ -265,7 +266,7 @@ async def create_event(
 
 @router.patch("/events/{event_id}/flexibility")
 async def set_flexibility(
-    event_id: str,
+    event_id: Id,
     body: UpdateFlexibilityIn,
     user: CurrentUser,
     db: DbSession,
@@ -343,7 +344,7 @@ async def set_flexibility(
 
 @router.patch("/events/{event_id}", response_model=EventOut)
 async def update_event(
-    event_id: str, body: UpdateEventIn, user: CurrentUser, db: DbSession
+    event_id: Id, body: UpdateEventIn, user: CurrentUser, db: DbSession
 ) -> EventOut:
     """Edita um evento local, direto, sem passar por proposta.
 
@@ -476,7 +477,7 @@ async def update_event(
 
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_event(
-    event_id: str, user: CurrentUser, db: DbSession
+    event_id: Id, user: CurrentUser, db: DbSession
 ) -> None:
     local = LocalCalendar(db=db, user_id=user.id)
     await local.delete_event("", event_id)
@@ -486,10 +487,10 @@ async def delete_event(
 async def get_free_slots(
     user: CurrentUser,
     db: DbSession,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
     duration_min: int = Query(..., ge=5, le=600),
-    deadline: datetime | None = Query(default=None),
+    deadline: Instante | None = Query(default=None),
     count: int = Query(default=10, ge=1, le=50),
 ) -> SlotList:
     """Horários livres, calculados deterministicamente (§5.3).
@@ -539,8 +540,8 @@ async def get_free_slots(
 async def get_workload(
     user: CurrentUser,
     db: DbSession,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
 ) -> dict:
     """Carga por dia — responde "minha semana está pesada?" (§5.9.1)."""
     try:
@@ -633,8 +634,8 @@ WorkerUser = Annotated[UUID, Depends(require_worker_token)]
 @internal.get("/events")
 async def internal_events(
     user_id: WorkerUser,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
 ) -> dict:
     # Sessão própria com `app.user_id` do usuário dono do job: a leitura
     # cruzada também passa por RLS (§4.2.3).
@@ -661,7 +662,9 @@ async def internal_events(
 @internal.get("/resolve-events")
 async def internal_resolve_events(
     user_id: WorkerUser,
-    ids: str = Query(..., description="ids separados por vírgula"),
+    ids: str = Query(
+        ..., max_length=20_000, description="ids separados por vírgula"
+    ),
 ) -> dict:
     """Confere se cada bloco existe, é do usuário, e em qual tabela vive.
 
@@ -717,10 +720,10 @@ async def internal_resolve_events(
 @internal.get("/free-slots")
 async def internal_free_slots(
     user_id: WorkerUser,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
     duration_min: int = Query(..., ge=5, le=600),
-    deadline: datetime | None = Query(default=None),
+    deadline: Instante | None = Query(default=None),
     count: int = Query(default=10, ge=1, le=50),
 ) -> dict:
     async with user_session(user_id) as db:
@@ -755,8 +758,8 @@ async def internal_free_slots(
 @internal.get("/workload")
 async def internal_workload(
     user_id: WorkerUser,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
 ) -> dict:
     async with user_session(user_id) as db:
         try:
@@ -788,8 +791,8 @@ async def internal_workload(
 @internal.get("/pending-proposals")
 async def internal_pending_proposals(
     user_id: WorkerUser,
-    start: datetime = Query(...),
-    end: datetime = Query(...),
+    start: Instante = Query(...),
+    end: Instante = Query(...),
 ) -> dict:
     """O que foi proposto e ainda espera aprovação, na janela.
 
@@ -866,7 +869,7 @@ async def internal_pending_proposals(
 @internal.post("/discard-proposals")
 async def internal_discard_proposals(
     user_id: WorkerUser,
-    body: dict,
+    body: MapaPequeno,
 ) -> dict:
     """Descarta propostas pendentes numa janela, pelo chat.
 
@@ -963,7 +966,7 @@ async def internal_discard_proposals(
 @internal.post("/apply-proposals")
 async def internal_apply_proposals(
     user_id: WorkerUser,
-    body: dict,
+    body: MapaPequeno,
 ) -> dict:
     """Aplica propostas pendentes, pela conversa.
 

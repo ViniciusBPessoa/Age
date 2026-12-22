@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -21,8 +21,9 @@ from pydantic import BaseModel, Field
 from app.api.calendar import WorkerUser
 from app.core.db import user_session
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Id, Instante, JsonPequeno, MapaPequeno
 from app.domain.planner import Topic, build_study_plan, describe_shortfall
-from app.services.calendar_access import load_policy, read_busy
+from app.services.calendar_access import MAX_WINDOW, load_policy, read_busy
 from app.services.study_store import (
     learned_preferences,
     link_sessions_to_events,
@@ -44,7 +45,9 @@ router = APIRouter(prefix="/study", tags=["study"])
 class TopicIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     estimated_min: int = Field(ge=5, le=600)
-    prerequisites: list[str] = Field(default_factory=list)
+    prerequisites: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=50
+    )
 
 
 class SubjectOut(BaseModel):
@@ -80,7 +83,7 @@ class MarkSessionIn(BaseModel):
 
 class PreferenceIn(BaseModel):
     key: str = Field(min_length=1, max_length=60)
-    value: object
+    value: JsonPequeno
     confirmed: bool = False
 
 
@@ -114,7 +117,9 @@ async def _build_plan(
     # horizonte em que um plano de estudo ainda faz sentido — além
     # disso a agenda muda demais.
     if deadline_at is not None:
-        window_end = deadline_at
+        # Prazo distante planeja os primeiros 90 dias. Antes, a leitura da
+        # agenda recusava a janela e a pessoa via um erro 500.
+        window_end = min(deadline_at, window_start + MAX_WINDOW)
     else:
         window_end = window_start + timedelta(days=30)
 
@@ -255,9 +260,9 @@ def _apply_learned(policy, learned: dict):
 # ---------------------------------------------------------------
 class PlanPreviewIn(BaseModel):
     subject: str = Field(min_length=1, max_length=200)
-    topics: list[TopicIn]
-    deadline: datetime | None = None
-    start_from: datetime | None = None
+    topics: list[TopicIn] = Field(max_length=100)
+    deadline: Instante | None = None
+    start_from: Instante | None = None
     include_reviews: bool = True
 
 
@@ -285,9 +290,9 @@ class CreateSubjectIn(BaseModel):
     """Materializa um plano de estudo nas tabelas de acompanhamento."""
 
     subject: str = Field(min_length=1, max_length=200)
-    topics: list[TopicIn]
-    deadline: datetime | None = None
-    start_from: datetime | None = None
+    topics: list[TopicIn] = Field(max_length=100)
+    deadline: Instante | None = None
+    start_from: Instante | None = None
     include_reviews: bool = True
     syllabus: str | None = Field(default=None, max_length=20000)
     # Plano cujos eventos já foram aprovados, para ligar as sessões.
@@ -497,10 +502,10 @@ internal = APIRouter(prefix="/internal/study", tags=["internal"])
 
 
 class InternalPlanIn(BaseModel):
-    subject: str
-    topics: list[dict]
-    deadline: str | None = None
-    start_from: str | None = None
+    subject: str = Field(max_length=200)
+    topics: list[MapaPequeno] = Field(max_length=100)
+    deadline: str | None = Field(default=None, max_length=40)
+    start_from: str | None = Field(default=None, max_length=40)
     include_reviews: bool = True
 
 
@@ -520,7 +525,7 @@ async def internal_plan(body: InternalPlanIn, user_id: WorkerUser) -> dict:
 
 @internal.get("/progress")
 async def internal_progress(
-    user_id: WorkerUser, subject: str | None = Query(default=None)
+    user_id: WorkerUser, subject: str | None = Query(default=None, max_length=200)
 ) -> dict:
     async with user_session(user_id) as db:
         subjects = await list_subjects(db, user_id)
@@ -555,7 +560,7 @@ async def internal_progress(
 
 
 class InternalMarkIn(BaseModel):
-    session_id: str
+    session_id: Id
     status: Literal["done", "skipped"]
     actual_min: int | None = None
     difficulty: int | None = None
@@ -578,8 +583,8 @@ async def internal_mark(body: InternalMarkIn, user_id: WorkerUser) -> dict:
 
 
 class InternalPrefIn(BaseModel):
-    key: str
-    value: object
+    key: str = Field(max_length=60)
+    value: JsonPequeno
     confirmed: bool = False
 
 

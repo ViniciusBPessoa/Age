@@ -13,6 +13,7 @@ Responsabilidades, em ordem:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from uuid import UUID
 
@@ -45,6 +46,7 @@ from app.crypto import (
 )
 from app.db import user_session
 from app.domain.erros_llm import mensagem_amigavel
+from app.domain.orcamento import Orcamento
 from app.domain.orchestrator import TurnCancelled, run_conversation_turn
 from app.domain.tools import (
     ToolContext,
@@ -144,6 +146,19 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
                 ).scalar_one_or_none()
                 log.info("turno %s já em %s, descartando duplicata", turn_id, previous)
                 return {"status": "duplicate", "previous": previous}
+
+        if not await _mensagem_gravada(user_id, payload.get("message_id")):
+            # O envio foi desfeito depois de enfileirar. Responder seria
+            # cobrar por uma pergunta que não existe na conversa.
+            async with user_session(user_id) as db:
+                await _fail(
+                    pub,
+                    db,
+                    turn_id,
+                    "message_not_saved",
+                    "Sua mensagem não chegou a ser salva. Envie de novo.",
+                )
+            return {"status": "failed", "reason": "message_not_saved"}
 
         # --- 2. Credencial e provedor ---
         async with user_session(user_id) as db:
@@ -385,20 +400,27 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             return await execute_tool(name, arguments, tool_ctx)
 
         try:
-            result = await run_conversation_turn(
-                provider=provider,
-                messages=messages,
-                tools=tools,
-                execute_tool=_run_tool,
-                emit_text=lambda d: pub.publish(TokenEvent(delta=d)),
-                emit_tool_start=lambda n: pub.publish(ToolStartEvent(name=n)),
-                emit_tool_end=lambda n, ok, s, f=None: _emitir_fim(
-                    pub, fontes_do_turno, n, ok, s, f
-                ),
-                is_cancelled=pub.is_cancelled,
-                max_iterations=settings.max_tool_iterations,
-                summary=summary,
-            )
+            async with asyncio.timeout(settings.turn_hard_deadline_seconds):
+                result = await run_conversation_turn(
+                    provider=provider,
+                    messages=messages,
+                    tools=tools,
+                    execute_tool=_run_tool,
+                    emit_text=lambda d: pub.publish(TokenEvent(delta=d)),
+                    emit_tool_start=lambda n: pub.publish(ToolStartEvent(name=n)),
+                    emit_tool_end=lambda n, ok, s, f=None: _emitir_fim(
+                        pub, fontes_do_turno, n, ok, s, f
+                    ),
+                    is_cancelled=pub.is_cancelled,
+                    max_iterations=settings.max_tool_iterations,
+                    summary=summary,
+                    orcamento=Orcamento(
+                        tokens=settings.turn_max_tokens,
+                        custo_usd=settings.turn_max_cost_usd,
+                        chamadas_de_ferramenta=settings.turn_max_tool_calls,
+                        segundos=settings.turn_soft_deadline_seconds,
+                    ),
+                )
         finally:
             await provider.aclose()
 
@@ -509,6 +531,19 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             await _fail(pub, db, turn_id, exc.code, mensagem_amigavel(exc))
         return {"status": "failed", "reason": exc.code}
 
+    except TimeoutError:
+        log.warning("turno %s passou do tempo máximo", turn_id)
+        async with user_session(user_id) as db:
+            await _fail(
+                pub,
+                db,
+                turn_id,
+                "turn_timeout",
+                "Esta resposta demorou demais e foi interrompida. "
+                "Tente de novo, ou peça uma parte por vez.",
+            )
+        return {"status": "failed", "reason": "turn_timeout"}
+
     except Exception:  # noqa: BLE001
         log.exception("turno %s falhou inesperadamente", turn_id)
         async with user_session(user_id) as db:
@@ -525,11 +560,35 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
         # TTL sempre, inclusive em falha: stream órfão sem expiração
         # vaza memória no Redis.
         await pub.finish()
+        # Devolve a vaga de turno simultâneo que o core-api reservou.
+        await pub.liberar_vaga(user_id)
 
 
 # ---------------------------------------------------------------
 # Auxiliares
 # ---------------------------------------------------------------
+async def _mensagem_gravada(user_id: UUID, message_id: str | None) -> bool:
+    """Espera o commit do envio, por até 2 s.
+
+    O core-api enfileira dentro da transação e só confirma ao terminar o
+    pedido. Num worker ocioso o job começa antes disso, e o modelo
+    recebia a conversa sem a última pergunta.
+    """
+    if message_id is None:  # job enfileirado antes de o campo existir
+        return True
+    for _ in range(20):
+        # Sessão nova a cada volta: é outra transação que precisa aparecer.
+        async with user_session(user_id) as db:
+            achou = await db.execute(
+                text("SELECT 1 FROM core.messages WHERE id = :mid"),
+                {"mid": message_id},
+            )
+            if achou.first() is not None:
+                return True
+        await asyncio.sleep(0.1)
+    return False
+
+
 async def _carregar_anexos(
     db, *, user_id, conversation_id, incluir_imagens: bool = True
 ) -> dict[str, list]:

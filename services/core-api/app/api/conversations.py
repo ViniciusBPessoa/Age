@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID, uuid4
@@ -28,10 +29,17 @@ from app.api.attachments import vincular_anexos
 from app.core.config import get_settings
 from app.core.crypto import cifrar_texto, decifrar_json, decifrar_texto
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Cursor
 from app.core.rate_limit import enforce
 from app.core.redis import get_arq, get_redis, turn_cancel_key, turn_stream_key
 from app.core.security import create_service_token
 from app.core.tracing import current_trace_id
+from app.core.turnos import (
+    STREAM_VENCE_EM,
+    StreamContado,
+    devolver_vaga,
+    ocupar_vaga,
+)
 from app.models import Conversation, Message, MessageAttachment
 from app.services.plan_store import promote_drafts
 from app.services.turn_sync import (
@@ -242,7 +250,7 @@ async def list_conversations(
     filter: Literal["active", "archived", "trash"] = "active",
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=100),
-    cursor: str | None = None,
+    cursor: Cursor | None = None,
 ) -> ConversationList:
     """Lista para a sidebar (§8.1).
 
@@ -603,7 +611,7 @@ async def list_messages(
     user: CurrentUser,
     db: DbSession,
     limit: int = Query(default=100, ge=1, le=200),
-    cursor: str | None = None,
+    cursor: Cursor | None = None,
 ) -> MessageList:
     await _load_conversation(db, user, conversation_id)
 
@@ -837,20 +845,28 @@ async def send_message(
     # as que alguém roda para depurar.
     trace_id = current_trace_id()
 
+    # Por último, com a mensagem já no banco mas ainda sem commit: se não
+    # couber, o 429 desfaz tudo e nenhum caminho de erro acima segura vaga.
+    await ocupar_vaga(user.id, turn_id, get_settings().max_concurrent_turns)
+
     arq = await get_arq()
-    await arq.enqueue_job(
-        JobName.RUN_TURN,
-        {
-            "contract_version": CONTRACT_VERSION,
-            "turn_id": str(turn_id),
-            "conversation_id": str(conversation_id),
-            "user_id": str(user.id),
-            "message_id": str(message_id),
-            "trace_id": trace_id,
-            "deep_search": body.deep_search,
-        },
-        _job_id=f"turn:{turn_id}",
-    )
+    try:
+        await arq.enqueue_job(
+            JobName.RUN_TURN,
+            {
+                "contract_version": CONTRACT_VERSION,
+                "turn_id": str(turn_id),
+                "conversation_id": str(conversation_id),
+                "user_id": str(user.id),
+                "message_id": str(message_id),
+                "trace_id": trace_id,
+                "deep_search": body.deep_search,
+            },
+            _job_id=f"turn:{turn_id}",
+        )
+    except Exception:
+        await devolver_vaga(user.id, turn_id)
+        raise
 
     # Título depois da primeira troca (§6.2.2). Job separado e de baixa
     # prioridade: falhar não afeta a conversa.
@@ -885,7 +901,7 @@ async def stream_turn(
     turn_id: UUID,
     user: CurrentUser,
     request: Request,
-    last_event_id: str | None = Query(default=None),
+    last_event_id: Cursor | None = Query(default=None),
 ) -> EventSourceResponse:
     """Relay do Redis Stream como SSE.
 
@@ -899,8 +915,9 @@ async def stream_turn(
     async def event_source():
         cursor = last_event_id or "0-0"
         idle_ms = 15_000  # heartbeat: proxies derrubam conexão ociosa
+        ate = time.monotonic() + STREAM_VENCE_EM
 
-        while True:
+        while time.monotonic() < ate:
             if await request.is_disconnected():
                 break
 
@@ -924,7 +941,12 @@ async def stream_turn(
                     if event.get("type") in {"done", "error"}:
                         return
 
-    return EventSourceResponse(event_source(), ping=None)
+    return StreamContado(
+        event_source(),
+        user_id=user.id,
+        limite=get_settings().max_concurrent_streams,
+        ping=None,
+    )
 
 
 @turns.get("/{turn_id}")

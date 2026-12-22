@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Instante
 from app.services.calendar_access import load_policy
 from app.services.exibicao_de_custo import mostrar_custo
 
@@ -112,8 +113,8 @@ def _inteiro_opcional(valor: object) -> int | None:
 async def usage_summary(
     user: CurrentUser,
     db: DbSession,
-    start: Annotated[datetime | None, Query()] = None,
-    end: Annotated[datetime | None, Query()] = None,
+    start: Annotated[Instante | None, Query()] = None,
+    end: Annotated[Instante | None, Query()] = None,
     bucket: Annotated[Literal["day", "week", "month"], Query()] = "day",
 ) -> UsageReportOut:
     """Tokens e custo do período, por dia e por modelo.

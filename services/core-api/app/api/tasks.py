@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from app.api.calendar import WorkerUser
 from app.core.db import user_session
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Dia, Etiqueta, Id, Instante
 from app.ports.tasks import (
     Priority,
     Task,
@@ -91,31 +92,37 @@ class TaskOut(BaseModel):
     dropped_fields: list[str]
 
 
+class TaskListIn(BaseModel):
+    # Vazio passa daqui e recebe a frase própria da rota.
+    name: str = Field(default="", max_length=200)
+    color: str | None = Field(default=None, max_length=30)
+
+
 class TaskCreateIn(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     notes: str | None = Field(default=None, max_length=5000)
-    list_id: str | None = None
-    due_date: date | None = None
-    due_at: datetime | None = None
+    list_id: Id | None = None
+    due_date: Dia | None = None
+    due_at: Instante | None = None
     priority: Literal["low", "normal", "high", "urgent"] | None = None
-    labels: list[str] = Field(default_factory=list)
+    labels: list[Etiqueta] = Field(default_factory=list, max_length=50)
     estimated_min: int | None = Field(default=None, ge=1, le=1440)
 
 
 class TaskPatchIn(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=500)
     notes: str | None = Field(default=None, max_length=5000)
-    due_date: date | None = None
-    due_at: datetime | None = None
+    due_date: Dia | None = None
+    due_at: Instante | None = None
     priority: Literal["low", "normal", "high", "urgent"] | None = None
-    labels: list[str] | None = None
+    labels: list[Etiqueta] | None = Field(default=None, max_length=50)
     estimated_min: int | None = Field(default=None, ge=1, le=1440)
-    list_id: str | None = None
+    list_id: Id | None = None
 
 
 class ReorderIn(BaseModel):
-    list_id: str
-    ordered_ids: list[str] = Field(min_length=1)
+    list_id: Id
+    ordered_ids: list[Id] = Field(min_length=1, max_length=1000)
 
 
 class OverviewOut(BaseModel):
@@ -217,16 +224,16 @@ async def list_task_lists(user: CurrentUser, db: DbSession) -> list[TaskListOut]
 
 @router.post("/lists", response_model=TaskListOut, status_code=status.HTTP_201_CREATED)
 async def create_task_list(
-    payload: Annotated[dict, Field()], user: CurrentUser, db: DbSession
+    payload: TaskListIn, user: CurrentUser, db: DbSession
 ) -> TaskListOut:
-    name = (payload.get("name") or "").strip()
+    name = payload.name.strip()
     if not name:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Dê um nome à lista.",
         )
     entry = await _provider(db, user.id).create_task_list(
-        name, color=payload.get("color")
+        name, color=payload.color
     )
     return TaskListOut(
         id=entry.id,
@@ -247,7 +254,7 @@ async def list_tasks(
     status_filter: Annotated[
         Literal["open", "done", "all"], Query(alias="status")
     ] = "open",
-    due_before: Annotated[date | None, Query()] = None,
+    due_before: Annotated[Dia | None, Query()] = None,
     unscheduled: Annotated[bool, Query()] = False,
 ) -> list[TaskOut]:
     """Tarefas das duas fontes, com o tempo reservado resolvido.
@@ -349,7 +356,7 @@ async def create_task(
 
 @router.patch("/{task_id}", response_model=TaskOut)
 async def patch_task(
-    task_id: str, payload: TaskPatchIn, user: CurrentUser, db: DbSession
+    task_id: Id, payload: TaskPatchIn, user: CurrentUser, db: DbSession
 ) -> TaskOut:
     from dataclasses import replace
 
@@ -401,7 +408,7 @@ async def patch_task(
 
 
 @router.post("/{task_id}/complete", response_model=dict)
-async def complete_task(task_id: str, user: CurrentUser, db: DbSession) -> dict:
+async def complete_task(task_id: Id, user: CurrentUser, db: DbSession) -> dict:
     """Conclui, e propõe concluir o par ligado (§5.7.1, razão 2).
 
     Não conclui o outro lado automaticamente: o vínculo é informado, e
@@ -435,7 +442,7 @@ async def complete_task(task_id: str, user: CurrentUser, db: DbSession) -> dict:
 
 
 @router.post("/{task_id}/reopen", response_model=dict)
-async def reopen_task(task_id: str, user: CurrentUser, db: DbSession) -> dict:
+async def reopen_task(task_id: Id, user: CurrentUser, db: DbSession) -> dict:
     provider = _provider(db, user.id)
     try:
         current = await provider.get_task(task_id)
@@ -449,7 +456,7 @@ async def reopen_task(task_id: str, user: CurrentUser, db: DbSession) -> dict:
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_task(task_id: str, user: CurrentUser, db: DbSession) -> None:
+async def delete_task(task_id: Id, user: CurrentUser, db: DbSession) -> None:
     provider = _provider(db, user.id)
     try:
         current = await provider.get_task(task_id)
@@ -479,8 +486,8 @@ async def reorder(payload: ReorderIn, user: CurrentUser, db: DbSession) -> None:
 class ScheduleIn(BaseModel):
     """O bloco a reservar. §8.1: o botão "reservar tempo" da lista."""
 
-    start: datetime
-    end: datetime
+    start: Instante
+    end: Instante
     title: str | None = Field(default=None, max_length=300)
 
 
@@ -491,7 +498,7 @@ class ScheduleOut(BaseModel):
 
 @router.post("/{task_id}/schedule", response_model=ScheduleOut)
 async def schedule_task(
-    task_id: str, body: ScheduleIn, user: CurrentUser, db: DbSession
+    task_id: Id, body: ScheduleIn, user: CurrentUser, db: DbSession
 ) -> ScheduleOut:
     """Reserva tempo para uma tarefa, gerando o par ligado (§5.7.1).
 
@@ -595,7 +602,7 @@ async def schedule_task(
 
 @router.get("/{task_id}/links", response_model=list[ReservedOut])
 async def task_links(
-    task_id: str, user: CurrentUser, db: DbSession
+    task_id: Id, user: CurrentUser, db: DbSession
 ) -> list[ReservedOut]:
     """Os blocos reservados para esta tarefa (§7.1)."""
     entries = await read_tasks(db, user.id, include_done=True)
@@ -666,7 +673,7 @@ async def internal_overview(
 async def internal_list(
     user_id: WorkerUser,
     include_done: Annotated[bool, Query()] = False,
-    due_before: Annotated[date | None, Query()] = None,
+    due_before: Annotated[Dia | None, Query()] = None,
 ) -> dict:
     async with user_session(user_id) as db:
         entries = await read_tasks(

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -19,6 +19,7 @@ from sqlalchemy import text
 from app.adapters.calendar.local import LocalCalendar
 from app.adapters.tasks.local import LocalTasks
 from app.core.deps import CurrentUser, DbSession
+from app.core.limites import Instante
 from app.domain.plan_executor import (
     PlanExpired,
     RevalidationFailed,
@@ -84,12 +85,14 @@ class PlanOut(BaseModel):
 class ApplyIn(BaseModel):
     """`item_ids=None` aplica tudo; lista vazia é rejeição."""
 
-    item_ids: list[UUID] | None = None
+    item_ids: list[UUID] | None = Field(default=None, max_length=500)
     # Confirmação separada para itens com conflito bloqueante (§5.6).
     confirm_blocking: bool = False
     # A versão de cada item como estava na tela (`PlanItemOut.versao`).
     # Se algum item aprovado mudou desde então, nada é aplicado.
-    versoes: dict[UUID, str] | None = None
+    versoes: dict[UUID, Annotated[str, Field(max_length=64)]] | None = Field(
+        default=None, max_length=500
+    )
 
 
 class ApplyOut(BaseModel):
@@ -249,8 +252,8 @@ async def reject(plan_id: UUID, user: CurrentUser, db: DbSession) -> None:
 class ItemRescheduleIn(BaseModel):
     """Novo horário para um item ainda não aplicado."""
 
-    start: datetime
-    end: datetime
+    start: Instante
+    end: Instante
 
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

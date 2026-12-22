@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     # Mais baixo, e por usuário: cada chamada aqui gasta token de uma
     # chave de API de verdade (§2219).
     rate_limit_llm_per_user: str = "30/60"
+    # Simultâneos, não por minuto. Três de quatro vagas do worker: uma
+    # pessoa com várias abas trabalha, e sobra uma para as outras.
+    max_concurrent_turns: int = 3
+    max_concurrent_streams: int = 10
+    rate_limit_upload_per_user: str = "30/300"
 
     # Teto da instância para valores em dinheiro. `false` esconde o
     # custo de TODA conta, inclusive das que têm `show_cost_usd`
