@@ -23,7 +23,7 @@ from tests.security.test_autorizacao import (  # noqa: F401
     _interno,
     _povoa,
     banco,
-    fila_parada,  # noqa: F811
+    fila_parada,
     pytestmark,
 )
 from tests.security.test_seguranca_api import (  # noqa: F401
