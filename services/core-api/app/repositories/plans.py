@@ -127,6 +127,7 @@ def _event_json(event: Event | None) -> dict | None:
         "etag": event.etag,
         "source": event.source,
         "routine_id": event.routine_id,
+        "color": event.color,
     }
 
 
@@ -147,6 +148,7 @@ def _event_from_json(raw: dict | None) -> Event | None:
         etag=raw.get("etag"),
         source=raw.get("source"),
         routine_id=raw.get("routine_id"),
+        color=raw.get("color"),
     )
 
 

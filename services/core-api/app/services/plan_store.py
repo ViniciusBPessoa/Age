@@ -274,7 +274,7 @@ async def _promote_one(
                 write_list_id=write_list_id,
                 blocos_resolvidos=blocos_resolvidos,
             )
-        except (ValueError, KeyError) as exc:
+        except (ValueError, KeyError, TypeError) as exc:
             log.info("item %s descartado: %s", index, descreve(exc))
             continue
 
@@ -536,13 +536,16 @@ async def _eventos_referenciados(
             continue
         if achado.start is None or achado.end is None:
             continue
-        achados[achado.ref_id] = Event(
-            id=achado.ref_id,
-            calendar_id="",
-            title=achado.title or "(sem título)",
-            start=achado.start,
-            end=achado.end,
+        # Inteiro, e não só título e horário: o MOVE regrava todas as
+        # colunas. Montado aqui pela metade, o bloco flexível virava fixo
+        # e, movido, perdia descrição, local e cor.
+        perto = await read_events(
+            db,
+            user_id,
+            achado.start - timedelta(minutes=1),
+            achado.end + timedelta(minutes=1),
         )
+        achados.update({e.id: e for e in perto if e.id == achado.ref_id})
     return achados
 
 
