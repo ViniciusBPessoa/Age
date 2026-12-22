@@ -79,13 +79,25 @@ achar o nome `age.localhost` e confiar no certificado local.
    Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 age.localhost"
    ```
 
-3. No Age: **Configurações**, seção **Conexões**, **Criar token**, **Copiar token**.
-   Ele aparece uma vez só.
-4. No Pomodoro, cole o token e o endereço
-   `https://age.localhost/api/integracoes/pomodoro/v1`.
+3. No Age, em **Configurações**, seção **Conexões**, siga os três passos da
+   tela: colar o endereço (`https://age.localhost`, sem mais nada), criar o
+   token e colar o token. Ele aparece uma vez só.
 
 Para desligar, **Revogar acesso** no mesmo lugar: vale na hora. Encerrar a
 conta ou trocar a senha pelo link do e-mail também revoga.
+
+### Planos de estudo antigos
+
+Plano aprovado pela conversa antes desta versão entrou só como evento. Para
+ver quais podem virar sessão de estudo, sem gravar nada:
+
+```powershell
+.\age.ps1 convert-study -Prod
+```
+
+Para converter um deles, com backup antes:
+`.\age.ps1 convert-study gravar <id do plano> -Prod`. O que ficou em dúvida
+continua como evento.
 
 ### Para mexer no código
 

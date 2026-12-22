@@ -1478,7 +1478,7 @@ foco no botão de fechar.
 
 ## Integração com o Pomodoro
 
-Branch `integracao/pomodoro`. O contrato e as regras estão em
+Branches `integracao/pomodoro` e `integracao/pomodoro-ajustes`. O contrato e as regras estão em
 [ARQUITETURA.md §7.4](ARQUITETURA.md).
 
 - [x] Token do Pomodoro em Configurações > Conexões: criar, ver o último uso, revogar
@@ -1487,9 +1487,16 @@ Branch `integracao/pomodoro`. O contrato e as regras estão em
 - [x] Tempo de foco em tabela própria, usado na recalibração sem contar em dobro
 - [x] Tempo focado na sessão, na tarefa e no Relatório
 - [x] Focos na exportação e na exclusão da conta
-- [ ] Plano de estudo aprovado pela conversa ainda não cria sessões em
-      `study_sessions`: no Pomodoro ele aparece como `evento`, que conta foco
-      mas não se conclui. É anterior à integração
+- [x] Plano de estudo aprovado pela conversa cria assunto, tópicos e sessões
+      ligadas aos eventos, e o desfazer leva junto o que não aconteceu
+- [x] O tempo real corrige o próximo plano do assunto (`calibrated_min` era
+      gravado e ninguém lia)
+- [x] `.\age.ps1 convert-study`: planos antigos que podem virar sessão
+- [x] Tarefa atrasada vem junto quando o período tem o dia de hoje
+- [x] Conexões com o endereço para colar, três passos e o estado à vista
+- [x] `infra/e2e-pomodoro.sh`: da conversa ao Relatório, por HTTPS
+- [x] Mover pela conversa para mais de um dia de distância não apaga mais
+      descrição, local e cor do evento
 
 As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
 aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um

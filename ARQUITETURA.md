@@ -2527,13 +2527,28 @@ O contrato é público para o outro lado: nome de campo não muda sem trocar o `
 
 **Um compromisso, uma linha.** A sessão de estudo e o evento dela saem como um item só, do tipo `sessao_estudo`, com o título e o horário da agenda: mover o bloco move a sessão. O vínculo é `study_sessions.event_ref`; sem ele, vale o bloco criado pelo Age no mesmo horário e com o tópico no título. Só o horário não basta, porque esconderia um compromisso que coincidiu.
 
-**Tarefa entra pelo prazo.** Só aparece a que vence no período; prazo sem hora vale até 23:59:59 no fuso da conta.
+**De onde vem a sessão.** Do plano aprovado, na conversa ou não. Cada evento que `propose_study_plan` propõe leva o próprio bloco de estudo (`BlocoDeEstudo`: assunto, tópico, estimativa, parte), dentro do item do plano. Aprovar cria assunto, tópicos e sessões já ligadas ao evento, na mesma transação: se uma sessão não puder ser criada, a aprovação inteira volta atrás (`services/sessoes_do_plano.py`). Consequências:
+
+- Como o bloco vai em cada item, aprovar só parte cria só aquela parte.
+- Assunto e tópico de mesmo nome são reaproveitados, sem ligar para acento e caixa. O prazo do plano mais novo passa a valer.
+- Mover o evento, pela grade, pela conversa ou pelo desfazer, move a sessão a fazer. A que já aconteceu fica no dia em que foi. Levar para a frente uma sessão **pulada** cria outra e mantém a falta, que é o que dispara o aviso de §5.9.8.
+- Apagar o evento não apaga a sessão: quem lista o que há a fazer confere se o bloco ainda está na agenda (`repositories/study.py`, `de_pe`), e restaurar o evento a traz de volta.
+- Desfazer o plano apaga o que ele criou, menos sessão concluída, pulada ou com foco registrado.
+- Evento sem bloco de estudo (compromisso, rotina) nunca vira sessão.
+
+**O tempo real corrige o próximo plano.** `calibrated_min / estimated_min` do tópico, ou a média do assunto para um tópico novo, multiplica a estimativa do modelo em `montar_plano`. A sessão guarda quanto já foi corrigida (`ajuste`), e a calibração seguinte mede contra a estimativa original. Sem isso, acertar o plano corrigido desfaria a correção.
+
+**Planos de antes disso** só têm o evento. `.\age.ps1 convert-study` mostra os que podem virar sessão e só grava o plano citado pelo id. Vale o que o motivo escrito pelo planejador comprova; título parecido não basta, porque o modelo também escreve "(1/2)" (`domain/estudo_antigo.py`).
+
+**Tarefa entra pelo prazo.** Aparece a que vence no período; prazo sem hora vale até 23:59:59 no fuso da conta. Se o período tem o dia de hoje, vêm também as atrasadas em aberto. Sem prazo, nunca.
 
 **Tempo de foco.** Tabela própria (`core.focus_sessions`), com chave `(user_id, id)`: o uuid vem do aplicativo, e repetir corrige o mesmo foco em vez de criar outro. Não tem chave estrangeira para o item: o foco é fato e continua valendo se a tarefa for apagada.
 
-**Concluir usa o maior, nunca a soma.** A soma dos focos e o `segundos_reais` medem a mesma coisa. O maior vira `actual_min` e alimenta a recalibração de §5.9.8. Concluir de novo não muda nada, e sessão pulada ou remarcada no Age responde 409. Concluir pela tela sem dizer o tempo também usa os focos.
+**Concluir usa o maior, nunca a soma.** A soma dos focos e o `segundos_reais` medem a mesma coisa. O maior vira `actual_min` e alimenta a recalibração de §5.9.8. Concluir de novo não muda nada, e sessão pulada, remarcada ou apagada da agenda no Age responde 409. Concluir pela tela sem dizer o tempo também usa os focos.
 
 **Não é proposta.** Concluir pelo aplicativo é ação da própria pessoa (§8.0). Nenhuma das três rotas cria, move ou apaga evento.
+
+**Prova.** `bash infra/e2e-pomodoro.sh` faz o caminho inteiro na imagem de produção, com HTTPS e banco descartável: pede na conversa, aprova, foca, conclui e confere o tempo em Estudo e no Relatório.
 
 ### 7.1 Streaming através de três serviços
 
