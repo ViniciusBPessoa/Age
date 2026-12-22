@@ -70,6 +70,8 @@ import type {
   Target,
 } from "@/lib/types";
 import { comEcoLocal, mostraEstadoVazio } from "@/components/chat/regras";
+import { usePedido } from "@/lib/pedido";
+import { ROTEIRO_DA_SEMANA } from "@/lib/roteiro";
 
 export {
   rotaDoPlano,
@@ -88,6 +90,7 @@ export function ChatScreen({
   keySource,
   calendars,
   accountTarget,
+  pedido,
 }: {
   me: Me;
   conversationId: string | null;
@@ -106,6 +109,8 @@ export function ChatScreen({
   calendars: CalendarRef[];
   /** Camada 1 de §5.7.2: a preferência da conta. */
   accountTarget: Target;
+  /** O que outra tela pediu para abrir (`lib/pedido.ts`). */
+  pedido?: { roteiro: "semana" };
 }) {
   const router = useRouter();
   /*
@@ -120,6 +125,9 @@ export function ChatScreen({
     esquecer.current = proposta.esquecerAplicado;
   }, [proposta.esquecerAplicado]);
   const { aplicado, planoNaTela } = proposta;
+  const [roteiro, setRoteiro] = useState<{ texto: string } | null>(null);
+  const planejarSemana = () => setRoteiro({ texto: ROTEIRO_DA_SEMANA });
+  usePedido(pedido, planejarSemana);
   const conversas = useConversas({ idAtivo, aoMudar: setTurnError });
 
   /*
@@ -319,6 +327,7 @@ export function ChatScreen({
           <ChatEmptyState
             calendarName={primaryCalendar}
             onPick={(text) => void send(text)}
+            onPlanejar={planejarSemana}
           >
             <ProximosDias timezone={timezone} />
           </ChatEmptyState>
@@ -391,6 +400,7 @@ export function ChatScreen({
 
         <Composer
           conversaId={idAtivo}
+          roteiro={roteiro}
           estadoDeAnexos={estadoDeAnexos}
           providers={providers}
           credentials={credentials}

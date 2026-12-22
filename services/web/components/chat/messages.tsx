@@ -561,13 +561,41 @@ const EXAMPLES = [
   },
 ];
 
+function Exemplo({
+  text,
+  hint,
+  onClick,
+}: {
+  text: string;
+  hint: string;
+  onClick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="group block w-full py-2.5 text-left"
+      >
+        <span className="block font-voz text-lg leading-snug text-ink underline decoration-line decoration-1 underline-offset-4 transition-colors group-hover:decoration-ink">
+          {text}
+        </span>
+        <span className="mt-1 block text-sm text-muted">{hint}</span>
+      </button>
+    </li>
+  );
+}
+
 export function ChatEmptyState({
   calendarName,
   onPick,
+  onPlanejar,
   children,
 }: {
   calendarName: string;
   onPick: (text: string) => void;
+  /** Deixa o roteiro da semana pronto no campo, sem enviar. */
+  onPlanejar?: () => void;
   /** A parede dos próximos dias, quando a tela tem a agenda à mão. */
   children?: ReactNode;
 }) {
@@ -585,21 +613,19 @@ export function ChatEmptyState({
           <div className="max-w-[34rem]">
             <ul className="-mt-2">
               {EXAMPLES.map((example) => (
-                <li key={example.text}>
-                  <button
-                    type="button"
-                    onClick={() => onPick(example.text)}
-                    className="group block w-full py-2.5 text-left"
-                  >
-                    <span className="block font-voz text-lg leading-snug text-ink underline decoration-line decoration-1 underline-offset-4 transition-colors group-hover:decoration-ink">
-                      {example.text}
-                    </span>
-                    <span className="mt-1 block text-sm text-muted">
-                      {example.hint}
-                    </span>
-                  </button>
-                </li>
+                <Exemplo
+                  key={example.text}
+                  {...example}
+                  onClick={() => onPick(example.text)}
+                />
               ))}
+              {onPlanejar ? (
+                <Exemplo
+                  text="planejar a minha semana"
+                  hint="deixa um roteiro no campo para você completar e enviar"
+                  onClick={onPlanejar}
+                />
+              ) : null}
             </ul>
             <p className="mt-5 text-sm text-muted">
               Vai escrever em{" "}

@@ -27,6 +27,7 @@ import {
 } from "./anexos-do-composer";
 import type { Credential, ProviderInfo, Target } from "@/lib/types";
 import { lerRascunho, limparRascunho, salvarRascunho } from "@/lib/rascunho";
+import { comRoteiro } from "@/lib/roteiro";
 
 const TARGET_LABEL: Record<Target, string> = {
   event: "Agenda",
@@ -58,6 +59,7 @@ export function Composer({
   estadoDeAnexos,
   buscaNaWeb = true,
   conversaId = null,
+  roteiro = null,
 }: {
   providers: ProviderInfo[];
   credentials: Credential[];
@@ -98,6 +100,8 @@ export function Composer({
    * `nova` e migra quando ela ganha id.
    */
   conversaId?: string | null;
+  /** Texto a deixar pronto no campo, sem enviar. Objeto novo, pedido novo. */
+  roteiro?: { texto: string } | null;
 }) {
   /*
    * O texto começa VAZIO e é preenchido no efeito abaixo, não em
@@ -127,6 +131,13 @@ export function Composer({
   useEffect(() => {
     setText(lerRascunho(conversaId));
   }, [conversaId]);
+
+  // Depois do rascunho, que é lido no efeito acima e fica por cima.
+  useEffect(() => {
+    if (!roteiro) return;
+    setText((atual) => comRoteiro(atual, roteiro.texto));
+    area.current?.focus();
+  }, [roteiro]);
 
   // Guarda com atraso: salvar a cada tecla escreveria no disco dezenas
   // de vezes por frase. 400ms é curto o bastante para sobreviver a um

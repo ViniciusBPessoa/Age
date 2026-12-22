@@ -26,6 +26,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import {
@@ -106,6 +107,7 @@ export function CalendarScreen({
   timezone: string;
   pedido?: PedidoDaAgenda;
 }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const agenda = useAgenda();
   const { view, setView, cursor, setCursor, shift, periodLabel, events } = agenda;
@@ -321,6 +323,13 @@ export function CalendarScreen({
             onClick={() => setFerramentas(true)}
           >
             Sem horário
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => router.push("/chat?roteiro=semana")}
+          >
+            Planejar a semana
           </Button>
           <Button
             size="sm"

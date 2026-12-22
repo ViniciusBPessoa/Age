@@ -48,6 +48,13 @@ export const ACOES: Acao[] = [
     destino: "/chat",
   },
   {
+    id: "planejar-semana",
+    rotulo: "Planejar a semana",
+    termos: "organizar roteiro próximos dias",
+    Icone: IconChat,
+    destino: "/chat?roteiro=semana",
+  },
+  {
     id: "agenda",
     rotulo: "Ir para Agenda",
     termos: "calendário semana",

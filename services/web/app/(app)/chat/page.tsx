@@ -21,7 +21,12 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function ChatPage() {
+export default async function ChatPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { roteiro } = await searchParams;
   let me: Me;
   try {
     me = await apiGet<Me>("/auth/me");
@@ -49,6 +54,7 @@ export default async function ChatPage() {
       keySource={keySource ?? null}
       calendars={calendars ?? []}
       accountTarget={preferences?.default_target ?? "ask"}
+      pedido={roteiro === "semana" ? { roteiro } : undefined}
     />
   );
 }
