@@ -25,6 +25,8 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 
+from age_contracts.logs import descreve
+
 from app.core.config import get_settings
 
 log = logging.getLogger("core-api.email")
@@ -65,11 +67,12 @@ async def send_email(email: Email) -> bool:
                 email.subject,
             )
         else:
-            log.info(
-                "e-mail (sem SMTP, so no log de dev) para=%s assunto=%r\n%s",
-                email.to,
+            # Nem no dev o corpo vai para o log: o link de reset é uma
+            # senha temporária. O compose de dev já traz o Mailpit.
+            log.warning(
+                "e-mail NAO enviado: SMTP_HOST vazio (assunto=%r). Suba o "
+                "Mailpit do compose para ver os e-mails do dev.",
                 email.subject,
-                email.body,
             )
         return False
 
@@ -78,6 +81,8 @@ async def send_email(email: Email) -> bool:
     except (OSError, smtplib.SMTPException) as exc:
         # Sem o destinatário no log de erro: o e-mail de quem pediu reset
         # é dado pessoal, e o erro de SMTP não depende de quem é.
-        log.error("falha ao enviar e-mail assunto=%r: %s", email.subject, exc)
+        log.error(
+            "falha ao enviar e-mail assunto=%r: %s", email.subject, descreve(exc)
+        )
         return False
     return True

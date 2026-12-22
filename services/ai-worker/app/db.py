@@ -44,6 +44,9 @@ def get_engine() -> AsyncEngine:
             pool_size=s.db_pool_size,
             pool_pre_ping=True,
             echo=s.db_echo,
+            # O erro do SQLAlchemy cita os valores do comando: título de
+            # evento, e-mail, texto. Sem eles, cita só o comando.
+            hide_parameters=True,
         )
     return _engine
 

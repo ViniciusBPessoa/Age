@@ -41,6 +41,7 @@ import re
 import uuid
 from contextvars import ContextVar
 
+from age_contracts.logs import limpar
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 HEADER = "x-trace-id"
@@ -138,13 +139,13 @@ class TraceFormatter(logging.Formatter):
             or _trace_id.get()
             or "-",
             "user_id": getattr(record, "user_id", None) or _user_id.get() or "-",
-            "msg": record.getMessage(),
+            "msg": limpar(record.getMessage()),
         }
         if record.exc_info:
             # Exceção vai num campo, não solta em linhas seguintes: um
             # traceback multilinha quebra a premissa de "uma linha, um
             # evento" em que todo agregador se apoia.
-            linha["exc"] = self.formatException(record.exc_info)
+            linha["exc"] = limpar(self.formatException(record.exc_info))
         # `ensure_ascii=False` preserva as mensagens em português; o
         # escape de aspas e controle acontece de todo modo.
         return json.dumps(linha, ensure_ascii=False)

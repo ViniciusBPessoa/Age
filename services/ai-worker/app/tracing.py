@@ -33,6 +33,8 @@ import re
 import uuid
 from contextvars import ContextVar
 
+from age_contracts.logs import limpar
+
 HEADER = "X-Trace-Id"
 
 _trace_id: ContextVar[str | None] = ContextVar("trace_id", default=None)
@@ -112,13 +114,13 @@ class TraceFormatter(logging.Formatter):
             or _trace_id.get()
             or "-",
             "user_id": getattr(record, "user_id", None) or _user_id.get() or "-",
-            "msg": record.getMessage(),
+            "msg": limpar(record.getMessage()),
         }
         if record.exc_info:
             # Num campo, não solto: um traceback multilinha quebra "uma
             # linha, um evento", e o worker é onde mais aparece
             # traceback (falha de provedor, timeout de turno).
-            linha["exc"] = self.formatException(record.exc_info)
+            linha["exc"] = limpar(self.formatException(record.exc_info))
         return json.dumps(linha, ensure_ascii=False)
 
 

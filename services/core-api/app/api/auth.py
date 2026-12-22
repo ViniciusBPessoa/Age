@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.adapters.email import Email, send_email
 from app.core.config import get_settings
@@ -145,16 +146,17 @@ async def register(
         existing = await db.execute(
             select(User.id).where(User.email == email, User.deleted_at.is_(None))
         )
+        ja_existe = HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "email_taken",
+                    "message": "Já existe uma conta com este e-mail.",
+                }
+            },
+        )
         if existing.scalar_one_or_none() is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "error": {
-                        "code": "email_taken",
-                        "message": "Já existe uma conta com este e-mail.",
-                    }
-                },
-            )
+            raise ja_existe
 
         user_id = uuid4()
         db.add(
@@ -183,7 +185,12 @@ async def register(
         # Preferências com os defaults do esquema, criadas junto: evita
         # checar "existe?" em toda leitura depois.
         db.add(UserPreferences(user_id=user_id))
-        await db.flush()
+        try:
+            await db.flush()
+        except IntegrityError as exc:
+            # Dois cadastros ao mesmo tempo passam os dois pela consulta
+            # acima, e o índice único decide.
+            raise ja_existe from exc
 
         user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
         pair = await issue_session(

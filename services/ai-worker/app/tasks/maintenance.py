@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from age_contracts.logs import descreve
 from sqlalchemy import text
 
 from app import tracing
@@ -126,7 +127,9 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
                 None,  # endereço é do operador, nunca da linha salva
             )
         except Exception as exc:
-            log.warning("falha ao decifrar credencial de %s: %s", user_id, exc)
+            log.warning(
+                "falha ao decifrar credencial de %s: %s", user_id, descreve(exc)
+            )
     elif settings.has_instance_key:
         escolhida = (
             settings.instance_llm_provider,

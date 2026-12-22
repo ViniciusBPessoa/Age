@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
+from age_contracts.logs import descreve
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -226,8 +227,9 @@ async def apply(
     # Erro tecnico fica no log; o usuario recebe linguagem util
     # (secao 5.9.13). Vazar stack de driver de banco na UI nao ajuda
     # ninguem e expoe estrutura interna.
-    for item_id, error in result.failed:
-        log.warning("item %s falhou ao aplicar: %s", item_id, error)
+    for item_id, _ in result.failed:
+        # O motivo já foi para o log no executor, sem o texto do item.
+        log.warning("item %s falhou ao aplicar", item_id)
 
     return ApplyOut(
         status=result.status.value,
@@ -441,7 +443,7 @@ async def undo(plan_id: UUID, user: CurrentUser, db: DbSession) -> dict:
             undone += 1
         except Exception as exc:  # noqa: BLE001
             title = (snapshot or {}).get("title", applied_ref or "item")
-            log.warning("falha ao desfazer %s de '%s': %s", op, title, exc)
+            log.warning("falha ao desfazer %s: %s", op, descreve(exc))
             problems.append(f"'{title}' não pôde ser revertido")
 
     # Os vínculos criados pelo plano saem junto: um par desfeito não
@@ -451,7 +453,7 @@ async def undo(plan_id: UUID, user: CurrentUser, db: DbSession) -> dict:
 
         await remove_links_for_plan(db, user.id, plan_id)
     except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível remover vínculos do plano: %s", exc)
+        log.warning("não foi possível remover vínculos do plano: %s", descreve(exc))
 
     await db.execute(
         text(

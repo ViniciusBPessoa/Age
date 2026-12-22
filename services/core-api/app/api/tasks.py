@@ -20,6 +20,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from age_contracts.logs import descreve
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
@@ -197,7 +198,7 @@ def _user_facing_error(exc: Exception) -> str:
     """
     if isinstance(exc, TaskError):
         return exc.message
-    log.warning("erro de tarefa não mapeado: %r", exc)
+    log.warning("erro de tarefa não mapeado: %s", descreve(exc))
     return "Não consegui concluir essa operação na lista. Tente de novo."
 
 

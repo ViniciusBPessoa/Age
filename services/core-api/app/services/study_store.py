@@ -127,10 +127,7 @@ async def persist_study_plan(
         if topic_id is None:
             # Sessão de um tópico que não está na lista: não deveria
             # acontecer, mas descartar é melhor que gravar órfão.
-            log.warning(
-                "sessão de tópico desconhecido '%s' descartada",
-                session.topic_name,
-            )
+            log.warning("sessão de tópico desconhecido descartada")
             continue
 
         await db.execute(

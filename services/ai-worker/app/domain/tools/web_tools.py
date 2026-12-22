@@ -46,6 +46,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from age_contracts.logs import descreve
+
 from app.domain.tools.registry import ToolCategory, ToolContext, register_tool
 
 log = logging.getLogger("ai-worker.tools.web")
@@ -210,7 +212,7 @@ async def web_search(context: ToolContext, args: dict) -> dict:
             need_content=aprofundado,
         )
     except Exception as exc:  # noqa: BLE001 — erro vira dado (§5.1)
-        log.warning("busca falhou: %s", exc)
+        log.warning("busca falhou: %s", descreve(exc))
         return {
             "error": f"não consegui pesquisar agora ({exc})",
             "qualidade": "nenhuma_confiavel",
@@ -271,7 +273,7 @@ async def web_fetch(context: ToolContext, args: dict) -> dict:
     try:
         pagina = await busca("fetch", url=url)
     except Exception as exc:  # noqa: BLE001 — erro vira dado (§5.1)
-        log.warning("leitura de %s falhou: %s", url, exc)
+        log.warning("leitura de página falhou: %s", descreve(exc))
         return {"error": f"não consegui ler essa página ({exc})"}
 
     conteudo = (pagina.get("content") or "")[:MAXIMO_DE_CARACTERES]

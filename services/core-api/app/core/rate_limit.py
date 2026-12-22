@@ -38,6 +38,7 @@ import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 
+from age_contracts.logs import apelido, descreve
 from fastapi import HTTPException, status
 
 from app.core.config import get_settings
@@ -171,10 +172,9 @@ async def allow(bucket: str, subject: str, limit: Limit) -> Verdict:
         _registra_queda(redis)
         log.error(
             "rate limit indisponível no Redis (bucket=%s); contando na "
-            "memória deste processo: %s: %s",
+            "memória deste processo: %s",
             bucket,
-            type(exc).__name__,
-            exc,
+            descreve(exc),
         )
         return _allow_local(key, limit, now_ms)
 
@@ -213,7 +213,7 @@ async def reset(bucket: str, subject: str) -> None:
             await redis.delete(key)
     except Exception as exc:
         _registra_queda(redis)
-        log.warning("falha ao limpar rate limit %s/%s: %s", bucket, subject, exc)
+        log.warning("falha ao limpar rate limit %s: %s", bucket, descreve(exc))
 
 
 def parse_limit(spec: str) -> Limit:
@@ -268,11 +268,11 @@ async def enforce(
     if not verdict.allowed:
         # Log em `warning`: estouro de limite é sinal operacional, e
         # sem registro não há como notar um ataque em curso. O sujeito
-        # é truncado para não gravar e-mail inteiro no log.
+        # vai como apelido: doze letras já eram um e-mail curto inteiro.
         log.warning(
             "rate limit estourado bucket=%s subject=%s retry_after=%ss",
             bucket,
-            subject[:12],
+            apelido(subject),
             verdict.retry_after,
         )
         raise too_many_requests(verdict, message)

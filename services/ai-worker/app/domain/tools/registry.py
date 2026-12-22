@@ -18,6 +18,8 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+from age_contracts.logs import descreve
+
 from app.ports.llm import ToolSpec
 
 log = logging.getLogger("ai-worker.tools")
@@ -210,7 +212,7 @@ async def execute_tool(
                 return json.dumps(_SO_PELO_CARTAO, ensure_ascii=False)
         result = await tool.handler(context, arguments)
     except Exception as exc:  # noqa: BLE001
-        log.warning("ferramenta %s falhou: %s", name, exc)
+        log.warning("ferramenta %s falhou: %s", name, descreve(exc))
         return json.dumps({"error": str(exc)}, ensure_ascii=False)
 
     return json.dumps(result, ensure_ascii=False, default=str)

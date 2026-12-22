@@ -15,6 +15,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
+from age_contracts.logs import descreve
+
 from app.domain.tools.registry import ToolCategory, ToolContext, register_tool
 
 log = logging.getLogger("ai-worker.calendar_tools")
@@ -167,7 +169,7 @@ async def discard_proposals(ctx: ToolContext, args: dict) -> dict:
         except (ValueError, AttributeError) as exc:
             # Data malformada vinda do modelo não deve derrubar o turno:
             # o descarte do banco já aconteceu e vale.
-            log.warning("descarte no staging falhou: %s", exc)
+            log.warning("descarte no staging falhou: %s", descreve(exc))
 
     total = int(data.get("discarded") or 0) + no_turno
     if not total:

@@ -19,6 +19,8 @@ import logging
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
+from age_contracts.logs import descreve
+
 from app.domain.plan_diff import (
     DiffItem,
     ItemStatus,
@@ -178,7 +180,7 @@ async def apply_plan(
                 record = await _apply_item(item, provider, tasks, registros)
                 group_applied.append(record)
             except Exception as exc:  # noqa: BLE001
-                log.warning("item %s falhou: %s", item.id, exc)
+                log.warning("item %s falhou: %s", item.id, descreve(exc))
                 result.failed.append((item.id, str(exc)))
                 group_failed = True
                 break

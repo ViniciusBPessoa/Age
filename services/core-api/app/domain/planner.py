@@ -226,8 +226,8 @@ def order_by_prerequisites(topics: list[Topic]) -> list[Topic]:
 
     if had_cycle:
         log.info(
-            "ciclo de pré-requisitos em %s; usando a ordem declarada",
-            [t.name for t in topics],
+            "ciclo de pré-requisitos em %d tópicos; usando a ordem declarada",
+            len(topics),
         )
         return sorted(topics, key=lambda t: t.order)
 

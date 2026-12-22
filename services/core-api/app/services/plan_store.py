@@ -17,6 +17,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
+from age_contracts.logs import descreve
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,7 +100,9 @@ async def promote_drafts(db: AsyncSession, user_id: UUID) -> list[UUID]:
             # Rascunho ruim não deve impedir os outros nem travar a
             # leitura da conversa. Marca como promovido para não ficar
             # tentando eternamente.
-            log.warning("rascunho %s não pôde ser promovido: %s", draft_id, exc)
+            log.warning(
+                "rascunho %s não pôde ser promovido: %s", draft_id, descreve(exc)
+            )
             await db.execute(
                 text(
                     "UPDATE ai.plan_drafts SET promoted = true "
@@ -198,7 +201,7 @@ async def _promote_one(
                 await _promote_routine(db, user_id, raw, policy.timezone)
             )
         except (ValueError, KeyError) as exc:
-            log.info("rascunho de rotina descartado: %s", exc)
+            log.info("rascunho de rotina descartado: %s", descreve(exc))
 
     raw_items = expanded_items
 
@@ -308,7 +311,7 @@ async def _promote_one(
                 blocos_resolvidos=blocos_resolvidos,
             )
         except (ValueError, KeyError) as exc:
-            log.info("item %s descartado: %s", index, exc)
+            log.info("item %s descartado: %s", index, descreve(exc))
             continue
 
         if item is not None:

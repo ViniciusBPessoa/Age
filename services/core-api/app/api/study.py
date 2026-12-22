@@ -237,7 +237,7 @@ def _apply_learned(policy, learned: dict):
                     new_hours[weekday] = tuple(adjusted)
             updated = replace(updated, working_hours=new_hours)
         except ValueError:
-            log.info("preferência 'no_study_before' inválida: %r", floor)
+            log.info("preferência 'no_study_before' inválida")
 
     # "nunca no fim de semana"
     if learned.get("no_weekend_study") is True:

@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from age_contracts.logs import descreve
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.calendar.local import LocalCalendar
@@ -122,7 +123,9 @@ async def _vincular(
         if sessoes:
             log.info("%d sessões de estudo vinculadas", sessoes)
     except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível vincular sessões de estudo: %s", exc)
+        log.warning(
+            "não foi possível vincular sessões de estudo: %s", descreve(exc)
+        )
 
     try:
         async with db.begin_nested():
@@ -130,7 +133,7 @@ async def _vincular(
         if pares:
             log.info("%d pares tarefa/evento vinculados", pares)
     except Exception as exc:  # noqa: BLE001
-        log.warning("não foi possível vincular tarefa e evento: %s", exc)
+        log.warning("não foi possível vincular tarefa e evento: %s", descreve(exc))
 
 
 async def _persist_task_event_links(db, user_id, plan, result) -> int:

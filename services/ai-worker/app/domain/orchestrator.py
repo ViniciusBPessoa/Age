@@ -25,6 +25,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from age_contracts.logs import descreve
+
 from app.domain.history import normalize_for
 from app.domain.orcamento import AVISO_CONSULTAS, Orcamento
 from app.ports.llm import (
@@ -349,7 +351,7 @@ async def run_conversation_turn(
             except Exception as exc:  # noqa: BLE001
                 # Falha de ferramenta volta ao modelo como dado, não
                 # derruba o turno: ele pode tentar outro caminho.
-                log.warning("ferramenta %s falhou: %s", call.name, exc)
+                log.warning("ferramenta %s falhou: %s", call.name, descreve(exc))
                 output = json.dumps({"error": str(exc)}, ensure_ascii=False)
                 ok, summary_text = False, str(exc)[:120]
 
