@@ -40,13 +40,13 @@ import { addDays } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 
 import {
+  Alerta,
   Button,
   Dialog,
+  Estado,
   Field,
-  IconAlert,
-  IconCheck,
-  IconClock,
   Input,
+  Segmented,
   cx,
 } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
@@ -216,7 +216,7 @@ export function ReserveTimeDialog({
     <Dialog
       open
       onClose={onClose}
-      title={`Reservar tempo · ${task.title}`}
+      title={`Reservar tempo: ${task.title}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -241,24 +241,13 @@ export function ReserveTimeDialog({
           error={validDuration ? error : "Use entre 5 e 600 minutos."}
         >
           <div className="space-y-2">
-            <div className="flex flex-wrap gap-1.5">
-              {ATALHOS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={parsed === m}
-                  onClick={() => setMinutes(String(m))}
-                  className={cx(
-                    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                    parsed === m
-                      ? "bg-brand text-brand-ink"
-                      : "bg-surface-2 text-muted hover:bg-surface-3 hover:text-ink",
-                  )}
-                >
-                  {duration(m)}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              rotulo="Durações comuns"
+              className="w-full"
+              valor={validDuration ? String(parsed) : null}
+              onChange={setMinutes}
+              itens={ATALHOS.map((m) => ({ valor: String(m), rotulo: duration(m) }))}
+            />
             <Input
               id="res-min"
               type="number"
@@ -300,28 +289,19 @@ export function ReserveTimeDialog({
          * horário, e quem decide é ela.
          */}
         {conflitos.length > 0 ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="rounded-xl bg-warn/10 px-3.5 py-3 text-xs leading-relaxed text-warn"
-          >
-            <span className="flex items-start gap-2">
-              <IconAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-              <span>
-                Esse horário colide com{" "}
-                <strong className="font-medium">
-                  {conflitos.map((c) => c.title).join(", ")}
-                </strong>
-                . Dá para reservar mesmo assim, mas os dois vão ficar no mesmo horário.
-              </span>
-            </span>
-          </div>
+          <Alerta tom="aviso">
+            Esse horário colide com{" "}
+            <strong className="font-semibold">
+              {conflitos.map((c) => c.title).join(", ")}
+            </strong>
+            . Dá para reservar mesmo assim, mas os dois vão ficar no mesmo horário.
+          </Alerta>
         ) : null}
 
         {/* 3. SUGESTÕES, como atalho e não como única via. */}
         {validDuration ? (
           <div>
-            <p className="text-sm font-semibold text-ink-2 mb-2">
+            <p className="mb-1 text-sm font-semibold">
               Ou escolha um horário livre
               {window_.deadline ? " antes do prazo" : ""}
             </p>
@@ -333,7 +313,7 @@ export function ReserveTimeDialog({
                 ))}
               </div>
             ) : slots.data && slots.data.slots.length > 0 ? (
-              <ul className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+              <ul className="max-h-56 overflow-y-auto">
                 {slots.data.slots.map((slot) => {
                   const ini = new Date(slot.start);
                   const igual =
@@ -345,43 +325,31 @@ export function ReserveTimeDialog({
                         onClick={() => usarSugestao(slot)}
                         aria-pressed={igual}
                         className={cx(
-                          "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all duration-150",
-                          igual
-                            ? "border-brand bg-brand/10"
-                            : "border-line bg-surface-2 hover:border-line-strong hover:bg-surface-3",
+                          "flex min-h-[2.75rem] w-full items-start gap-3 rounded-lg px-2 py-2 text-left transition-colors",
+                          igual ? "bg-surface" : "hover:bg-surface-2",
                         )}
                       >
-                        <IconClock
-                          className={cx(
-                            "h-3.5 w-3.5 shrink-0",
-                            igual ? "text-brand" : "text-muted",
-                          )}
+                        <Estado
+                          tipo={igual ? "proposed" : "flexible"}
+                          className={cx("mt-0.5", !igual && "bg-surface")}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="tnum block text-xs font-medium">
+                          <span className="tnum block text-sm font-medium">
                             {range(slot.start, slot.end, timezone)}
                           </span>
                           {slot.reasons.length > 0 ? (
-                            <span className="mt-0.5 block text-2xs leading-relaxed text-muted">
-                              {slot.reasons.join(" · ")}
+                            <span className="mt-0.5 block text-sm leading-snug text-muted">
+                              {slot.reasons.join(", ")}
                             </span>
                           ) : null}
                         </span>
-                        {igual ? (
-                          <span
-                            aria-hidden
-                            className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-brand text-brand-ink"
-                          >
-                            <IconCheck className="h-2.5 w-2.5" strokeWidth={3} />
-                          </span>
-                        ) : null}
                       </button>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+              <p className="text-sm leading-relaxed text-muted">
                 {slots.data?.hint ??
                   "Não achei horário livre nessa janela — escolha a hora acima."}
               </p>
@@ -389,7 +357,7 @@ export function ReserveTimeDialog({
           </div>
         ) : null}
 
-        <p className="rounded-xl bg-surface-2 px-3.5 py-3 text-xs leading-relaxed text-muted">
+        <p className="border-t border-line pt-4 text-sm leading-relaxed text-muted">
           Isto monta uma <strong className="font-medium text-ink-2">proposta</strong>: o
           bloco e a tarefa ficam ligados, e você aprova os dois juntos.{" "}
           {duration(parsed || 0)} sai da sua agenda só depois disso.

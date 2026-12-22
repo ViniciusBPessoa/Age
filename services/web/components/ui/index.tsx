@@ -306,7 +306,7 @@ export function Segmented<T extends string>({
             aria-keyshortcuts={item.tecla}
             onClick={() => onChange(item.valor)}
             className={cx(
-              "flex min-h-[2.125rem] flex-1 flex-col items-center justify-center rounded-[7px] px-3 text-sm transition-colors",
+              "flex min-h-[2.125rem] flex-1 flex-col items-center justify-center whitespace-nowrap rounded-[7px] px-3 text-sm transition-colors",
               ativo
                 ? "bg-surface font-semibold text-ink"
                 : "font-medium text-ink-2 hover:text-ink",
@@ -320,7 +320,9 @@ export function Segmented<T extends string>({
               {item.rotulo}
             </span>
             {item.dica ? (
-              <span className="pb-1 text-2xs font-normal text-muted">{item.dica}</span>
+              <span className="whitespace-normal pb-1 text-2xs font-normal text-muted">
+                {item.dica}
+              </span>
             ) : null}
           </button>
         );
@@ -502,10 +504,14 @@ export function PageHeader({
           <p className="mt-1 text-sm leading-relaxed text-muted">{subtitle}</p>
         ) : null}
       </div>
-      <div className="flex items-center gap-2">
-        {action}
-        <AtalhoDeAjustes />
-      </div>
+      <AtalhoDeAjustes className="-mr-2" />
+      {/* No celular a ação desce para a própria linha: ao lado do título
+          ela o cobria. */}
+      {action ? (
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+          {action}
+        </div>
+      ) : null}
     </header>
   );
 }

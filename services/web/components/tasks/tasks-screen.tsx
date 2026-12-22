@@ -13,7 +13,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { PlanReview } from "@/components/plan-review/plan-review";
+import { PlanReviewNaAgenda } from "@/components/plan-review/plan-review";
 import { ReserveTimeDialog } from "@/components/tasks/reserve-time-dialog";
 import { EditarTarefaDialog } from "@/components/tasks/editar-tarefa-dialog";
 import { TaskRow } from "@/components/tasks/task-list";
@@ -24,7 +24,6 @@ import {
   Dialog,
   Empty,
   Field,
-  IconAlert,
   IconChevronDown,
   IconPlus,
   IconTasks,
@@ -126,7 +125,15 @@ export function TasksScreen({ timezone }: { timezone: string }) {
     enabled: pendingPlanId !== null,
   });
 
+  // O que o Age propôs para cada tarefa e ainda espera aprovação.
+  const planos = useQuery({
+    queryKey: ["plans", "proposed"],
+    queryFn: () => api.get<Plan[]>("/plans", { status: "proposed" }),
+  });
+  const propostos = useMemo(() => horariosPropostos(planos.data), [planos.data]);
+
   function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ["plans"] });
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
   }
 
@@ -184,7 +191,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
   );
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-10">
       <PageHeader
         title="Tarefas"
         subtitle={
@@ -195,7 +202,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
             : undefined
         }
         action={
-          <div className="flex items-center gap-2">
+          <div className="-ml-2.5 flex flex-1 items-center justify-between gap-2 sm:ml-0">
             <label htmlFor="group-by" className="sr-only">
               Agrupar por
             </label>
@@ -219,31 +226,11 @@ export function TasksScreen({ timezone }: { timezone: string }) {
         }
       />
 
-      <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-7">
+      <div className="pagina space-y-7 pt-2">
         {/* §5.9.5: o cruzamento que as duas portas habilitam. */}
         {overview.data && overview.data.total_open > 0 ? (
-          <div className="card overflow-hidden">
-            {/*
-             * Numeros, nao o paragrafo pronto.
-             *
-             * Aqui ficava o `summary_text` inteiro do backend, em
-             * `whitespace-pre-wrap`: um bloco de texto corrido que
-             * REPETIA, linha por linha, a lista de tarefas logo
-             * abaixo, e no lugar mais nobre da tela. Visto no
-             * navegador, era a coisa menos legivel da pagina.
-             *
-             * A frase continua util para a CONVERSA, onde o Age fala.
-             * Numa tela que ja mostra as tarefas, o que falta e o
-             * agregado: quantas atrasadas, quantas vencendo, quanto
-             * tempo sem horario. Isso se le de relance.
-             */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 md:px-5">
-              <span
-                aria-hidden
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand"
-              >
-                <IconTasks className="h-[18px] w-[18px]" />
-              </span>
+          <div>
+            <p className="flex flex-wrap gap-x-7 gap-y-2">
               {overview.data.overdue.length > 0 ? (
                 <Numero
                   valor={overview.data.overdue.length}
@@ -261,10 +248,9 @@ export function TasksScreen({ timezone }: { timezone: string }) {
               {overview.data.without_due_count > 0 ? (
                 <Numero valor={overview.data.without_due_count} rotulo="sem prazo" />
               ) : null}
-            </div>
+            </p>
             {overview.data.estimated_minutes_unscheduled > 0 ? (
-              <p className="flex items-center gap-2 border-t border-warn/20 bg-warn/10 px-4 py-2.5 text-xs font-medium text-warn md:px-5">
-                <IconAlert className="h-3.5 w-3.5 shrink-0" />
+              <p className="mt-2 text-sm text-muted">
                 {duration(overview.data.estimated_minutes_unscheduled)} de trabalho
                 estimado sem horário marcado.
               </p>
@@ -272,10 +258,8 @@ export function TasksScreen({ timezone }: { timezone: string }) {
           </div>
         ) : null}
 
-        {/* §5.8: a reserva vira proposta, e a proposta é revisada aqui
-            mesmo — inclusive com os conflitos que a UI não calculou. */}
         {plan.data && plan.data.status === "proposed" ? (
-          <PlanReview
+          <PlanReviewNaAgenda
             plan={plan.data}
             timezone={timezone}
             applying={applying}
@@ -337,7 +321,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
                   onClick={() => alternarGrupo(group.id)}
                   aria-expanded={aberto}
                   aria-controls={`grupo-${group.id}`}
-                  className="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-surface-2"
+                  className="flex min-h-[2.5rem] w-full items-center gap-2 text-left"
                 >
                   <IconChevronDown
                     className={cx(
@@ -351,21 +335,18 @@ export function TasksScreen({ timezone }: { timezone: string }) {
                       título longo tomava a linha inteira. A hora é o
                       que este cabeçalho existe para dizer: é por ela
                       que a pessoa sabe o que faz nesta sessão. */}
-                  <span className="text-sm font-semibold text-ink-2 min-w-0 truncate">
+                  <span className="min-w-0 truncate font-voz text-lg">
                     {group.label}
                   </span>
                   {group.meta ? (
-                    <span className="shrink-0 text-xs text-muted">{group.meta}</span>
+                    <span className="tnum shrink-0 text-sm text-muted">
+                      {group.meta}
+                    </span>
                   ) : null}
-                  <span className="tnum ml-auto text-xs text-faint">
-                    {group.tasks.length}
-                  </span>
+                  <span className="tnum text-sm text-muted">{group.tasks.length}</span>
                 </button>
                 {aberto ? (
-                  <ul
-                    id={`grupo-${group.id}`}
-                    className="animate-fade-in space-y-2 pt-1"
-                  >
+                  <ul id={`grupo-${group.id}`} className="border-t border-line">
                     {group.tasks.map((task) => (
                       <TaskRow
                         key={task.id}
@@ -379,6 +360,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
                               ? { bloco: group.id }
                               : undefined
                         }
+                        proposto={propostos.get(task.id)}
                         onToggle={(t) => toggle.mutate(t)}
                         onSchedule={setReserving}
                         onDelete={(t) => remove.mutate(t)}
@@ -392,7 +374,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
           })
         )}
 
-        <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-ink">
+        <label className="flex min-h-[2.5rem] w-fit cursor-pointer items-center gap-2.5 text-sm text-muted transition-colors hover:text-ink">
           <Checkbox
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
@@ -413,6 +395,7 @@ export function TasksScreen({ timezone }: { timezone: string }) {
           onDone={(planId) => {
             setReserving(null);
             setPendingPlanId(planId);
+            void queryClient.invalidateQueries({ queryKey: ["plans"] });
           }}
         />
       ) : null}
@@ -431,6 +414,37 @@ export function TasksScreen({ timezone }: { timezone: string }) {
 }
 
 // ---------------------------------------------------------------
+/**
+ * O horário proposto de cada tarefa, pelo id dela.
+ *
+ * Reservar tempo cria um par: o item da tarefa e o do evento, ligados
+ * por `links` (§5.7.1). A tarefa traz o id, o evento traz o horário.
+ */
+export function horariosPropostos(
+  planos: Plan[] | undefined,
+): Map<string, { start: string; end: string }> {
+  const out = new Map<string, { start: string; end: string }>();
+  for (const plano of Array.isArray(planos) ? planos : []) {
+    if (plano.is_expired) continue;
+    const porId = new Map(plano.items.map((i) => [i.id, i]));
+    for (const item of plano.items) {
+      if (item.target !== "task" || item.status !== "pending") continue;
+      const tarefa = (item.after ?? item.before) as { id?: string } | null;
+      if (!tarefa?.id) continue;
+      for (const ligado of item.links) {
+        const evento = porId.get(ligado)?.after as
+          | { start?: string; end?: string }
+          | null
+          | undefined;
+        if (evento?.start && evento.end) {
+          out.set(tarefa.id, { start: evento.start, end: evento.end });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export interface Group {
   /* `id` e não `label` como chave do React: duas sessões do mesmo
      assunto se chamam igual ("Estudo: Funções em Python"), e com o

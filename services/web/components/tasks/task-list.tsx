@@ -22,17 +22,9 @@
 
 "use client";
 
-import {
-  Badge,
-  Button,
-  IconAlert,
-  IconCheck,
-  IconClock,
-  IconPlus,
-  IconEdit,
-  IconTrash,
-  cx,
-} from "@/components/ui";
+import { useRef } from "react";
+
+import { Badge, Checkbox, Estado, IconEdit, IconTrash, cx } from "@/components/ui";
 import { daysUntil, dueLabel, duration, range } from "@/lib/format";
 import type { Priority, Task } from "@/lib/types";
 
@@ -55,6 +47,7 @@ export function TaskRow({
   timezone,
   busy,
   omitir,
+  proposto,
   onToggle,
   onSchedule,
   onDelete,
@@ -72,6 +65,8 @@ export function TaskRow({
    * Isso só apareceu vendo a tela — nenhum teste olha redundância.
    */
   omitir?: { tema?: string; bloco?: string };
+  /** Horário que o Age propôs para ela e que ainda espera aprovação. */
+  proposto?: { start: string; end: string };
   onToggle: (task: Task) => void;
   onSchedule: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -96,185 +91,155 @@ export function TaskRow({
   const needsTime =
     !done && !hasReserved && (task.is_overdue || isSoon(task, timezone));
 
+  /*
+   * A luz apagando: a tarefa tinha uma proposta e agora tem horário. Vale
+   * só para quem viu a mudança acontecer, por isso a memória é da tela.
+   */
+  const esperava = useRef(false);
+  if (proposto) esperava.current = true;
+  const acabouDeEntrar = esperava.current && !proposto && hasReserved;
+
   return (
     <li
       className={cx(
-        "group card relative overflow-hidden px-4 py-3.5",
-        done && "opacity-60",
-        needsTime && "border-warn/35",
+        "group flex items-start gap-3 border-b py-3",
+        done && "opacity-70",
+        needsTime ? "border-warn/35" : "border-line",
       )}
     >
-      {/* A faixa lateral: quem varre a lista encontra o que precisa de
-          atenção sem ler nada. */}
-      {needsTime ? (
-        <span
-          aria-hidden
-          className={cx(
-            "absolute left-0 top-0 h-full w-[3px]",
-            task.is_overdue ? "bg-danger" : "bg-warn",
-          )}
+      {/* `label` em volta: a área de toque é maior que a caixa. */}
+      <label className="-m-2 flex cursor-pointer p-2">
+        <Checkbox
+          checked={done}
+          disabled={busy}
+          onChange={() => onToggle(task)}
+          aria-label={done ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
+          className="mt-0.5 h-5 w-5"
         />
-      ) : null}
+      </label>
 
-      <div className="flex items-start gap-3">
-        {/*
-         * Caixa de marcação desenhada, não a nativa.
-         *
-         * A nativa tem ~13px e desenho do sistema; esta tem 20px, a cor
-         * do tema e a marca de "feito" como ícone. Continua sendo
-         * `<input type="checkbox">` por baixo (`peer` + `sr-only`),
-         * então teclado, foco e leitor de tela seguem iguais.
-         */}
-        <label className="relative mt-0.5 flex shrink-0 cursor-pointer items-center">
-          <input
-            type="checkbox"
-            checked={done}
-            disabled={busy}
-            onChange={() => onToggle(task)}
-            aria-label={done ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden
-            className={cx(
-              "grid h-5 w-5 place-items-center rounded-md border-2 transition-all duration-150",
-              "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
-              done
-                ? "border-ok bg-ok text-canvas"
-                : "border-line-strong text-transparent hover:border-muted",
-            )}
-          >
-            <IconCheck className="h-3 w-3" strokeWidth={3} />
-          </span>
-        </label>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-start sm:gap-x-6">
+        <div className="min-w-0 flex-1 basis-[16rem]">
+          <p className="flex flex-wrap items-baseline gap-x-2.5">
             <span
               className={cx(
-                "text-sm font-medium",
-                done ? "text-muted line-through" : "text-ink",
+                "text-md font-semibold leading-snug [overflow-wrap:anywhere]",
+                done && "text-muted line-through",
               )}
             >
               {task.title}
             </span>
-
+            {/* `normal` não aparece: um selo em todo item é ruído. */}
             {task.priority && task.priority !== "normal" ? (
               <Badge tone={PRIORITY_TONE[task.priority]}>
                 {PRIORITY_LABEL[task.priority]}
               </Badge>
             ) : null}
-
-            {task.labels
-              .filter((label) => label !== omitir?.tema)
-              .map((label) => (
-                <Badge key={label}>{label}</Badge>
-              ))}
-          </div>
-
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          </p>
+          <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-sm text-muted">
             {(task.due_at ?? task.due_date) ? (
               <span
                 className={cx(
-                  "tnum font-medium",
-                  task.is_overdue && !done ? "text-danger" : "text-muted",
+                  "tnum inline-flex items-center gap-1.5",
+                  task.is_overdue && !done && "font-semibold text-danger",
                 )}
               >
+                {needsTime && task.is_overdue ? (
+                  <span aria-hidden className="h-2 w-2 rounded-[2px] bg-danger" />
+                ) : null}
+                {/* `due_date` é dia, não instante: o fim do dia é o que
+                    "vence dia 20" quer dizer. */}
                 {dueLabel(task.due_at ?? `${task.due_date}T23:59:59Z`, timezone)}
               </span>
             ) : (
-              <span className="text-faint">sem prazo</span>
+              <span>sem prazo</span>
             )}
-
-            {task.estimated_min ? (
-              <span className="text-muted">{duration(task.estimated_min)}</span>
-            ) : null}
-          </div>
-
-          {/* A linha que é o ponto desta tela. */}
-          <div className="mt-2">
-            {hasReserved ? (
-              <div className="space-y-1">
-                {blocos.map((block) => (
-                  <p
-                    key={block.event_ref_id}
-                    /* `ok` e não `brand`: tempo reservado é estado
-                       resolvido, e a cor da marca é a mesma dos botões
-                       "reservar tempo" ao lado. Na mesma cor deles, o
-                       que já está feito disputava atenção com o que
-                       ainda falta — e é só o que falta que pede ação. */
-                    className="flex items-center gap-1.5 text-xs font-medium text-ok"
-                  >
-                    <IconClock className="h-3.5 w-3.5 shrink-0" />
-                    <span className="tnum">
-                      {duration(block.minutes)} reservad
-                      {block.minutes === 60 ? "a" : "as"} ·{" "}
-                      {range(block.start, block.end, timezone)}
-                    </span>
-                  </p>
-                ))}
-              </div>
-            ) : done || task.reserved.length > 0 ? null : (
-              /* `task.reserved`, não `blocos`: se o único bloco foi
-                 omitido porque o cabeçalho já o diz, a tarefa TEM
-                 horário. Dizer "sem tempo reservado" e oferecer
-                 reservar seria o contrário da verdade. */
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cx(
-                    "flex items-center gap-1.5 text-xs",
-                    needsTime ? "font-medium text-warn" : "text-muted",
-                  )}
-                >
-                  {needsTime ? <IconAlert className="h-3.5 w-3.5 shrink-0" /> : null}
-                  sem tempo reservado
-                </span>
-                <Button
-                  size="sm"
-                  variant={needsTime ? "primary" : "secondary"}
-                  onClick={() => onSchedule(task)}
-                >
-                  <IconPlus className="h-3.5 w-3.5" />
-                  reservar tempo
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* §3.3.2: a degradação aparece NO ITEM, não só na tela de
-              conexão — "o usuário precisa saber ao olhar a tarefa". */}
-          {task.dropped_fields.length > 0 ? (
-            <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-warn/10 px-2 py-1.5 text-xs leading-relaxed text-warn">
-              <IconAlert className="mt-px h-3 w-3 shrink-0" />
-              <span>
-                O {task.provider_name ?? "provedor"} não guarda{" "}
-                {task.dropped_fields.join(", ")} — isso fica só aqui no Age.
-              </span>
-            </p>
-          ) : null}
+            {task.estimated_min ? <span>{duration(task.estimated_min)}</span> : null}
+            {task.labels
+              .filter((label) => label !== omitir?.tema)
+              .map((label) => (
+                <span key={label}>{label}</span>
+              ))}
+          </p>
         </div>
 
-        {/*
-         * Editar, ao lado de apagar. Aparece no hover como o apagar
-         * já aparecia, mas com `focus-visible` também: quem navega por
-         * teclado precisa alcançar os dois.
-         */}
+        {/* O tempo da tarefa, com a mesma linguagem da grade: aceso é
+            proposta, painel com contorno é o que já está marcado. */}
+        <div className="mt-1.5 text-sm sm:mt-0 sm:w-[15.5rem]">
+          {hasReserved ? (
+            blocos.map((block) => (
+              <p key={block.event_ref_id} className="flex items-start gap-2.5 py-0.5">
+                <Estado
+                  tipo="flexible"
+                  className={cx(
+                    "mt-0.5",
+                    acabouDeEntrar && "animate-[age-confirma_0.9s_ease_0.15s_both]",
+                  )}
+                />
+                <span className="tnum">
+                  <span className="block font-medium">
+                    {range(block.start, block.end, timezone)}
+                  </span>
+                  <span className="text-muted">
+                    {duration(block.minutes)} reservad
+                    {block.minutes === 60 ? "a" : "as"}
+                  </span>
+                </span>
+              </p>
+            ))
+          ) : proposto && !done ? (
+            <p className="flex items-start gap-2.5 py-0.5">
+              <Estado tipo="proposed" className="mt-0.5" />
+              <span className="tnum">
+                <span className="block font-medium">
+                  {range(proposto.start, proposto.end, timezone)}
+                </span>
+                <span className="text-muted">proposta esperando você</span>
+              </span>
+            </p>
+          ) : done || task.reserved.length > 0 ? null : (
+            <div className="flex flex-wrap items-center gap-x-3 sm:flex-col sm:items-start">
+              <span className={needsTime ? "font-medium text-warn" : "text-muted"}>
+                sem tempo reservado
+              </span>
+              <button
+                type="button"
+                onClick={() => onSchedule(task)}
+                className="elo -my-1 min-h-[2.25rem] py-1"
+              >
+                reservar tempo
+              </button>
+            </div>
+          )}
+        </div>
+
+        {task.dropped_fields.length > 0 ? (
+          <p className="mt-1 w-full text-sm leading-snug text-warn">
+            O {task.provider_name ?? "provedor"} não guarda{" "}
+            {task.dropped_fields.join(", ")} — isso fica só aqui no Age.
+          </p>
+        ) : null}
+      </div>
+
+      {/* No toque não existe hover: ali as ações ficam sempre à vista. */}
+      <div className="-mr-2 -mt-1.5 flex transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
         {onEdit ? (
           <button
+            type="button"
             onClick={() => onEdit(task)}
             aria-label={`Editar ${task.title}`}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted opacity-0 transition-all hover:bg-surface-3 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+            className="grid h-9 w-9 place-items-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink"
           >
-            <IconEdit className="h-3.5 w-3.5" />
+            <IconEdit />
           </button>
         ) : null}
-
         <button
+          type="button"
           onClick={() => onDelete(task)}
           aria-label={`Apagar ${task.title}`}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted opacity-0 transition-all hover:bg-danger/10 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+          className="grid h-9 w-9 place-items-center rounded-md text-muted transition-colors hover:bg-danger/15 hover:text-danger"
         >
-          <IconTrash className="h-3.5 w-3.5" />
+          <IconTrash />
         </button>
       </div>
     </li>
