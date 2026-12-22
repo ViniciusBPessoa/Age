@@ -7,7 +7,7 @@
 import { type Proposal } from "@/components/calendar-timeline/calendar-timeline";
 import { PlanReviewNaAgenda } from "@/components/plan-review/plan-review";
 import { Alerta, Button, Dialog, Input } from "@/components/ui";
-import { range } from "@/lib/format";
+import { campoDataHora, range } from "@/lib/format";
 import type { Plan } from "@/lib/types";
 
 import type { PropostasDaAgenda } from "./use-propostas-da-agenda";
@@ -122,7 +122,7 @@ export function DialogosDePropostas({
                     disabled={ocupado}
                     onClick={() => {
                       setRemarcando(proposta);
-                      setNovoInicio(proposta.start.slice(0, 16));
+                      setNovoInicio(campoDataHora(proposta.start));
                     }}
                   >
                     Remarcar

@@ -12,7 +12,7 @@ import {
   Input,
   cx,
 } from "@/components/ui";
-import { duration, range, timeOf } from "@/lib/format";
+import { campoDataHora, duration, range, timeOf } from "@/lib/format";
 import type { PlanItem, PlanOp } from "@/lib/types";
 import { Payload, payload } from "@/components/plan-review/dias";
 
@@ -217,9 +217,7 @@ function AjusteDeHorario({
   const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // `datetime-local` não aceita offset de fuso, então o valor é a hora
-  // local já formatada, sem o `-03:00` do fim da string.
-  const [quando, setQuando] = useState(() => inicio.slice(0, 16));
+  const [quando, setQuando] = useState(() => campoDataHora(inicio));
   const [minutos, setMinutos] = useState(() =>
     Math.max(
       5,

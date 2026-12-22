@@ -59,6 +59,18 @@ export function range(startIso: string, endIso: string, timezone: string): strin
   return `${head} – ${dayOf(endIso, timezone)} · ${format(end, "HH:mm", LOCALE)}`;
 }
 
+/**
+ * O valor de um `<input type="datetime-local">`, que não aceita fuso.
+ *
+ * Na hora do aparelho, porque é nela que `new Date(valor)` lê de volta.
+ * Cortar os 16 primeiros caracteres do ISO só acertava quando ele vinha no
+ * fuso da pessoa: depois de remarcar, vem em UTC, e abrir e salvar sem
+ * mexer em nada empurrava a sessão três horas.
+ */
+export function campoDataHora(iso: string): string {
+  return format(new Date(iso), "yyyy-MM-dd'T'HH:mm");
+}
+
 /** `3h`, `90min`, `1h30` — o formato que a conversa usa (§5.9.12). */
 export function duration(minutes: number): string {
   if (minutes < 60) return `${minutes}min`;
