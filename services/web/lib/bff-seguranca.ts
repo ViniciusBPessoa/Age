@@ -47,7 +47,7 @@ export const CORPO_MAXIMO = 8 * 1024 * 1024;
 
 /**
  * Monta a URL de destino no core-api, ou `null` se o caminho tentar
- * sair de `/api/v1/`.
+ * sair da `raiz` (`/api/v1/`, ou a de uma integração).
  *
  * Recusa em vez de "limpar": um segmento `..`, `.`, vazio, ou com barra
  * ou contrabarra embutida não aparece em nenhuma chamada legítima do
@@ -56,7 +56,11 @@ export const CORPO_MAXIMO = 8 * 1024 * 1024;
  * `URL`, que é a única verificação que não depende de prever todos os
  * truques de codificação.
  */
-export function destinoSeguro(path: string[], base: string): URL | null {
+export function destinoSeguro(
+  path: string[],
+  base: string,
+  raiz = "/api/v1/",
+): URL | null {
   if (path.length === 0) return null;
   for (const segmento of path) {
     if (
@@ -72,9 +76,9 @@ export function destinoSeguro(path: string[], base: string): URL | null {
       return null;
     }
   }
-  const caminho = "/api/v1/" + path.map(encodeURIComponent).join("/");
+  const caminho = raiz + path.map(encodeURIComponent).join("/");
   const destino = new URL(caminho, base);
-  if (!destino.pathname.startsWith("/api/v1/")) return null;
+  if (!destino.pathname.startsWith(raiz)) return null;
   return destino;
 }
 
