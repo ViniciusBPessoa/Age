@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Annotated
 from uuid import UUID
 
 import jwt
@@ -25,7 +26,7 @@ from age_contracts.servico import (
     conferir_claims,
 )
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict
 from redis.asyncio import Redis
 from sqlalchemy import text
 
@@ -34,7 +35,8 @@ from app import tracing
 from app.adapters.llm import deepseek, mock, openai  # noqa: F401
 from app.adapters.llm.registry import available_providers, build_llm
 from app.config import get_settings
-from app.db import get_engine
+from app.crypto import DecryptionError, SecretBox, llm_context
+from app.db import get_engine, user_session
 from app.domain.erros_llm import NAO_CONFIRMADA, mensagem_amigavel
 from app.ports.llm import AuthenticationError, LLMError
 from app.publishers import turn_cancel_key
@@ -114,17 +116,15 @@ async def cancel_turn(turn_id: str) -> dict[str, str]:
 
 
 class VerifyRequest(BaseModel):
-    """Verificação de credencial, chamada pelo core-api.
+    """Qual credencial verificar. A chave nunca vem no pedido.
 
-    A chave em claro trafega só na rede interna do Compose, numa
-    requisição com JWT de serviço. O core-api precisa disto porque os
-    adaptadores vivem no worker (§3.4) — ele não sabe falar com
-    provedor nenhum.
+    O core-api já mandou a chave decifrada por aqui, em HTTP dentro da
+    rede do Compose. `extra="forbid"` é para esse campo não voltar.
     """
 
-    provider_key: str = Field(min_length=1, max_length=50)
-    api_key: str = Field(min_length=1, max_length=500)
-    model: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    credential_id: UUID
 
 
 class VerifyResponse(BaseModel):
@@ -135,14 +135,55 @@ class VerifyResponse(BaseModel):
 
 
 @internal.post("/llm/verify")
-async def verify_credential(body: VerifyRequest) -> VerifyResponse:
-    """Valida a credencial gastando o mínimo de tokens possível."""
-    try:
-        provider = build_llm(
-            body.provider_key,
-            api_key=body.api_key,
-            model=body.model,
+async def verify_credential(
+    body: VerifyRequest,
+    user_id: Annotated[UUID | None, Depends(require_service_token)],
+) -> VerifyResponse:
+    """Valida a credencial gastando o mínimo de tokens possível.
+
+    O usuário vem do token, e a leitura passa pela RLS dele: o id de uma
+    credencial de outra pessoa não é encontrado.
+    """
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error": {"code": "unauthorized", "message": "Token sem usuário."}},
         )
+    async with user_session(user_id) as db:
+        linha = (
+            await db.execute(
+                text(
+                    "SELECT provider_key, encrypted_api_key, default_model "
+                    "FROM core.llm_credentials WHERE id = :cid AND user_id = :uid"
+                ),
+                {"cid": str(body.credential_id), "uid": str(user_id)},
+            )
+        ).first()
+    if linha is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "credential_not_found",
+                    "message": "Credencial não encontrada.",
+                }
+            },
+        )
+
+    provider_key, blob, model = linha
+    try:
+        api_key = SecretBox(get_settings().master_key).decrypt(
+            bytes(blob), llm_context(user_id)
+        )
+    except DecryptionError:
+        return VerifyResponse(
+            ok=False,
+            error_code="credential_unreadable",
+            message="Não consegui ler a chave salva. Cole a chave de novo.",
+        )
+
+    try:
+        provider = build_llm(provider_key, api_key=api_key, model=model)
     except LLMError as exc:
         return VerifyResponse(
             ok=False, error_code=exc.code, message=mensagem_amigavel(exc)

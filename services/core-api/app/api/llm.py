@@ -108,11 +108,14 @@ class VerifyResult(BaseModel):
     capabilities: dict | None = None
 
 
-async def _worker_call(path: str, payload: dict | None = None) -> dict:
+async def _worker_call(
+    path: str, payload: dict | None = None, *, user_id: UUID | None = None
+) -> dict:
     """Chamada ao endpoint interno do worker, com JWT de serviço (§2.3.1)."""
     settings = get_settings()
     url = f"{settings.ai_worker_internal_url}{path}"
-    headers = {"Authorization": f"Bearer {create_service_token('ai-worker')}"}
+    token = create_service_token("ai-worker", user_id=user_id)
+    headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
         try:
@@ -373,16 +376,12 @@ async def verify_credential(
             },
         )
 
-    api_key = SecretBox(settings.master_key).decrypt(
-        bytes(cred.encrypted_api_key), llm_context(user.id)
-    )
+    # Só o id: quem fala com o provedor lê e decifra a chave. Ela não
+    # passa em claro por HTTP, nem pela memória deste serviço.
     result = await _worker_call(
         "/internal/llm/verify",
-        {
-            "provider_key": cred.provider_key,
-            "api_key": api_key,
-            "model": cred.default_model,
-        },
+        {"credential_id": str(cred.id)},
+        user_id=user.id,
     )
 
     await db.execute(

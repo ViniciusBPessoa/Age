@@ -81,3 +81,52 @@ async def test_chave_mock_antiga_nao_vale_em_producao(monkeypatch) -> None:
         assert [x["is_active"] for x in lista] == [False]
         origem = await c.get("/api/v1/llm/key-source", headers=auth)
         assert origem.json()["source"] != "user"
+
+
+async def test_verificar_nao_manda_a_chave_pela_rede(monkeypatch) -> None:
+    """Só o id sai do core-api, e o worker só acha a credencial do dono."""
+    import httpx
+
+    from app.api import llm as rota
+    from app.core.config import get_settings
+    from app.core.security import create_service_token
+
+    enviados: list = []
+    original = rota._worker_call
+
+    async def espiao(path, payload=None, **kw):
+        enviados.append((path, payload))
+        return await original(path, payload, **kw)
+
+    monkeypatch.setattr(rota, "_worker_call", espiao)
+
+    async with _cliente() as c:
+        a, b = await _conta(c), await _conta(c)
+        cred = await c.post(
+            "/api/v1/llm/credentials",
+            headers=a,
+            json={"provider_key": "mock", "api_key": CHAVE},
+        )
+        cid = cred.json()["id"]
+        r = await c.post(f"/api/v1/llm/credentials/{cid}/verify", headers=a)
+        assert r.json()["ok"] is True, r.text
+        id_b = await _me(c, b)
+
+    corpo = next(p for caminho, p in enviados if caminho.endswith("/verify"))
+    assert corpo == {"credential_id": cid}
+
+    url = f"{get_settings().ai_worker_internal_url}/internal/llm/verify"
+    async with httpx.AsyncClient() as direto:
+
+        async def pede(user_id, json) -> int:
+            token = create_service_token("ai-worker", user_id=user_id)
+            r = await direto.post(
+                url, json=json, headers={"Authorization": f"Bearer {token}"}
+            )
+            return r.status_code
+
+        assert await pede(id_b, {"credential_id": cid}) == 404
+        assert await pede(None, {"credential_id": cid}) == 401
+        # O formato antigo, com a chave no corpo, não é mais aceito.
+        antigo = {"provider_key": "mock", "api_key": CHAVE}
+        assert await pede(id_b, antigo) == 422
