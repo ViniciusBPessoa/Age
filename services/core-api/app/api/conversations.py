@@ -779,23 +779,27 @@ async def send_message(
             )
 
     message_id = uuid4()
-    db.add(
-        Message(
-            id=message_id,
-            user_id=user.id,
-            conversation_id=conversation_id,
-            role="user",
-            content_enc=cifrar_texto(user.id, body.content),
-            client_turn_id=body.client_turn_id,
-        )
-    )
-
     try:
         # Flush antes de enfileirar: se o índice único acusar duplicata,
         # queremos saber ANTES de o worker gastar tokens.
-        await db.flush()
+        #
+        # Num savepoint: a transação da sessão carrega o `app.user_id` do
+        # RLS, e um `rollback()` nela derrubava o clique duplo com 500.
+        async with db.begin_nested():
+            db.add(
+                Message(
+                    id=message_id,
+                    user_id=user.id,
+                    conversation_id=conversation_id,
+                    role="user",
+                    content_enc=cifrar_texto(user.id, body.content),
+                    # Sempre, mesmo quando o cliente não mandou: é por aqui
+                    # que se sabe de quem é o turno antes de o worker criar
+                    # a linha dele.
+                    client_turn_id=turn_id,
+                )
+            )
     except IntegrityError:
-        await db.rollback()
         existing_id = (
             await db.execute(
                 select(Message.id).where(
@@ -804,9 +808,21 @@ async def send_message(
                 )
             )
         ).scalar_one_or_none()
+        if existing_id is None:
+            # O índice é único entre todas as contas: o id é de um turno
+            # de outra pessoa, e devolver 202 fingiria que é deste.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error": {
+                        "code": "turn_id_in_use",
+                        "message": "Não consegui enviar. Tente de novo.",
+                    }
+                },
+            ) from None
         return TurnAccepted(
             turn_id=turn_id,
-            message_id=existing_id or message_id,
+            message_id=existing_id,
             stream_url=f"/api/v1/turns/{turn_id}/stream",
         )
 
@@ -896,10 +912,44 @@ async def send_message(
 turns = APIRouter(prefix="/turns", tags=["turns"])
 
 
+def _turno_desconhecido() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={
+            "error": {"code": "turn_not_found", "message": "Turno não encontrado."}
+        },
+    )
+
+
+async def _exigir_turno_do_usuario(db, user, turn_id: UUID) -> None:
+    """404 se o turno não existe ou é de outra pessoa.
+
+    O stream vive no Redis, fora do RLS: sem isto, quem tivesse o id lia
+    a resposta de outra conta enquanto ela era escrita, e a cancelava.
+    `ai.turns` cobre os turnos anteriores a `client_turn_id` ser gravado
+    sempre.
+    """
+    dono = await db.execute(
+        text(
+            """
+            SELECT 1 FROM core.messages
+            WHERE client_turn_id = :tid AND user_id = :uid
+            UNION ALL
+            SELECT 1 FROM ai.turns WHERE id = :tid AND user_id = :uid
+            LIMIT 1
+            """
+        ),
+        {"tid": turn_id, "uid": user.id},
+    )
+    if dono.first() is None:
+        raise _turno_desconhecido()
+
+
 @turns.get("/{turn_id}/stream")
 async def stream_turn(
     turn_id: UUID,
     user: CurrentUser,
+    db: DbSession,
     request: Request,
     last_event_id: Cursor | None = Query(default=None),
 ) -> EventSourceResponse:
@@ -909,6 +959,7 @@ async def stream_turn(
     assina e repassa. É o que permite reiniciar o worker sem derrubar
     conexão de usuário (§2.3.1).
     """
+    await _exigir_turno_do_usuario(db, user, turn_id)
     redis = get_redis()
     key = turn_stream_key(str(turn_id))
 
@@ -966,12 +1017,7 @@ async def get_turn(turn_id: UUID, user: CurrentUser, db: DbSession) -> dict:
     ).first()
 
     if row is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "error": {"code": "turn_not_found", "message": "Turno não encontrado."}
-            },
-        )
+        raise _turno_desconhecido()
 
     event_count = await get_redis().xlen(turn_stream_key(str(turn_id)))
     return {
@@ -987,12 +1033,13 @@ async def get_turn(turn_id: UUID, user: CurrentUser, db: DbSession) -> dict:
 
 
 @turns.post("/{turn_id}/cancel", status_code=202)
-async def cancel_turn(turn_id: UUID, user: CurrentUser) -> dict:
+async def cancel_turn(turn_id: UUID, user: CurrentUser, db: DbSession) -> dict:
     """Cancelamento explícito.
 
     Fechar a aba NÃO cancela (§7.1): os tokens já foram pagos quando a
     chamada saiu, então jogar o resultado fora seria desperdício.
     """
+    await _exigir_turno_do_usuario(db, user, turn_id)
     settings = get_settings()
     redis = get_redis()
     await redis.setex(

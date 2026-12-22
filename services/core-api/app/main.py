@@ -114,8 +114,10 @@ v1.include_router(privacy.router)
 v1.include_router(conversations.router)
 v1.include_router(conversations.turns)
 # Mantido do M0 para o smoke test continuar valendo como diagnóstico de
-# plumbing, independente de auth.
-v1.include_router(echo.router)
+# plumbing, independente de auth. Só fora de produção: sem auth, qualquer
+# um encheria a fila de jobs e seguraria conexões.
+if _EXPOR_DOCS:
+    v1.include_router(echo.router)
 app.include_router(v1)
 
 # Rotas internas: fora de /api/v1 e fora do ingress (secao 7.3).

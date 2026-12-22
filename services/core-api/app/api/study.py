@@ -24,6 +24,7 @@ from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Id, Instante, JsonPequeno, MapaPequeno
 from app.domain.planner import Topic, build_study_plan, describe_shortfall
 from app.services.calendar_access import MAX_WINDOW, load_policy, read_busy
+from app.services.plan_store import load_plan
 from app.services.study_store import (
     learned_preferences,
     link_sessions_to_events,
@@ -309,6 +310,19 @@ async def create_subject(
     rastro; materializar cria compromisso de acompanhamento. Misturar
     os dois faria toda simulação sujar o painel de estudo.
     """
+    if body.plan_id is not None and await load_plan(db, user.id, body.plan_id) is None:
+        # A chave estrangeira não protege: o Postgres a confere por fora
+        # do RLS, e o assunto ficava ligado ao plano de outra pessoa.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "plan_not_found",
+                    "message": "Plano não encontrado.",
+                }
+            },
+        )
+
     built = await _build_plan(
         db,
         user.id,

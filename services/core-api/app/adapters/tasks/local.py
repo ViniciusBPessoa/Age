@@ -232,17 +232,7 @@ class LocalTasks(TaskProvider):
                 "caracteres"
             )
 
-        owns = (
-            await self._db.execute(
-                text(
-                    "SELECT 1 FROM core.local_task_lists "
-                    "WHERE id = CAST(:lid AS uuid) AND user_id = :uid"
-                ),
-                {"lid": list_id, "uid": str(self._user_id)},
-            )
-        ).scalar_one_or_none()
-        if owns is None:
-            raise TaskListNotFound(f"lista {list_id} não existe")
+        await self._exige_lista(list_id)
 
         # Nova tarefa entra no fim da lista. Entrar no começo
         # reordenaria o que o usuário já organizou, sem ele pedir.
@@ -292,11 +282,28 @@ class LocalTasks(TaskProvider):
         assert row is not None
         return self._to_task(row)
 
+    async def _exige_lista(self, list_id: str) -> None:
+        """A lista é desta conta?
+
+        A chave estrangeira não responde isso: o Postgres a confere por
+        fora do RLS, e aceitaria a lista de outra pessoa.
+        """
+        dona = await self._db.execute(
+            text(
+                "SELECT 1 FROM core.local_task_lists "
+                "WHERE id = CAST(:lid AS uuid) AND user_id = :uid"
+            ),
+            {"lid": list_id, "uid": str(self._user_id)},
+        )
+        if dona.scalar_one_or_none() is None:
+            raise TaskListNotFound(f"lista {list_id} não existe")
+
     async def update_task(
         self, task: Task, expected_etag: str | None = None
     ) -> Task:
         if task.id is None:
             raise TaskNotFound("update exige id")
+        await self._exige_lista(task.list_id)
 
         expected_version = _parse_etag(expected_etag)
 

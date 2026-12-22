@@ -126,3 +126,21 @@ async def test_streams_abertos_por_conta_tem_teto() -> None:
     with pytest.raises(BaseException):  # noqa: B017, PT011
         await abertos[0]({"type": "http"}, receber, cai)
     turnos.StreamContado(vazio(), user_id=dono, limite=3)
+
+
+async def test_clique_duplo_ao_mesmo_tempo_vira_uma_mensagem(fila_parada) -> None:
+    """Os dois passam da primeira guarda e o índice único decide.
+
+    O perdedor respondia 500: o `rollback()` encerrava a transação da
+    sessão, que é quem carrega o usuário do RLS.
+    """
+    async with _cliente() as c:
+        a = await _conta(c)
+        url = f"/api/v1/conversations/{await _conversa(c, a)}/messages"
+        corpo = {"content": "m", "client_turn_id": str(uuid.uuid4())}
+        rs = await asyncio.gather(
+            *(c.post(url, json=corpo, headers=a) for _ in range(6))
+        )
+        assert {r.status_code for r in rs} == {202}
+        assert len({r.json()["message_id"] for r in rs}) == 1
+        assert len((await c.get(url, headers=a)).json()["items"]) == 1
