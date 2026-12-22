@@ -436,7 +436,7 @@ export function PlanReview({
       </div>
 
       {confirmado ? (
-        <div className="sticky bottom-0 z-10 mt-4 bg-canvas py-3">
+        <div className="sticky bottom-0 z-10 mt-4 shadow-[0_1.5rem_0_rgb(var(--canvas))] bg-canvas py-3">
           {confirmado.aviso}
         </div>
       ) : (
@@ -516,7 +516,7 @@ export function PlanReview({
 
           {/* Grudado no fim da área que rola: numa proposta longa, no
               celular, aprovar não pode exigir descer até o fim. */}
-          <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 bg-canvas py-3">
+          <div className="sticky bottom-0 z-10 mt-4 shadow-[0_1.5rem_0_rgb(var(--canvas))] flex flex-wrap items-center gap-x-1 gap-y-1 bg-canvas py-3">
             <Button
               variant="aprovar"
               className="mr-1 min-w-[11rem] max-sm:h-12 max-sm:flex-1"

@@ -84,7 +84,7 @@ export function CriacaoRapida({
           }}
           placeholder="Adicionar título"
           autoComplete="off"
-          className="border-0 border-b border-line-strong bg-transparent px-0 text-lg font-semibold focus:border-brand"
+          className="border-0 border-b border-line-strong bg-transparent rounded-none px-0 font-voz text-xl focus:border-ink focus:ring-0"
         />
       </div>
       <p className="flex items-center gap-2 text-sm text-ink-2 first-letter:uppercase">

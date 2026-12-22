@@ -15,8 +15,8 @@ import { TZDate } from "@date-fns/tz";
 
 import { SeletorDeCor, SeletorDeFlex } from "@/components/calendar/seletores";
 import {
-  Badge,
   Button,
+  Estado,
   IconClock,
   IconEdit,
   IconPin,
@@ -56,21 +56,9 @@ export function DetalhesDoEvento({
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3 pr-9">
-        <span
-          aria-hidden
-          className="mt-1.5 h-3.5 w-3.5 shrink-0 rounded"
-          style={{
-            background: evento.color
-              ? `rgb(var(--ev-${evento.color}))`
-              : evento.flexibility === "fixed"
-                ? "rgb(var(--fixed))"
-                : evento.flexibility === "semi_flexible"
-                  ? "rgb(var(--warn))"
-                  : "rgb(var(--flexible))",
-          }}
-        />
+        <Estado tipo={evento.flexibility} className="mt-1.5" />
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">
+          <h2 className="text-xl leading-snug [overflow-wrap:anywhere]">
             {evento.title}
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
@@ -84,33 +72,27 @@ export function DetalhesDoEvento({
             </p>
           ) : null}
           {evento.created_by_age ? (
-            <div className="mt-2">
-              <Badge tone="brand">
-                <IconAge className="h-2.5 w-2.5" />
-                criado pelo Age
-              </Badge>
-            </div>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+              <IconAge className="h-3.5 w-3.5" />
+              criado pelo Age
+            </p>
           ) : null}
         </div>
       </div>
 
       {evento.description ? (
-        <p className="whitespace-pre-wrap rounded-xl bg-surface-2 px-3 py-2.5 text-sm leading-relaxed text-ink-2">
+        <p className="whitespace-pre-wrap rounded-xl bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink-2">
           {evento.description}
         </p>
       ) : null}
 
       <div className="space-y-1.5">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-muted">
-          O Age pode mover?
-        </p>
+        <p className="text-sm font-semibold">O Age pode mover?</p>
         <SeletorDeFlex valor={evento.flexibility} onChange={onFlex} />
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-muted">
-          Cor
-        </p>
+        <p className="text-sm font-semibold">Cor</p>
         <SeletorDeCor valor={evento.color ?? null} onChange={onCor} />
       </div>
 

@@ -1,5 +1,5 @@
 /**
- * O mês em miniatura da barra lateral, como no Google Agenda.
+ * O mês em miniatura, para pular de dia.
  *
  * Serve para pular para qualquer dia sem clicar "próximo" cinco vezes, e
  * mostra com um ponto os dias que já têm alguma coisa: dá para ver a
@@ -75,7 +75,7 @@ export function MiniMes({
   return (
     <div className="select-none">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="pl-1 text-sm font-semibold first-letter:uppercase">
+        <span className="font-voz text-lg first-letter:uppercase">
           {format(mes, "MMMM yyyy", { locale: ptBR })}
         </span>
         <div className="flex">
@@ -97,10 +97,7 @@ export function MiniMes({
           </Button>
         </div>
       </div>
-      <div
-        className="grid grid-cols-7 text-center text-2xs font-semibold text-faint"
-        aria-hidden
-      >
+      <div className="grid grid-cols-7 text-center text-2xs text-muted" aria-hidden>
         {SEMANA.map((d, i) => (
           <span key={i} className="py-1">
             {d}
@@ -126,22 +123,21 @@ export function MiniMes({
               aria-current={ehHoje ? "date" : undefined}
               aria-pressed={ehSelecionado}
               className={cx(
-                "relative mx-auto grid h-8 w-8 place-items-center rounded-full text-xs tabular-nums transition-colors",
-                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
-                ehHoje
-                  ? "bg-brand font-bold text-brand-ink"
-                  : ehSelecionado
-                    ? "bg-brand-soft font-semibold text-brand"
-                    : foraDoMes
-                      ? "text-faint hover:bg-surface-2"
-                      : "text-ink-2 hover:bg-surface-2",
+                "tnum relative grid h-9 w-full place-items-center rounded-md text-sm transition-colors xl:h-8",
+                ehSelecionado
+                  ? "bg-surface font-semibold text-ink"
+                  : foraDoMes
+                    ? "text-faint hover:bg-surface-2"
+                    : "text-ink-2 hover:bg-surface-2",
+                ehHoje &&
+                  "font-semibold text-ink underline decoration-2 underline-offset-4",
               )}
             >
               {format(d, "d")}
               {diasComEvento.has(chave) && !ehHoje ? (
                 <span
                   aria-hidden
-                  className="absolute bottom-1 h-1 w-1 rounded-full bg-brand"
+                  className="absolute bottom-1 h-[3px] w-[3px] rounded-[1px] bg-muted"
                 />
               ) : null}
             </button>

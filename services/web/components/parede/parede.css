@@ -30,7 +30,9 @@
   color: rgb(var(--ink));
 }
 .parede-dias [data-hoje] b {
-  box-shadow: 0 2px 0 rgb(var(--ink));
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 .parede-horas {
   position: relative;

@@ -9,7 +9,7 @@
 
 "use client";
 
-import { Estado, IconCheck, Segmented, cx } from "@/components/ui";
+import { IconCheck, IconLock, Segmented, cx } from "@/components/ui";
 import { CORES_DE_EVENTO, nomeDaCor } from "@/lib/cores-de-evento";
 import type { EventColor, Flexibility } from "@/lib/types";
 
@@ -37,9 +37,9 @@ export function SeletorDeCor({
         title="Cor do tipo"
         onClick={() => onChange(null)}
         className={cx(
-          "grid h-7 w-7 place-items-center rounded-full border border-dashed border-line-strong text-muted transition-transform",
-          "hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-          valor === null && "ring-2 ring-ink ring-offset-2 ring-offset-surface",
+          "grid h-8 w-8 place-items-center rounded-full border border-dashed border-line-strong text-muted",
+          "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+          valor === null && "ring-2 ring-ink ring-offset-2 ring-offset-canvas",
         )}
       >
         {valor === null ? <IconCheck className="h-3.5 w-3.5" /> : null}
@@ -55,14 +55,12 @@ export function SeletorDeCor({
           onClick={() => onChange(cor.valor)}
           style={{ background: `rgb(var(--ev-${cor.valor}))` }}
           className={cx(
-            "grid h-7 w-7 place-items-center rounded-full text-white transition-transform",
-            "hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-            valor === cor.valor && "ring-2 ring-ink ring-offset-2 ring-offset-surface",
+            "grid h-8 w-8 place-items-center rounded-full text-surface",
+            "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+            valor === cor.valor && "ring-2 ring-ink ring-offset-2 ring-offset-canvas",
           )}
         >
-          {valor === cor.valor ? (
-            <IconCheck className="h-3.5 w-3.5 drop-shadow-[0_1px_1px_rgb(0_0_0/0.5)]" />
-          ) : null}
+          {valor === cor.valor ? <IconCheck className="h-3.5 w-3.5" /> : null}
         </button>
       ))}
     </div>
@@ -94,7 +92,7 @@ export function SeletorDeFlex({
       onChange={onChange}
       itens={FLEX.map((f) => ({
         ...f,
-        icone: <Estado tipo={f.valor} className="h-3.5 w-4" />,
+        icone: f.valor === "fixed" ? <IconLock className="h-3.5 w-3.5" /> : null,
       }))}
     />
   );

@@ -38,9 +38,9 @@ export function Aviso({
       role="status"
       aria-live="polite"
       className={cx(
-        "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 md:bottom-6",
+        "fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 md:bottom-6",
         "max-w-[calc(100vw-2rem)] rounded-xl px-4 py-3 text-sm shadow-float animate-fade-in",
-        aviso.tom === "erro" ? "bg-danger text-white" : "bg-ink text-canvas",
+        aviso.tom === "erro" ? "bg-danger text-surface" : "bg-ink text-canvas",
       )}
     >
       <span className="min-w-0">{aviso.texto}</span>
@@ -51,7 +51,7 @@ export function Aviso({
             void aviso.desfazer?.();
             onSumir();
           }}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 font-semibold underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
+          className="-my-2 flex min-h-[2.5rem] shrink-0 items-center gap-1.5 px-1 font-semibold underline underline-offset-4 focus-visible:outline-current"
         >
           <IconUndo className="h-3.5 w-3.5" />
           Desfazer

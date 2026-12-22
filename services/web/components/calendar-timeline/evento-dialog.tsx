@@ -183,7 +183,7 @@ export function EventoDialog({
               variant="ghost"
               loading={apagar.isPending}
               onClick={() => apagar.mutate()}
-              className="mr-auto text-warn"
+              className="mr-auto text-danger"
             >
               Apagar
             </Button>

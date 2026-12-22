@@ -104,7 +104,10 @@ export function Balao({
   return (
     <>
       {celular ? (
-        <div aria-hidden className="fixed inset-0 z-40 bg-black/40 animate-fade-in" />
+        <div
+          aria-hidden
+          className="fixed inset-0 z-40 bg-[rgb(9_15_13/0.55)] animate-fade-in"
+        />
       ) : null}
       <div
         ref={ref}
@@ -121,16 +124,16 @@ export function Balao({
               }
         }
         className={cx(
-          "z-50 border border-line-strong bg-surface text-ink shadow-float",
+          "z-50 bg-canvas text-ink shadow-float",
           celular
             ? "fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 animate-fade-in"
-            : "fixed max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl p-4 animate-scale-in",
+            : "fixed max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl p-5 animate-scale-in",
         )}
       >
         {celular ? (
           <div
             aria-hidden
-            className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong"
+            className="mx-auto mb-3 h-1 w-10 rounded-[2px] bg-line-strong"
           />
         ) : null}
         <button
@@ -138,7 +141,7 @@ export function Balao({
           data-fechar
           onClick={onFechar}
           aria-label="Fechar"
-          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+          className="absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
         >
           <IconX className="h-4 w-4" />
         </button>

@@ -16,6 +16,8 @@
  *   e no Notion Calendar. `?` mostra a lista.
  * - No celular: abre no dia, o botão de criar flutua ao alcance do
  *   polegar (Samsung One UI), e os balões viram folha de baixo.
+ * - Abaixo de 1280px, "Sem horário" e a legenda abrem numa gaveta, com
+ *   um botão para reservar: arrastar não existe no toque nem no teclado.
  *
  * O que já existia e continua: propostas hachuradas na grade, painel
  * para aprovar, remarcar e descartar, e o cadeado de três estados (§5.6).
@@ -47,20 +49,23 @@ import { EventoDialog } from "@/components/calendar-timeline/evento-dialog";
 import { Aviso, type AvisoAgenda } from "@/components/calendar/aviso";
 import { Balao } from "@/components/calendar/balao";
 import {
-  BarraLateral,
+  FerramentasDaAgenda,
   type TarefaArrastada,
-} from "@/components/calendar/barra-lateral";
+} from "@/components/calendar/ferramentas";
+import { ReserveTimeDialog } from "@/components/tasks/reserve-time-dialog";
 import { CriacaoRapida } from "@/components/calendar/criacao-rapida";
 import { DetalhesDoEvento } from "@/components/calendar/detalhes-do-evento";
-import { PlanReview } from "@/components/plan-review/plan-review";
+import { PlanReviewNaAgenda } from "@/components/plan-review/plan-review";
 import {
   Alerta,
-  Badge,
+  AtalhoDeAjustes,
   Button,
   Dialog,
+  Gaveta,
   IconChevronLeft,
   IconChevronRight,
   IconPlus,
+  Input,
   LoadError,
   Segmented,
 } from "@/components/ui";
@@ -69,7 +74,14 @@ import { ATALHOS_DA_AGENDA, useAtalhos } from "@/lib/atalhos";
 import { range } from "@/lib/format";
 import { mensagemDeFalha } from "@/lib/resultado-do-apply";
 import { guardarUltimaVista, lerUltimaVista } from "@/lib/ultimo-lugar";
-import type { AgeEvent, ApplyResult, EventColor, Flexibility, Plan } from "@/lib/types";
+import type {
+  AgeEvent,
+  ApplyResult,
+  EventColor,
+  Flexibility,
+  Plan,
+  Task,
+} from "@/lib/types";
 
 const VIEWS: {
   valor: TimelineView;
@@ -207,6 +219,16 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
   const [arrastando, setArrastando] = useState<TarefaArrastada | null>(null);
   const [aviso, setAviso] = useState<AvisoAgenda | null>(null);
   const [ajuda, setAjuda] = useState(false);
+  // Abaixo de 1280px a coluna de ferramentas vira gaveta.
+  const [ferramentas, setFerramentas] = useState(false);
+  const [reservando, setReservando] = useState<Task | null>(null);
+  /** Os eventos que a última aprovação criou, para a passagem de cor. */
+  const [recem, setRecem] = useState<Set<string>>();
+  useEffect(() => {
+    if (!recem) return;
+    const t = setTimeout(() => setRecem(undefined), 2500);
+    return () => clearTimeout(t);
+  }, [recem]);
 
   const [gerenciando, setGerenciando] = useState(false);
   const [remarcando, setRemarcando] = useState<Proposal | null>(null);
@@ -424,6 +446,10 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
   async function aplicar(plano: Plan, itemIds: string[], confirmBlocking: boolean) {
     setOcupado(true);
     setErroDescarte(null);
+    const chave = ["events", janela.start, janela.end];
+    const naTela = () =>
+      queryClient.getQueryData<{ events: AgeEvent[] }>(chave)?.events ?? [];
+    const antes = new Set(naTela().map((e) => e.id));
     try {
       const result = await api.post<ApplyResult>(`/plans/${plano.id}/apply`, {
         item_ids: itemIds,
@@ -439,6 +465,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
         setErroDescarte(falha);
       } else if (planosPendentes.length <= 1) {
         setGerenciando(false);
+        setRecem(new Set(naTela().flatMap((e) => (antes.has(e.id) ? [] : [e.id]))));
         avisar("Pronto, está na sua agenda.");
       }
     } catch (err) {
@@ -560,6 +587,8 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
     [novo, setView, shift],
   );
   const algoAberto =
+    ferramentas ||
+    reservando !== null ||
     selecionado !== null ||
     criandoRapido !== null ||
     criandoCompleto !== null ||
@@ -569,86 +598,113 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
   useAtalhos(atalhos, cursor !== null && !algoAberto);
 
   if (cursor === null) {
-    return <div className="flex h-dvh flex-col pb-16 md:pb-0" />;
+    return (
+      <div className="flex h-dvh flex-col px-4 pb-[4.5rem] pt-24 md:px-9 md:pb-5 lg:px-11">
+        <p role="status" className="sr-only">
+          Carregando sua agenda…
+        </p>
+        <div className="flex-1 rounded-2xl bg-wall" />
+      </div>
+    );
   }
 
+  const conteudoDasFerramentas = (
+    <FerramentasDaAgenda
+      cursor={cursor}
+      timezone={timezone}
+      onEscolherDia={(d) => {
+        setCursor(d);
+        setFerramentas(false);
+        if (view === "month") setView("day");
+      }}
+      onArrastarTarefa={setArrastando}
+      onReservar={(t) => {
+        setFerramentas(false);
+        setReservando(t);
+      }}
+      onAjuda={() => {
+        setFerramentas(false);
+        setAjuda(true);
+      }}
+    />
+  );
+
   return (
-    <div className="flex h-dvh flex-col pb-16 md:pb-0">
-      <header className="sticky bg-canvas top-0 z-20 border-b border-line">
-        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-6">
-          <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-dvh flex-col pb-[calc(3.25rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-2.5 px-4 pb-3 pt-4 md:px-9 md:pb-4 md:pt-7 lg:px-11">
+        <h1 className="min-w-0 flex-1 truncate text-2xl first-letter:uppercase md:text-3xl">
+          {periodLabel}
+        </h1>
+        {events.isLoading ? (
+          <p role="status" className="text-sm text-muted">
+            Carregando…
+          </p>
+        ) : null}
+        <AtalhoDeAjustes className="-mr-2" />
+
+        <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto">
+          <div className="flex items-center">
             <Button size="sm" variant="secondary" onClick={() => setCursor(new Date())}>
               Hoje
             </Button>
-            <div className="flex items-center">
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => shift(-1)}
-                aria-label="Período anterior"
-              >
-                <IconChevronLeft />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => shift(1)}
-                aria-label="Próximo período"
-              >
-                <IconChevronRight />
-              </Button>
-            </div>
-            <h1 className="flex min-w-0 items-center gap-2 text-lg font-semibold sm:text-xl">
-              <span className="inline-block truncate first-letter:uppercase">
-                {periodLabel}
-              </span>
-              {proposals.length > 0 ? (
-                <button
-                  onClick={() => setGerenciando(true)}
-                  className="rounded-full transition-opacity hover:opacity-80"
-                  aria-label={`Gerenciar ${proposals.length} propostas`}
-                >
-                  <Badge tone="proposed">
-                    <span className="whitespace-nowrap">
-                      {proposals.length} proposto
-                      {proposals.length === 1 ? "" : "s"}
-                    </span>
-                  </Badge>
-                </button>
-              ) : null}
-            </h1>
-          </div>
-
-          <div className="ml-auto flex items-center gap-2">
-            <Segmented rotulo="Visão" itens={VIEWS} valor={view} onChange={setView} />
             <Button
-              size="sm"
-              variant="primary"
-              className="hidden sm:inline-flex lg:hidden"
-              onClick={novo}
-              aria-keyshortcuts="N"
+              size="icon"
+              variant="quiet"
+              onClick={() => shift(-1)}
+              aria-label="Período anterior"
             >
-              <IconPlus className="h-3.5 w-3.5" />
-              novo
+              <IconChevronLeft />
+            </Button>
+            <Button
+              size="icon"
+              variant="quiet"
+              onClick={() => shift(1)}
+              aria-label="Próximo período"
+              className="-ml-1.5"
+            >
+              <IconChevronRight />
             </Button>
           </div>
+          <Segmented
+            rotulo="Visão"
+            itens={VIEWS}
+            valor={view}
+            onChange={setView}
+            className="max-sm:ml-auto [&>button]:px-2 sm:[&>button]:px-3"
+          />
+          {proposals.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setGerenciando(true)}
+              className="age-luz h-9 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors hover:bg-proposed/85"
+              aria-label={`Gerenciar ${proposals.length} propostas`}
+            >
+              {proposals.length} proposto{proposals.length === 1 ? "" : "s"}
+            </button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="xl:hidden"
+            onClick={() => setFerramentas(true)}
+          >
+            Sem horário
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            className="ml-auto hidden sm:inline-flex"
+            onClick={novo}
+            aria-keyshortcuts="N"
+          >
+            <IconPlus />
+            Novo compromisso
+          </Button>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <BarraLateral
-          cursor={cursor}
-          timezone={timezone}
-          onEscolherDia={(d) => {
-            setCursor(d);
-            if (view === "month") setView("day");
-          }}
-          onNovo={novo}
-          onArrastarTarefa={setArrastando}
-          onAjuda={() => setAjuda(true)}
-        />
-
-        <div className="min-h-0 min-w-0 flex-1 px-2 py-2 md:px-4 md:py-3">
+        <div className="min-h-0 min-w-0 flex-1 px-2 pb-2 md:pb-5 md:pl-6 md:pr-9 lg:pl-7 lg:pr-11 xl:pr-0">
           {events.isError ? (
             <LoadError
               message="Não consegui carregar sua agenda."
@@ -659,6 +715,8 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
               events={events.data?.events ?? []}
               proposals={proposals}
               timezone={timezone}
+              carregando={events.isLoading}
+              recem={recem}
               view={view}
               date={cursor}
               onView={setView}
@@ -687,6 +745,22 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
             />
           )}
         </div>
+        <aside
+          aria-label="Ferramentas da agenda"
+          className="hidden w-[17rem] shrink-0 overflow-y-auto pb-5 pl-7 pr-8 xl:block"
+        >
+          {ferramentas ? null : conteudoDasFerramentas}
+        </aside>
+        <Gaveta
+          aberta={ferramentas}
+          onFechar={() => setFerramentas(false)}
+          rotulo="Ferramentas da agenda"
+          lado="baixo"
+        >
+          <div className="mx-auto max-w-md px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
+            {conteudoDasFerramentas}
+          </div>
+        </Gaveta>
       </div>
 
       {/* Botão flutuante no celular, ao alcance do polegar (One UI). */}
@@ -694,7 +768,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
         type="button"
         onClick={novo}
         aria-label="Novo compromisso"
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 grid h-14 w-14 place-items-center rounded-2xl bg-brand text-brand-ink shadow-float transition-transform active:scale-95 sm:hidden"
+        className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 grid h-14 w-14 place-items-center rounded-xl bg-brand text-brand-ink shadow-raised transition-transform active:scale-95 sm:hidden"
       >
         <IconPlus className="h-6 w-6" />
       </button>
@@ -805,15 +879,15 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
             POR PLANO, e juntar itens de planos diferentes mentiria sobre
             atomicidade (§5.8). */}
         {planosPendentes.length > 0 ? (
-          <div className="mb-4 space-y-3">
+          <div className="mb-8 space-y-10">
             {planosPendentes.length > 1 ? (
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {planosPendentes.length} propostas separadas. Cada uma é aprovada por
                 conta.
               </p>
             ) : null}
             {planosPendentes.map((plano) => (
-              <PlanReview
+              <PlanReviewNaAgenda
                 key={plano.id}
                 plan={plano}
                 timezone={timezone}
@@ -831,19 +905,21 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
           <p className="text-sm text-muted">Nenhuma proposta pendente.</p>
         ) : (
           <>
-            <p className="mb-2 text-xs text-muted">
+            <p className="mb-2 max-w-[38rem] border-t border-line pt-5 text-sm leading-relaxed text-muted">
               Precisa remarcar ou tirar alguma antes de aprovar? Também dá para arrastar
               o bloco hachurado na agenda.
             </p>
-            <ul className="max-h-60 space-y-1.5 overflow-y-auto">
+            <ul className="max-w-[38rem]">
               {proposals.map((proposta) => (
                 <li
                   key={proposta.id}
-                  className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2"
+                  className="flex flex-wrap items-center gap-x-1 py-1.5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-ink">{proposta.title}</p>
-                    <p className="text-2xs text-muted">
+                  <div className="min-w-[11rem] flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {proposta.title}
+                    </p>
+                    <p className="tnum text-sm text-muted">
                       {range(proposta.start, proposta.end, timezone)}
                     </p>
                   </div>
@@ -898,17 +974,30 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
           </>
         }
       >
-        <label htmlFor="novo-inicio" className="mb-1.5 block text-xs text-muted">
+        <label htmlFor="novo-inicio" className="mb-1.5 block text-sm font-semibold">
           Novo início (a duração não muda)
         </label>
-        <input
+        <Input
           id="novo-inicio"
           type="datetime-local"
           value={novoInicio}
           onChange={(e) => setNovoInicio(e.target.value)}
-          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink"
         />
       </Dialog>
+
+      {reservando ? (
+        <ReserveTimeDialog
+          task={reservando}
+          timezone={timezone}
+          onClose={() => setReservando(null)}
+          onDone={() => {
+            setReservando(null);
+            void recarregarPropostas();
+            void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+            setGerenciando(true);
+          }}
+        />
+      ) : null}
 
       <Dialog
         open={ajuda}
@@ -920,7 +1009,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
           {ATALHOS_DA_AGENDA.map((a) => (
             <div key={a.teclas} className="contents">
               <dt>
-                <kbd className="rounded-md border border-line-strong bg-surface-2 px-2 py-0.5 font-mono text-xs">
+                <kbd className="rounded-md bg-surface px-2 py-0.5 font-mono text-xs ring-1 ring-inset ring-line-strong">
                   {a.teclas}
                 </kbd>
               </dt>
@@ -928,7 +1017,7 @@ export function CalendarScreen({ timezone }: { timezone: string }) {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-xs leading-relaxed text-muted">
+        <p className="mt-4 text-sm leading-relaxed text-muted">
           Com o mouse: clique num horário vazio para marcar, arraste um bloco para mudar
           o horário, puxe a borda de baixo para mudar a duração, e arraste uma tarefa da
           barra lateral para reservar tempo para ela.
