@@ -13,6 +13,19 @@ from app.services import auth as servico
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+async def _conexoes_deste_teste():
+    """O pool é global e cada teste roda no seu laço de eventos."""
+    from app.core.db import dispose_engine
+    from app.core.redis import close_redis
+
+    await dispose_engine()
+    await close_redis()
+    yield
+    await dispose_engine()
+    await close_redis()
+
+
 def _cliente() -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://core.teste"
