@@ -53,7 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.crypto import SecretBox, llm_context
+from app.crypto import cofre, llm_context
 
 log = logging.getLogger("ai-worker.credential")
 
@@ -171,7 +171,7 @@ async def resolve(
     if cred is not None:
         provider_key, blob, default_model = cred[:3]
         return ResolvedCredential(
-            api_key=SecretBox(settings.master_key).decrypt(
+            api_key=cofre().decrypt(
                 bytes(blob), llm_context(user_id)
             ),
             provider_key=provider_key,

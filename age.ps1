@@ -167,6 +167,7 @@ switch ($Command.ToLower()) {
             @("fmt", "formata o código"),
             @("gen-types", "OpenAPI -> tipos TypeScript"),
             @("backup", "pg_dump cifrado em backups\"),
+            @("rotate-key", "troca a MASTER_KEY (antes, leia COMO-RODAR.md)"),
             @("restore", 'restaura: .\age.ps1 restore <arquivo> [banco]'),
             @("shell-db", "abre psql"),
             @("shell-redis", "abre redis-cli"),
@@ -317,6 +318,28 @@ switch ($Command.ToLower()) {
         Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "migrate-core")
         Write-Host "→ migrando schema ai"
         Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "migrate-ai")
+    }
+
+    "rotate-key" {
+        # Regrava todo segredo na MASTER_KEY nova. Backup antes, sempre:
+        # é a única operação do Age que reescreve conversa e chave de API.
+        Assert-Env
+        if (-not (Get-EnvValue "MASTER_KEY_PREVIOUS" "")) {
+            Write-Host "No .env, ponha a chave antiga em MASTER_KEY_PREVIOUS e a nova em MASTER_KEY." -ForegroundColor Red
+            Write-Host "Depois suba o Age de novo (.\age.ps1 up, ou prod) e repita este comando." -ForegroundColor Red
+            exit 1
+        }
+        $soConferir = $Rest -contains "conferir"
+        if (-not $soConferir) {
+            if ($Prod) { & $PSCommandPath backup -Prod } else { & $PSCommandPath backup }
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "O backup falhou; nada foi regravado." -ForegroundColor Red
+                exit 1
+            }
+        }
+        $job = @("run", "--rm", "-T", "migrate-core", "python", "-m", "app.jobs.rotaciona_chave")
+        if ($soConferir) { $job += "--conferir" }
+        Invoke-Compose -ComposeArgs $job
     }
 
     "migration" {

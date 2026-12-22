@@ -108,13 +108,10 @@ def decifra_fake(monkeypatch: pytest.MonkeyPatch):
     """
 
     class FakeBox:
-        def __init__(self, _key) -> None:
-            pass
-
         def decrypt(self, blob, _ctx) -> str:
             return "chave-decifrada-do-usuario"
 
-    monkeypatch.setattr(cr, "SecretBox", FakeBox)
+    monkeypatch.setattr(cr, "cofre", FakeBox)
 
 
 # ---------------------------------------------------------------

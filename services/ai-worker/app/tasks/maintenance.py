@@ -14,7 +14,7 @@ from app import tracing
 from app.adapters.llm.registry import build_llm
 from app.config import get_settings
 from app.credential_resolver import provedores_proibidos
-from app.crypto import ILEGIVEL, SecretBox, decifrar_texto, llm_context
+from app.crypto import ILEGIVEL, cofre, decifrar_texto, llm_context
 from app.db import user_session
 from app.ports.llm import LLMError, Message
 from app.prompts import build_title_prompt
@@ -119,7 +119,7 @@ async def title_conversation(ctx: dict, payload: dict) -> dict:
         try:
             escolhida = (
                 provider_key,
-                SecretBox(settings.master_key).decrypt(
+                cofre().decrypt(
                     bytes(blob), llm_context(user_id)
                 ),
                 model,

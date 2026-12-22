@@ -28,6 +28,7 @@ __all__ = [
     "cifrar_bytes",
     "cifrar_json",
     "cifrar_texto",
+    "cofre",
     "conversa_context",
     "decifrar_bytes",
     "decifrar_json",
@@ -38,12 +39,18 @@ __all__ = [
 
 
 @lru_cache(maxsize=4)
-def _box(master_key: str) -> SecretBox:
-    return SecretBox(master_key)
+def _box(master_key: str, anterior: str) -> SecretBox:
+    return SecretBox(master_key, anterior)
+
+
+def cofre() -> SecretBox:
+    """O cofre com a chave atual e, durante uma troca, a anterior."""
+    s = get_settings()
+    return _box(s.master_key, s.master_key_previous)
 
 
 def _cofre() -> SecretBox:
-    return _box(get_settings().master_key)
+    return cofre()
 
 
 _conversas = CofreDeConversas(lambda: _cofre(), logging.getLogger("ai-worker.crypto"))

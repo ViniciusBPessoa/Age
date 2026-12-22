@@ -19,7 +19,9 @@ ARQUITETURA.md §4.3. Duas decisões que importam:
    Sem isso, todos os segredos compartilhariam a mesma chave derivada.
 
 Perder a `MASTER_KEY` significa perder todos os segredos. Não há
-recuperação, e isso é dito ao usuário no onboarding.
+recuperação, e isso é dito ao usuário no onboarding. Trocá-la é outra
+coisa: `SecretBox` lê com a atual e a anterior, e
+`core-api/app/jobs/rotaciona_chave.py` regrava tudo na atual.
 """
 
 from __future__ import annotations
@@ -31,34 +33,60 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 _SALT_LEN = 16
 _NONCE_LEN = 12
+_ID_LEN = 8
 _KEY_LEN = 32  # AES-256
-_VERSION = b"\x01"  # permite rotacionar o esquema sem ambiguidade
+
+# O primeiro byte diz o formato.
+#
+#   v1: versão ‖ salt ‖ nonce ‖ ciphertext+tag
+#   v2: versão ‖ id da chave ‖ salt ‖ nonce ‖ ciphertext+tag
+_V1 = b"\x01"
+_V2 = b"\x02"
 
 
 class DecryptionError(Exception):
     """Falha ao decifrar: chave errada, contexto errado ou dado corrompido."""
 
 
+def id_da_chave(master_key: str) -> bytes:
+    """Oito bytes que identificam a chave sem revelar nada dela."""
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=_ID_LEN,
+        salt=None,
+        info=b"age/cofre/id-da-chave/v1",
+    ).derive(master_key.encode("utf-8"))
+
+
 @dataclass(frozen=True)
 class SecretBox:
-    """Cifra e decifra segredos com uma chave mestra."""
+    """Cifra e decifra segredos com uma chave mestra.
+
+    `anterior` é a `MASTER_KEY` que está saindo. Com ela definida, o que
+    foi cifrado com a antiga continua legível e tudo que é gravado passa
+    a levar o id da chave (v2). Sem ela, grava v1, o formato de sempre:
+    quem nunca trocou de chave pode voltar para uma versão antiga do Age
+    e ler tudo.
+    """
 
     master_key: str
+    anterior: str = ""
 
-    def _derive(self, salt: bytes, context: str) -> bytes:
+    def _derive(self, master_key: str, salt: bytes, context: str) -> bytes:
         hkdf = HKDF(
             algorithm=hashes.SHA256(),
             length=_KEY_LEN,
             salt=salt,
             info=context.encode("utf-8"),
         )
-        return hkdf.derive(self.master_key.encode("utf-8"))
+        return hkdf.derive(master_key.encode("utf-8"))
 
     def encrypt(self, plaintext: str, context: str) -> bytes:
         return self.encrypt_bytes(plaintext.encode("utf-8"), context)
@@ -67,38 +95,75 @@ class SecretBox:
         return self.decrypt_bytes(data, context).decode("utf-8")
 
     def encrypt_bytes(self, plaintext: bytes, context: str) -> bytes:
-        """Formato: versão(1) ‖ salt(16) ‖ nonce(12) ‖ ciphertext+tag."""
+        cabecalho = self.prefixo_atual if self.anterior else _V1
+        return self._cifra(cabecalho, plaintext, context)
+
+    def _cifra(self, cabecalho: bytes, plaintext: bytes, context: str) -> bytes:
         salt = os.urandom(_SALT_LEN)
         nonce = os.urandom(_NONCE_LEN)
-        key = self._derive(salt, context)
-        blob = AESGCM(key).encrypt(
-            nonce,
-            plaintext,
-            context.encode("utf-8"),  # AAD: amarra o ciphertext ao contexto
-        )
-        return _VERSION + salt + nonce + blob
+        key = self._derive(self.master_key, salt, context)
+        # AAD: amarra o ciphertext ao contexto. O v2 inclui o cabeçalho,
+        # para o id da chave não poder ser trocado sem ninguém notar.
+        aad = context.encode("utf-8")
+        if cabecalho != _V1:
+            aad = cabecalho + aad
+        return cabecalho + salt + nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
 
     def decrypt_bytes(self, data: bytes, context: str) -> bytes:
-        if len(data) < 1 + _SALT_LEN + _NONCE_LEN:
-            raise DecryptionError("blob truncado")
-        if data[:1] != _VERSION:
-            raise DecryptionError(f"versão de cifra não suportada: {data[:1]!r}")
+        versao = data[:1]
+        aad = context.encode("utf-8")
+        if versao == _V1:
+            # O v1 não diz com qual chave foi cifrado: tenta as duas.
+            chaves = [k for k in (self.master_key, self.anterior) if k]
+            offset = 1
+        elif versao == _V2:
+            offset = 1 + _ID_LEN
+            quem = data[1:offset]
+            chaves = [
+                k
+                for k in (self.master_key, self.anterior)
+                if k and id_da_chave(k) == quem
+            ]
+            aad = data[:offset] + aad
+        else:
+            raise DecryptionError(f"versão de cifra não suportada: {versao!r}")
 
-        offset = 1
+        if len(data) < offset + _SALT_LEN + _NONCE_LEN:
+            raise DecryptionError("blob truncado")
         salt = data[offset : offset + _SALT_LEN]
         offset += _SALT_LEN
         nonce = data[offset : offset + _NONCE_LEN]
-        offset += _NONCE_LEN
-        blob = data[offset:]
+        blob = data[offset + _NONCE_LEN :]
 
-        key = self._derive(salt, context)
-        try:
-            plain = AESGCM(key).decrypt(nonce, blob, context.encode("utf-8"))
-        except Exception as exc:
-            # Mensagem deliberadamente vaga: distinguir "chave errada" de
-            # "contexto errado" daria informação a quem estiver sondando.
-            raise DecryptionError("não foi possível decifrar o segredo") from exc
-        return plain
+        for chave in chaves:
+            try:
+                return AESGCM(self._derive(chave, salt, context)).decrypt(
+                    nonce, blob, aad
+                )
+            except InvalidTag:
+                continue
+        # Mensagem deliberadamente vaga: distinguir "chave errada" de
+        # "contexto errado" daria informação a quem estiver sondando.
+        raise DecryptionError("não foi possível decifrar o segredo")
+
+    @property
+    def prefixo_atual(self) -> bytes:
+        """O começo de todo blob que já está na chave atual.
+
+        Só o v2 consegue afirmar isto; v1 sempre precisa ser refeito.
+        """
+        return _V2 + id_da_chave(self.master_key)
+
+    def recifrar(self, data: bytes, context: str) -> bytes:
+        """O mesmo conteúdo, na chave atual e com o id dela.
+
+        Confere antes de devolver: quem chama vai jogar o original fora.
+        """
+        claro = self.decrypt_bytes(data, context)
+        novo = self._cifra(self.prefixo_atual, claro, context)
+        if self.decrypt_bytes(novo, context) != claro:
+            raise DecryptionError("a recifra não confere com o original")
+        return novo
 
 
 def llm_context(user_id: object) -> str:

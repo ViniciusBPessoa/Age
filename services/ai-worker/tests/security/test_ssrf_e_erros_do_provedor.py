@@ -69,13 +69,11 @@ async def test_base_url_salvo_na_credencial_e_ignorado(monkeypatch) -> None:
             return R()
 
     class Box:
-        def __init__(self, _k) -> None: ...
-
         def decrypt(self, _b, _c) -> str:
             return "sk"
 
     monkeypatch.setattr(cr, "get_settings", _settings)
-    monkeypatch.setattr(cr, "SecretBox", Box)
+    monkeypatch.setattr(cr, "cofre", Box)
     cred = await cr.resolve(Db(), uuid4(), uuid4())
     assert cred.source == "user"
     assert cred.base_url is None

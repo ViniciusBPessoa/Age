@@ -178,6 +178,25 @@ confirmação).
   Um backup restaurado sem a `MASTER_KEY` certa mostra
   "[conteúdo ilegível]" no lugar de cada mensagem.
 
+### Trocar a MASTER_KEY
+
+Faça se desconfiar que ela vazou. Nada se perde, e o Age pode ficar no ar:
+
+1. No `.env`, copie a chave atual para `MASTER_KEY_PREVIOUS` e ponha uma
+   nova, de 32 caracteres ou mais, em `MASTER_KEY`.
+2. Suba de novo: `.\age.ps1 prod` (ou `up`). A partir daqui o Age lê com
+   as duas e grava com a nova.
+3. Rode `.\age.ps1 rotate-key -Prod` (sem `-Prod` se estiver no `up`). Ele
+   faz um backup, regrava tudo e mostra a contagem por tabela. Se for
+   interrompido, rode de novo: continua de onde parou.
+4. Quando ele disser "Tudo na chave atual", apague o valor de
+   `MASTER_KEY_PREVIOUS` e suba de novo.
+
+Para só contar, sem gravar: `.\age.ps1 rotate-key conferir -Prod`.
+
+Guarde a chave antiga enquanto existir backup feito com ela: o backup
+não é regravado.
+
 ---
 
 ## Apagar tudo e recomeçar

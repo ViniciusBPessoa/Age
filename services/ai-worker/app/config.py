@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     core_api_internal_url: str = "http://core-api:8000"
 
     master_key: str = Field(min_length=32)
+    # A que está saindo, durante uma troca (`.\age.ps1 rotate-key`).
+    master_key_previous: str = ""
     service_jwt_secret: str = Field(min_length=32)
 
     # Uma chave por direção (age_contracts/servico.py). Vazia = derivada
@@ -89,6 +91,13 @@ class Settings(BaseSettings):
         um fim que não vinha.
         """
         return self.turn_timeout_seconds * 0.95
+
+    @field_validator("master_key_previous")
+    @classmethod
+    def _chave_anterior_inteira(cls, valor: str) -> str:
+        if valor and len(valor) < 32:
+            raise ValueError("MASTER_KEY_PREVIOUS precisa de 32 caracteres ou mais")
+        return valor
 
     @field_validator("service_key_core_to_worker", "service_key_worker_to_core")
     @classmethod

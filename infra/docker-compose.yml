@@ -16,6 +16,7 @@ x-health: &health
 x-py-env: &py-env
   REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD obrigatório}@redis:6379/0
   MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+  MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}
   SERVICE_JWT_SECRET: ${SERVICE_JWT_SECRET:?SERVICE_JWT_SECRET obrigatório}
   SERVICE_KEY_CORE_TO_WORKER: ${SERVICE_KEY_CORE_TO_WORKER:-}
   SERVICE_KEY_WORKER_TO_CORE: ${SERVICE_KEY_WORKER_TO_CORE:-}
@@ -133,6 +134,7 @@ services:
       DB_SCHEMA_OWN: core
       # A migration 0016 cifra dados existentes.
       MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+      MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}
     depends_on:
       postgres: { condition: service_healthy }
     volumes:
@@ -149,6 +151,7 @@ services:
       MIGRATION_DATABASE_URL: postgresql+asyncpg://age_owner:${AGE_OWNER_PASSWORD:?}@postgres:5432/age
       DB_SCHEMA_OWN: ai
       MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
+      MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}
     depends_on:
       postgres: { condition: service_healthy }
     volumes:

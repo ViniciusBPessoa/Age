@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text, update
 
 from app.core.config import get_settings
-from app.core.crypto import SecretBox, llm_context
+from app.core.crypto import cofre, llm_context
 from app.core.deps import CurrentUser, DbSession
 from app.core.rate_limit import enforce
 from app.core.security import create_service_token
@@ -281,10 +281,7 @@ async def upsert_credential(
     """
     await _exigir_provedor_do_catalogo(body.provider_key)
 
-    settings = get_settings()
-    blob = SecretBox(settings.master_key).encrypt(
-        body.api_key, llm_context(user.id)
-    )
+    blob = cofre().encrypt(body.api_key, llm_context(user.id))
     last4 = body.api_key[-4:]
 
     existing = (

@@ -35,7 +35,7 @@ from app import tracing
 from app.adapters.llm import deepseek, mock, openai  # noqa: F401
 from app.adapters.llm.registry import available_providers, build_llm
 from app.config import get_settings
-from app.crypto import DecryptionError, SecretBox, llm_context
+from app.crypto import DecryptionError, cofre, llm_context
 from app.db import get_engine, user_session
 from app.domain.erros_llm import NAO_CONFIRMADA, mensagem_amigavel
 from app.ports.llm import AuthenticationError, LLMError
@@ -172,7 +172,7 @@ async def verify_credential(
 
     provider_key, blob, model = linha
     try:
-        api_key = SecretBox(get_settings().master_key).decrypt(
+        api_key = cofre().decrypt(
             bytes(blob), llm_context(user_id)
         )
     except DecryptionError:
