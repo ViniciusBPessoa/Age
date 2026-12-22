@@ -27,8 +27,6 @@
  * reescrevemos: o core-api é a autoridade sobre a vida do refresh.
  */
 
-import { cookies } from "next/headers";
-
 export const ACCESS_COOKIE = "age_access";
 export const REFRESH_COOKIE = "age_refresh";
 
@@ -60,29 +58,6 @@ export function accessCookieOptions(expiresIn: number) {
     path: "/",
     maxAge: Math.max(expiresIn - 30, 30),
   };
-}
-
-export async function readAccessToken(): Promise<string | null> {
-  return (await cookies()).get(ACCESS_COOKIE)?.value ?? null;
-}
-
-export async function readRefreshToken(): Promise<string | null> {
-  return (await cookies()).get(REFRESH_COOKIE)?.value ?? null;
-}
-
-/** Grava o access token recebido do core-api como cookie httpOnly. */
-export async function writeAccessToken(token: TokenResponse): Promise<void> {
-  (await cookies()).set(
-    ACCESS_COOKIE,
-    token.access_token,
-    accessCookieOptions(token.expires_in),
-  );
-}
-
-export async function clearSessionCookies(): Promise<void> {
-  const jar = await cookies();
-  jar.delete(ACCESS_COOKIE);
-  jar.delete(REFRESH_COOKIE);
 }
 
 /**

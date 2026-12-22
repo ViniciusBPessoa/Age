@@ -26,13 +26,6 @@ export function lerPreferencia(): PreferenciaDeTema {
   return "sistema";
 }
 
-export function temaEfetivo(p: PreferenciaDeTema): "claro" | "escuro" {
-  if (p !== "sistema") return p;
-  return globalThis.matchMedia?.("(prefers-color-scheme: light)").matches
-    ? "claro"
-    : "escuro";
-}
-
 export function aplicarPreferencia(p: PreferenciaDeTema): void {
   const raiz = document.documentElement;
   if (p === "sistema") delete raiz.dataset.theme;

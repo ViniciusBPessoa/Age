@@ -107,12 +107,6 @@ export const IconSettings = (p: IconProps) => (
 
 /* ---------------- ações ---------------- */
 
-export const IconSend = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
-  </Svg>
-);
-
 export const IconPaperclip = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20.5 11.5l-8.2 8.2a4.5 4.5 0 0 1-6.4-6.4l8.3-8.3a3 3 0 0 1 4.3 4.3l-8.3 8.3a1.5 1.5 0 0 1-2.2-2.2l7.6-7.6" />
@@ -225,13 +219,6 @@ export const IconUndo = (p: IconProps) => (
   </Svg>
 );
 
-export const IconRefresh = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
-    <path d="M20 4.5V10h-5.4" />
-  </Svg>
-);
-
 /* ---------------- domínio ---------------- */
 
 /** Evento FIXED: não se mexe (§5.6). */
@@ -239,14 +226,6 @@ export const IconLock = (p: IconProps) => (
   <Svg {...p}>
     <rect x="5" y="11" width="14" height="9" rx="2" />
     <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
-  </Svg>
-);
-
-/** Evento FLEXIBLE: pode mover. */
-export const IconUnlock = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="5" y="11" width="14" height="9" rx="2" />
-    <path d="M8.5 11V8a3.5 3.5 0 0 1 6.6-1.7" />
   </Svg>
 );
 
@@ -320,12 +299,6 @@ export const IconDownload = (p: IconProps) => (
   </Svg>
 );
 
-export const IconShield = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3.2 5 5.8v5.4c0 4 2.9 7.6 7 9.6 4.1-2 7-5.6 7-9.6V5.8L12 3.2Z" />
-  </Svg>
-);
-
 export const IconKey = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="8" cy="12" r="3.5" />
@@ -373,12 +346,5 @@ export const IconMonitor = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="12" rx="2" />
     <path d="M8 20h8M12 16v4" />
-  </Svg>
-);
-
-export const IconMail = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3.5 6.5 8.5 6 8.5-6" />
   </Svg>
 );

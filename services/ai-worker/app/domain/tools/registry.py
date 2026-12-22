@@ -218,10 +218,5 @@ async def execute_tool(
     return json.dumps(result, ensure_ascii=False, default=str)
 
 
-def tool_category(name: str) -> ToolCategory | None:
-    tool = _REGISTRY.get(name)
-    return tool.category if tool else None
-
-
 def registered_names() -> list[str]:
     return sorted(_REGISTRY)

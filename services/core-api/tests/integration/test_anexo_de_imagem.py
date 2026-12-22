@@ -117,10 +117,8 @@ class TestValidacao:
     def test_os_quatro_formatos_do_provedor(self, dados: bytes, esperado: str) -> None:
         """Sabotagem: remover uma entrada de `_ASSINATURAS`.
 
-        Estes são os MESMOS bytes do teste do worker
-        (`test_imagem_no_wire.py`). As duas cópias da detecção existem
-        porque §2.4 proíbe os serviços de importarem código um do outro;
-        testá-las contra a mesma tabela é o que impede que divirjam.
+        O GIF tem DUAS assinaturas (87a e 89a): esquecer uma recusaria
+        metade dos GIFs do mundo com "não é imagem".
         """
         from app.services.imagem_recebida import detectar_media_type
 
@@ -135,6 +133,29 @@ class TestValidacao:
         from app.services.imagem_recebida import detectar_media_type
 
         assert detectar_media_type(b"RIFF\x24\x08\x00\x00WAVEfmt ") is None
+
+    @pytest.mark.parametrize(
+        "dados",
+        [
+            b"",
+            b"\x00",
+            b"nao sou imagem nenhuma",
+            # Um executável renomeado para .png continua sendo um
+            # executável: a extensão não entra nesta conta.
+            b"MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00",
+            # PNG com UM byte errado na assinatura.
+            b"\x89PNG\r\n\x1a\x00" + b"\x00" * 20,
+        ],
+    )
+    def test_recusa_o_que_nao_e_imagem(self, dados: bytes) -> None:
+        """Sabotagem: devolver um default (`"image/png"`) em vez de `None`.
+
+        `None` é o que permite recusar com uma frase útil; um palpite
+        manda o arquivo ao provedor e troca o erro por um 400 pago.
+        """
+        from app.services.imagem_recebida import detectar_media_type
+
+        assert detectar_media_type(dados) is None
 
     def test_recusa_tamanho_antes_de_formato(self) -> None:
         """Sabotagem: checar formato primeiro.

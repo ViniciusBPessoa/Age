@@ -4,22 +4,16 @@ Imagem e PDF. O tipo sai da assinatura binária, e o que acontece
 depois difere: imagem vai ao modelo como imagem, PDF tem o texto
 extraído em `pdf_recebido.py` e vai como texto.
 
-Isto duplica `domain/imagem.py` do ai-worker, e a duplicação é
-deliberada. §2.4 proíbe os dois serviços de importarem código um do
-outro, e promover uma função de 20 linhas a `packages/age-contracts`
-acoplaria o contrato de API à detecção de formato — que é detalhe de
-implementação, não contrato.
+Só o core-api valida: ele recebe o upload, e o worker lê do banco o que
+já passou por aqui.
 
-As duas cópias concordarem é verificado: `test_anexo_upload.py` checa
-os quatro formatos contra os mesmos bytes que o teste do worker usa.
-
-## Por que validar aqui, se o worker valida também
+## Por que validar no upload
 
 Porque o erro precisa chegar ao usuário ANTES de a mensagem ser enviada.
-Se só o worker checasse, a pessoa anexaria o arquivo, escreveria a
-pergunta, mandaria, esperaria — e receberia "não entendi o anexo" de um
-turno já cobrado. A checagem no upload transforma isso numa recusa
-imediata, com o arquivo ainda na tela.
+Checado só no turno, a pessoa anexaria o arquivo, escreveria a pergunta,
+mandaria, esperaria — e receberia "não entendi o anexo" de um turno já
+cobrado. No upload isso vira uma recusa imediata, com o arquivo ainda na
+tela.
 """
 
 from __future__ import annotations
