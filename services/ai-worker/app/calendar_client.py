@@ -19,12 +19,12 @@ limites); ter duas versões dela seria o pior tipo de duplicação.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 import httpx
 import jwt
+from age_contracts.servico import AI_WORKER, CORE_API, claims_de_servico
 
 from app.config import get_settings
 from app.tracing import HEADER as TRACE_HEADER
@@ -33,19 +33,11 @@ from app.tracing import current_trace_id
 log = logging.getLogger("ai-worker.calendar")
 
 
-def _service_token() -> str:
-    """JWT de serviço, vida de 60 s (§2.3.1)."""
-    settings = get_settings()
-    now = datetime.now(UTC)
+def _service_token(user_id: UUID) -> str:
+    """JWT de serviço em nome de UMA pessoa, com vida de 60 s (§2.3.1)."""
     return jwt.encode(
-        {
-            "iss": "ai-worker",
-            "aud": "core-api",
-            "typ": "service",
-            "iat": int(now.timestamp()),
-            "exp": int((now + timedelta(seconds=60)).timestamp()),
-        },
-        settings.service_jwt_secret,
+        claims_de_servico(emissor=AI_WORKER, destino=CORE_API, user_id=user_id),
+        get_settings().chave_worker_para_core,
         algorithm="HS256",
     )
 
@@ -122,10 +114,7 @@ class CalendarClient:
         fechava o círculo: worker → core-api começava um trace novo, e
         as duas metades da mesma operação ficavam sem ligação.
         """
-        headers = {
-            "Authorization": f"Bearer {_service_token()}",
-            "X-Age-User-Id": str(self._user_id),
-        }
+        headers = {"Authorization": f"Bearer {_service_token(self._user_id)}"}
         trace = current_trace_id()
         if trace:
             headers[TRACE_HEADER] = trace

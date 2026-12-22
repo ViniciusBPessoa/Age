@@ -323,8 +323,9 @@ fi
 head_ "8. Mudança externa, reativa e não repetitiva (§5.10)"
 
 SVC=$($COMPOSE exec -T ai-worker python -c "
+from uuid import UUID
 from app.calendar_client import _service_token
-print(_service_token())" 2>/dev/null | tail -1)
+print(_service_token(UUID('$USERID')))" 2>/dev/null | tail -1)
 
 # Um bloco que o AGE marcou, para haver conflito de verdade.
 psql_ "INSERT INTO core.local_events
@@ -334,7 +335,7 @@ psql_ "INSERT INTO core.local_events
           '2026-11-17 14:00-03','2026-11-17 16:00-03','flexible',true);" >/dev/null
 
 curl -s -o /dev/null -X POST "http://localhost:8000/internal/routines/external-change" \
-  -H "Authorization: Bearer $SVC" -H "X-Age-User-Id: $USERID" \
+  -H "Authorization: Bearer $SVC" \
   -H 'Content-Type: application/json' \
   -d '{"change_kind":"created","title":"Reuniao de orientacao",
        "starts_at":"2026-11-17T14:00:00-03:00",

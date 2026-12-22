@@ -2,7 +2,8 @@
 
 from functools import lru_cache
 
-from pydantic import Field, RedisDsn
+from age_contracts.servico import AI_WORKER, CORE_API, chave_da_direcao
+from pydantic import Field, RedisDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +28,11 @@ class Settings(BaseSettings):
 
     master_key: str = Field(min_length=32)
     service_jwt_secret: str = Field(min_length=32)
+
+    # Uma chave por direção (age_contracts/servico.py). Vazia = derivada
+    # de `service_jwt_secret`.
+    service_key_core_to_worker: str = ""
+    service_key_worker_to_core: str = ""
 
     # Quantos jobs em paralelo. Jobs de LLM são I/O-bound, então um valor
     # baixo já aproveita bem; o limite real é a cota do provedor.
@@ -83,6 +89,31 @@ class Settings(BaseSettings):
         um fim que não vinha.
         """
         return self.turn_timeout_seconds * 0.95
+
+    @field_validator("service_key_core_to_worker", "service_key_worker_to_core")
+    @classmethod
+    def _chave_de_servico_forte(cls, valor: str) -> str:
+        if valor and len(valor) < 32:
+            raise ValueError("chave de serviço precisa de 32 caracteres ou mais")
+        return valor
+
+    @property
+    def chave_core_para_worker(self) -> str:
+        return chave_da_direcao(
+            self.service_key_core_to_worker,
+            self.service_jwt_secret,
+            emissor=CORE_API,
+            destino=AI_WORKER,
+        )
+
+    @property
+    def chave_worker_para_core(self) -> str:
+        return chave_da_direcao(
+            self.service_key_worker_to_core,
+            self.service_jwt_secret,
+            emissor=AI_WORKER,
+            destino=CORE_API,
+        )
 
     @property
     def is_production(self) -> bool:

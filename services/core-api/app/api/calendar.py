@@ -21,16 +21,15 @@ from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import bindparam, text
 
 from app.adapters.calendar.local import LocalCalendar
-from app.core.config import get_settings
 from app.core.db import user_session
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Id, Instante, MapaPequeno
+from app.core.security import TokenError, usuario_do_worker
 from app.domain.scheduler import find_free_slots, summarize_workload
 from app.ports.calendar import Event, Flexibility
 from app.services.calendar_access import (
@@ -577,54 +576,20 @@ async def get_workload(
 internal = APIRouter(prefix="/internal/calendar", tags=["internal"])
 
 
-async def require_worker_token(
-    authorization: str = Header(default=""),
-    x_age_user_id: str = Header(default=""),
-) -> UUID:
-    """Valida o JWT de serviço e extrai o usuário do header.
+async def require_worker_token(authorization: str = Header(default="")) -> UUID:
+    """O usuário do turno, tirado do token assinado pelo worker.
 
-    O `user_id` vem em header separado, não no token: o token prova que
-    é o worker, o header diz de quem é o trabalho. Quem garante que o
-    worker só pede o usuário certo é o payload da fila, que o core-api
-    produziu depois de validar o JWT do usuário (§4.1.1).
+    Quem garante que o worker só pede o usuário certo é o payload da
+    fila, que o core-api produziu depois de validar o JWT do usuário
+    (§4.1.1). Nenhum cabeçalho participa: o que não está assinado não
+    decide de quem é a agenda.
     """
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"error": {"code": "unauthorized", "message": "Token ausente."}},
-        )
-
     try:
-        payload = jwt.decode(
-            authorization.removeprefix("Bearer ").strip(),
-            get_settings().service_jwt_secret,
-            algorithms=["HS256"],
-            audience="core-api",
-            options={"require": ["exp", "aud"]},
-        )
-    except jwt.InvalidTokenError as exc:
+        return usuario_do_worker(authorization.removeprefix("Bearer ").strip())
+    except TokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"error": {"code": "unauthorized", "message": "Token inválido."}},
-        ) from exc
-
-    if payload.get("typ") != "service":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"error": {"code": "unauthorized", "message": "Tipo inesperado."}},
-        )
-
-    try:
-        return UUID(x_age_user_id)
-    except (ValueError, AttributeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": {
-                    "code": "missing_user",
-                    "message": "Header X-Age-User-Id obrigatório.",
-                }
-            },
         ) from exc
 
 

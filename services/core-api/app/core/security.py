@@ -23,6 +23,15 @@ from typing import Any, Literal
 from uuid import UUID
 
 import jwt
+from age_contracts.servico import (
+    AI_WORKER,
+    CLAIMS_OBRIGATORIAS,
+    CORE_API,
+    TOLERANCIA_SEGUNDOS,
+    TokenDeServicoInvalido,
+    claims_de_servico,
+    conferir_claims,
+)
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
@@ -129,17 +138,35 @@ def decode_access_token(token: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------
-# JWT de serviço (core-api -> ai-worker)
+# JWT de serviço (core-api <-> ai-worker)
 # ---------------------------------------------------------------
-def create_service_token(audience: Literal["ai-worker"]) -> str:
+def create_service_token(
+    audience: Literal["ai-worker"], *, user_id: UUID | None = None
+) -> str:
     """Token de vida curta para chamada entre serviços (§2.3.1)."""
-    settings = get_settings()
-    now = datetime.now(UTC)
-    payload = {
-        "iss": "core-api",
-        "aud": audience,
-        "typ": "service",
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(seconds=60)).timestamp()),
-    }
-    return jwt.encode(payload, settings.service_jwt_secret, algorithm=_ALGORITHM)
+    return jwt.encode(
+        claims_de_servico(emissor=CORE_API, destino=audience, user_id=user_id),
+        get_settings().chave_core_para_worker,
+        algorithm=_ALGORITHM,
+    )
+
+
+def usuario_do_worker(token: str) -> UUID:
+    """Confere um token do ai-worker e devolve de quem é o trabalho."""
+    try:
+        user_id = conferir_claims(
+            jwt.decode(
+                token,
+                get_settings().chave_worker_para_core,
+                algorithms=[_ALGORITHM],
+                issuer=AI_WORKER,
+                audience=CORE_API,
+                leeway=TOLERANCIA_SEGUNDOS,
+                options={"require": list(CLAIMS_OBRIGATORIAS)},
+            )
+        )
+    except (jwt.InvalidTokenError, TokenDeServicoInvalido) as exc:
+        raise TokenError("token de serviço inválido") from exc
+    if user_id is None:
+        raise TokenError("token de serviço sem usuário")
+    return user_id

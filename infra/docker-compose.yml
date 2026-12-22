@@ -17,6 +17,8 @@ x-py-env: &py-env
   REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD obrigatório}@redis:6379/0
   MASTER_KEY: ${MASTER_KEY:?MASTER_KEY obrigatório}
   SERVICE_JWT_SECRET: ${SERVICE_JWT_SECRET:?SERVICE_JWT_SECRET obrigatório}
+  SERVICE_KEY_CORE_TO_WORKER: ${SERVICE_KEY_CORE_TO_WORKER:-}
+  SERVICE_KEY_WORKER_TO_CORE: ${SERVICE_KEY_WORKER_TO_CORE:-}
   ENVIRONMENT: development
   # Chave de instância (§3451): o operador fornece, o usuário não
   # precisa colar nada para mandar a primeira mensagem. Vazia = cada

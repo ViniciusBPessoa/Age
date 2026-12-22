@@ -13,8 +13,17 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 import jwt
+from age_contracts.servico import (
+    AI_WORKER,
+    CLAIMS_OBRIGATORIAS,
+    CORE_API,
+    TOLERANCIA_SEGUNDOS,
+    TokenDeServicoInvalido,
+    conferir_claims,
+)
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
@@ -52,37 +61,26 @@ app.add_middleware(tracing.TraceMiddleware)
 
 async def require_service_token(
     authorization: str = Header(default=""),
-) -> None:
-    """Autenticação entre serviços (§2.3.1).
+) -> UUID | None:
+    """Autenticação entre serviços (§2.3.1). Devolve o usuário, se houver.
 
-    JWT assinado com `SERVICE_JWT_SECRET`, vida de 60 s, emitido pelo
-    core-api. Não é o secret em claro: um JWT expira, o secret não — se
-    vazasse de um log, valeria para sempre.
-
-    `aud` é verificado para que um token destinado a outro serviço não
-    sirva aqui.
+    JWT de 60 s emitido pelo core-api, com a chave desta direção. Não é
+    o segredo em claro: um JWT expira, o segredo não. `iss` e `aud` são
+    conferidos para que um token feito para outra coisa não sirva aqui.
     """
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "error": {
-                    "code": "unauthorized",
-                    "message": "Token de serviço ausente.",
-                }
-            },
-        )
-
-    token = authorization.removeprefix("Bearer ").strip()
     try:
-        payload = jwt.decode(
-            token,
-            get_settings().service_jwt_secret,
-            algorithms=["HS256"],
-            audience="ai-worker",
-            options={"require": ["exp", "aud"]},
+        return conferir_claims(
+            jwt.decode(
+                authorization.removeprefix("Bearer ").strip(),
+                get_settings().chave_core_para_worker,
+                algorithms=["HS256"],
+                issuer=CORE_API,
+                audience=AI_WORKER,
+                leeway=TOLERANCIA_SEGUNDOS,
+                options={"require": list(CLAIMS_OBRIGATORIAS)},
+            )
         )
-    except jwt.InvalidTokenError as exc:
+    except (jwt.InvalidTokenError, TokenDeServicoInvalido) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
@@ -92,17 +90,6 @@ async def require_service_token(
                 }
             },
         ) from exc
-
-    if payload.get("typ") != "service":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={
-                "error": {
-                    "code": "unauthorized",
-                    "message": "Tipo de token inesperado.",
-                }
-            },
-        )
 
 
 internal = APIRouter(
