@@ -41,7 +41,9 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useState,
   type CSSProperties,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -57,9 +59,9 @@ import { format, getDay, parse, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { daGrade, paraGrade } from "@/lib/fuso-da-grade";
-import { vaos, type Trecho } from "@/lib/parede";
+import { convite, vaos, type Trecho } from "@/lib/parede";
 
-import { IconLock, IconAge } from "@/components/ui/icons";
+import { IconAge, IconLock, IconPlus } from "@/components/ui/icons";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
 
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -107,22 +109,29 @@ const HORAS = Math.ceil(FIM - INICIO);
  * contexto porque o objeto `components` da lib tem de ser estável:
  * recriá-lo a cada evento remontaria a grade inteira.
  */
-const Ocupado = createContext<{ entries: Entry[]; fechada: boolean }>({
-  entries: [],
-  fechada: true,
-});
+const Ocupado = createContext<{
+  entries: Entry[];
+  fechada: boolean;
+  /** Clicar no vazio cria um compromisso. */
+  cria: boolean;
+}>({ entries: [], fechada: true, cria: false });
 
 /**
  * A coluna de um dia, com as janelas do tempo livre atrás dos eventos.
  *
  * Proposta não fecha janela: ela fica acesa dentro de uma, porque ainda
  * não ocupa a agenda.
+ *
+ * Com o mouse sobre uma janela, aparece ali a sombra do compromisso
+ * que o clique criaria. No toque não há "passar por cima", e o botão de
+ * criar já fica à vista.
  */
 const ColunaDoDia = forwardRef<
   HTMLDivElement,
   { date?: Date; className?: string; style?: CSSProperties; children?: ReactNode }
 >(function ColunaDoDia({ date, className, style, children }, ref) {
-  const { entries, fechada } = useContext(Ocupado);
+  const { entries, fechada, cria } = useContext(Ocupado);
+  const [hora, setHora] = useState<number | null>(null);
   const janelas = useMemo(() => {
     if (fechada || !date) return [];
     const zero = new Date(date);
@@ -137,8 +146,27 @@ const ColunaDoDia = forwardRef<
     return vaos(ocupados, INICIO, INICIO + HORAS);
   }, [entries, fechada, date]);
   const pct = (h: number) => `${(h / HORAS) * 100}%`;
+  const aoMover = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") return;
+    const sobreEvento = (e.target as HTMLElement).closest(".rbc-event") !== null;
+    // Botão apertado é arrasto: a lib já desenha a faixa marcada.
+    if (e.buttons !== 0 || sobreEvento) return setHora(null);
+    const r = e.currentTarget.getBoundingClientRect();
+    const h = INICIO + ((e.clientY - r.top) / r.height) * HORAS;
+    // De 5 em 5 minutos, para não redesenhar a coluna a cada pixel.
+    setHora(Math.floor(h * 12) / 12);
+  };
+  const novo = cria && hora !== null ? convite(janelas, hora) : null;
   return (
-    <div ref={ref} className={className} style={style}>
+    <div
+      ref={ref}
+      className={className}
+      style={style}
+      data-convida={novo ? "" : undefined}
+      onPointerMove={cria ? aoMover : undefined}
+      onPointerDown={() => setHora(null)}
+      onPointerLeave={() => setHora(null)}
+    >
       {janelas.map((v) => (
         <div
           key={v.a}
@@ -147,10 +175,25 @@ const ColunaDoDia = forwardRef<
           style={{ top: pct(v.a - INICIO), height: pct(v.b - v.a) }}
         />
       ))}
+      {novo ? (
+        <div
+          key={`novo-${novo.a}`}
+          aria-hidden
+          className="age-convite"
+          style={{ top: pct(novo.a - INICIO), height: pct(novo.b - novo.a) }}
+        >
+          <IconPlus className="h-3.5 w-3.5" />
+          {horaCurta(novo.a)}
+        </div>
+      ) : null}
       {children}
     </div>
   );
 });
+
+/** 10.5 vira "10:30". */
+const horaCurta = (h: number) =>
+  `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 
 export type TimelineView = "week" | "month" | "day" | "agenda";
 
@@ -348,8 +391,8 @@ export function CalendarTimeline({
   );
 
   const ocupado = useMemo(
-    () => ({ entries, fechada: carregando }),
-    [entries, carregando],
+    () => ({ entries, fechada: carregando, cria: Boolean(onCriarNoGrid) }),
+    [entries, carregando, onCriarNoGrid],
   );
 
   return (

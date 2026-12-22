@@ -65,6 +65,19 @@ export function vaos(ocupados: Trecho[], a: number, b: number): Trecho[] {
 }
 
 /**
+ * O compromisso que um clique em `hora` criaria, ou nada se ali não é livre.
+ *
+ * O começo é a meia hora de baixo, a mesma conta que a grade faz no
+ * clique. O fim para no próximo compromisso.
+ */
+export function convite(livres: Trecho[], hora: number): Trecho | null {
+  const vao = livres.find((v) => hora >= v.a && hora < v.b);
+  if (!vao) return null;
+  const a = Math.floor(hora * 2) / 2;
+  return { a, b: Math.min(a + 1, Math.max(vao.b, a + 0.5)) };
+}
+
+/**
  * Divide a largura entre blocos que se sobrepõem.
  *
  * Proposta com conflito cai, por definição, em cima de um compromisso:

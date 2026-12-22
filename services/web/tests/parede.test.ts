@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   comFaixas,
+  convite,
   diaDe,
   diaMais,
   horasVisiveis,
@@ -91,6 +92,22 @@ it("horasVisiveis estica para caber o que foge do dia util", () => {
       { a: 20, b: 21.5 },
     ]),
   ).toEqual({ a: 6, b: 22 });
+});
+
+it("convite mostra o que o clique criaria, so onde esta livre", () => {
+  const livres = [
+    { a: 6, b: 8 },
+    { a: 10, b: 10.5 },
+    { a: 12.25, b: 24 },
+  ];
+  expect(convite(livres, 6.9)).toEqual({ a: 6.5, b: 7.5 });
+  // Nao passa por cima do proximo compromisso.
+  expect(convite(livres, 7.6)).toEqual({ a: 7.5, b: 8 });
+  expect(convite(livres, 10.2)).toEqual({ a: 10, b: 10.5 });
+  expect(convite(livres, 12.3)).toEqual({ a: 12, b: 13 });
+  // Em cima de compromisso nao convida.
+  expect(convite(livres, 9)).toBeNull();
+  expect(convite(livres, 8)).toBeNull();
 });
 
 it("diaMais atravessa o fim do mes", () => {

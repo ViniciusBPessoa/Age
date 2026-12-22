@@ -70,6 +70,35 @@
   background: rgb(var(--surface));
 }
 
+/* O que o clique criaria, sob o mouse. Sem contorno, para não parecer um evento. */
+.age-convite {
+  position: absolute;
+  left: var(--respiro);
+  right: var(--respiro);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  overflow: hidden;
+  padding: 0.3125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: rgb(var(--surface-2));
+  color: rgb(var(--ink-2));
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  animation: age-convite 0.15s ease-out;
+}
+@keyframes age-convite {
+  from {
+    opacity: 0;
+  }
+}
+.age-timeline .rbc-day-slot[data-convida] {
+  cursor: pointer;
+}
+
 .age-timeline .rbc-time-gutter,
 .age-timeline .rbc-label {
   font-size: 0.75rem;
@@ -349,6 +378,28 @@
 }
 .age-timeline .rbc-month-view .rbc-day-bg.rbc-off-range-bg {
   background: rgb(var(--surface) / 0.35);
+}
+/* No mês, o dia inteiro é clicável. */
+@media (hover: hover) {
+  .age-timeline .rbc-month-view .rbc-day-bg {
+    transition: background-color 0.15s;
+  }
+  .age-timeline .rbc-month-view .rbc-day-bg:hover {
+    cursor: pointer;
+    background: rgb(var(--surface-2));
+  }
+  .age-timeline .rbc-month-view .rbc-day-bg {
+    position: relative;
+  }
+  .age-timeline .rbc-month-view .rbc-day-bg:hover::after {
+    content: "+" / "";
+    position: absolute;
+    right: 0.625rem;
+    bottom: 0.375rem;
+    font-size: 1.125rem;
+    line-height: 1.25rem;
+    color: rgb(var(--ink-2));
+  }
 }
 .age-timeline .rbc-date-cell {
   padding: 0.25rem 0.625rem 0;
