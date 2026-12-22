@@ -15,6 +15,7 @@ import { useBusca } from "@/components/busca/use-busca";
 import {
   Estado,
   IconChat,
+  IconPlus,
   IconSearch,
   IconTasks,
   LoadError,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui";
 import { EVENTO_ABRIR_BUSCA } from "@/lib/busca";
 import { dateOf, diaIso, momentoCurto } from "@/lib/format";
+import { lerFrase, type Frase } from "@/lib/frase";
 
 interface Opcao {
   id: string;
@@ -88,8 +90,25 @@ function Paleta({ timezone, onFechar }: { timezone: string; onFechar: () => void
   const [marcada, setMarcada] = useState(0);
   const busca = useBusca(termo);
 
+  // "dentista qui 15h": o formulário abre preenchido, para conferir.
+  const frase = useMemo(() => lerFrase(termo, timezone), [termo, timezone]);
+
   const grupos = useMemo(() => {
     const lista: { titulo: string; opcoes: Opcao[] }[] = [
+      {
+        titulo: "Marcar na agenda",
+        opcoes: frase?.titulo
+          ? [
+              {
+                id: "marcar",
+                rotulo: frase.titulo,
+                detalhe: diaEHora(frase),
+                icone: <IconPlus className="h-[18px] w-[18px]" />,
+                destino: `/calendar?novo=1&frase=${encodeURIComponent(termo.trim())}`,
+              },
+            ]
+          : [],
+      },
       {
         titulo: "Compromissos",
         opcoes: busca.eventos.map((e) => ({
@@ -140,7 +159,15 @@ function Paleta({ timezone, onFechar }: { timezone: string; onFechar: () => void
       },
     ];
     return lista.filter((g) => g.opcoes.length > 0);
-  }, [busca.eventos, busca.tarefas, busca.conversas, busca.acoes, timezone]);
+  }, [
+    busca.eventos,
+    busca.tarefas,
+    busca.conversas,
+    busca.acoes,
+    frase,
+    termo,
+    timezone,
+  ]);
 
   const opcoes = grupos.flatMap((g) => g.opcoes);
   const atual = Math.min(marcada, opcoes.length - 1);
@@ -290,4 +317,10 @@ function juntar(nomes: string[]): string {
   return nomes.length < 2
     ? nomes.join("")
     : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
+
+/** "qui 24/12, 15:00", no mesmo formato dos compromissos achados. */
+function diaEHora({ data, inicio }: Frase): string {
+  const curto = momentoCurto(`${data}T${inicio ?? "00:00"}:00Z`, "UTC");
+  return inicio ? curto : curto.replace(/, 00:00$/, "");
 }

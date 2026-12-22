@@ -160,3 +160,14 @@ describe("não encontrar", () => {
     );
   });
 });
+
+describe("marcar por frase", () => {
+  it("“dentista 03/01/2030 15h” abre o formulário preenchido, em primeiro", async () => {
+    await procurar("dentista 03/01/2030 15h");
+    expect(opcoes()[0]).toBe("Dentista03/01/2030, 15:00");
+    fireEvent.keyDown(campo(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith(
+      "/calendar?novo=1&frase=dentista%2003%2F01%2F2030%2015h",
+    );
+  });
+});

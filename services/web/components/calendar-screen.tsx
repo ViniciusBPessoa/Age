@@ -84,11 +84,15 @@ type CriandoCompleto = {
   fim?: Date;
   titulo?: string;
   cor?: EventColor | null;
+  /** Ler o dia e a hora do título: só quando a grade não os deu. */
+  lerDoTitulo?: boolean;
 };
 
 /** O que a busca pediu para abrir (`lib/pedido.ts`). */
 export interface PedidoDaAgenda {
   novo?: boolean;
+  /** Já escrito na busca: "dentista qui 15h". */
+  frase?: string;
   /** `YYYY-MM-DD` */
   dia?: string;
   evento?: string;
@@ -165,15 +169,23 @@ export function CalendarScreen({
   // ---------------------------------------------------------------
   // Navegação e atalhos
   // ---------------------------------------------------------------
-  const novo = useCallback(() => {
-    const agora = new Date();
-    const inicio = new Date(cursor ?? agora);
-    inicio.setHours(agora.getHours() + 1, 0, 0, 0);
-    setCriandoCompleto({ inicio, fim: new Date(inicio.getTime() + 3600_000) });
-  }, [cursor]);
+  const novo = useCallback(
+    (frase?: string) => {
+      const agora = new Date();
+      const inicio = new Date(cursor ?? agora);
+      inicio.setHours(agora.getHours() + 1, 0, 0, 0);
+      setCriandoCompleto({
+        inicio,
+        fim: new Date(inicio.getTime() + 3600_000),
+        titulo: frase,
+        lerDoTitulo: true,
+      });
+    },
+    [cursor],
+  );
 
-  usePedido(pedido, ({ novo: criar, dia, evento: id }) => {
-    if (criar) novo();
+  usePedido(pedido, ({ novo: criar, frase, dia, evento: id }) => {
+    if (criar) novo(frase);
     if (dia) {
       setCursor(new Date(`${dia}T00:00:00`));
       // No mês o compromisso pode estar atrás de um "+3".
@@ -184,7 +196,7 @@ export function CalendarScreen({
 
   const atalhos = useMemo(
     () => ({
-      n: novo,
+      n: () => novo(),
       t: () => setCursor(new Date()),
       d: () => setView("day"),
       s: () => setView("week"),
@@ -308,7 +320,7 @@ export function CalendarScreen({
             size="sm"
             variant="primary"
             className="ml-auto hidden sm:inline-flex"
-            onClick={novo}
+            onClick={() => novo()}
             aria-keyshortcuts="N"
           >
             <IconPlus />
@@ -380,7 +392,7 @@ export function CalendarScreen({
       {/* Botão flutuante no celular, ao alcance do polegar (One UI). */}
       <button
         type="button"
-        onClick={novo}
+        onClick={() => novo()}
         aria-label="Novo compromisso"
         className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 grid h-14 w-14 place-items-center rounded-xl bg-brand text-brand-ink shadow-raised transition-transform active:scale-95 sm:hidden"
       >
@@ -458,6 +470,7 @@ export function CalendarScreen({
           fimSugerido={criandoCompleto.fim}
           tituloSugerido={criandoCompleto.titulo}
           corSugerida={criandoCompleto.cor}
+          lerDoTitulo={criandoCompleto.lerDoTitulo}
           onClose={() => setCriandoCompleto(null)}
         />
       ) : null}

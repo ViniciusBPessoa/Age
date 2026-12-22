@@ -17,7 +17,7 @@ export default async function CalendarPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { novo, dia, evento } = await searchParams;
+  const { novo, frase, dia, evento } = await searchParams;
   let me: Me;
   try {
     me = await apiGet<Me>("/auth/me");
@@ -33,6 +33,7 @@ export default async function CalendarPage({
     novo || dia || evento
       ? {
           novo: novo === "1",
+          frase: typeof frase === "string" ? frase.slice(0, 300) : undefined,
           dia: typeof dia === "string" && ehDia(dia) ? dia : undefined,
           evento: typeof evento === "string" ? evento : undefined,
         }

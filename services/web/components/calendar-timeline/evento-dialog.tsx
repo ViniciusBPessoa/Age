@@ -28,11 +28,14 @@
 
 import { TZDate } from "@date-fns/tz";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { useState } from "react";
 
 import { SeletorDeCor, SeletorDeFlex } from "@/components/calendar/seletores";
 import { Button, Dialog, Field, Input, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
+import { lerFrase } from "@/lib/frase";
 import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
 
 /**
@@ -85,6 +88,7 @@ export function EventoDialog({
   timezone,
   tituloSugerido,
   corSugerida,
+  lerDoTitulo = false,
 }: {
   /** Preenchido = editar; ausente = criar. */
   evento?: AgeEvent;
@@ -93,6 +97,11 @@ export function EventoDialog({
   /** Vindo da criação rápida, quando a pessoa pede "mais opções". */
   tituloSugerido?: string;
   corSugerida?: EventColor | null;
+  /**
+   * Ler o dia e a hora do que for digitado no título ("dentista qui
+   * 15h"). Desligado quando a pessoa já escolheu o horário na grade.
+   */
+  lerDoTitulo?: boolean;
   /** Para a criação por arrasto na grade, que já sabe o horário. */
   inicioSugerido?: Date;
   fimSugerido?: Date;
@@ -119,15 +128,37 @@ export function EventoDialog({
   const [flex, setFlex] = useState<Flexibility>(evento?.flexibility ?? "fixed");
   const [erro, setErro] = useState<string | null>(null);
 
-  const comeco = instante(data, horaIni, timezone);
-  const termino = instante(data, horaFim, timezone);
+  /*
+   * O que o título diz do horário preenche os campos à vista, enquanto a
+   * pessoa não mexer neles: o que ela escolheu à mão nunca é trocado.
+   */
+  const [lendo, setLendo] = useState(lerDoTitulo && !editando);
+  const lido = lendo && timezone ? lerFrase(titulo, timezone) : null;
+  const campos = {
+    titulo: lido?.titulo ?? titulo,
+    data: lido?.data ?? data,
+    ini: lido?.inicio ?? horaIni,
+    fim: lido?.fim ?? horaFim,
+  };
+  /** Mexer num campo de horário adota o que foi lido e para de ler. */
+  function adotar() {
+    if (!lido) return;
+    setTitulo(campos.titulo);
+    setData(campos.data);
+    setHoraIni(campos.ini);
+    setHoraFim(campos.fim);
+    setLendo(false);
+  }
+
+  const comeco = instante(campos.data, campos.ini, timezone);
+  const termino = instante(campos.data, campos.fim, timezone);
   const horarioValido = comeco != null && termino != null && termino > comeco;
-  const podeSalvar = titulo.trim().length > 0 && horarioValido;
+  const podeSalvar = campos.titulo.trim().length > 0 && horarioValido;
 
   const salvar = useMutation({
     mutationFn: async () => {
       const corpo = {
-        title: titulo.trim(),
+        title: campos.titulo.trim(),
         start: comeco?.toISOString(),
         end: termino?.toISOString(),
         location: local.trim() || null,
@@ -203,11 +234,20 @@ export function EventoDialog({
       }
     >
       <div className="space-y-4">
-        <Field label="O quê" htmlFor="ev-titulo" error={erro}>
+        <Field
+          label="O quê"
+          htmlFor="ev-titulo"
+          error={erro}
+          hint={
+            lendo && !lido
+              ? "Pode escrever o dia e a hora junto: “dentista qui 15h”."
+              : undefined
+          }
+        >
           <Input
             id="ev-titulo"
             value={titulo}
-            autoFocus
+            data-foco
             placeholder="Dentista, aula de cálculo, academia…"
             onChange={(e) => {
               setTitulo(e.target.value);
@@ -216,12 +256,49 @@ export function EventoDialog({
           />
         </Field>
 
+        {/* Sempre montado: região viva que nasce junto com o texto não é
+            anunciada pelo leitor de tela. */}
+        <div role="status" className={lido ? undefined : "sr-only"}>
+          {lido && comeco ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-surface-2 py-2 pl-3.5 pr-2">
+              <p className="min-w-0 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">
+                Entendi{" "}
+                {lido.titulo ? (
+                  <strong className="font-semibold">{lido.titulo}</strong>
+                ) : (
+                  "o horário"
+                )}
+                ,{" "}
+                {format(noFuso(comeco, timezone), "EEEE, d 'de' MMMM", {
+                  locale: ptBR,
+                })}
+                {lido.inicio
+                  ? `, das ${lido.inicio} às ${lido.fim}`
+                  : ". Confira a hora abaixo"}
+                .
+              </p>
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                onClick={() => setLendo(false)}
+                className="-ml-3"
+              >
+                Deixar como escrevi
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
         <Field label="Dia" htmlFor="ev-data">
           <Input
             id="ev-data"
             type="date"
-            value={data}
-            onChange={(e) => setData(e.target.value)}
+            value={campos.data}
+            onChange={(e) => {
+              adotar();
+              setData(e.target.value);
+            }}
           />
         </Field>
 
@@ -230,8 +307,11 @@ export function EventoDialog({
             <Input
               id="ev-ini"
               type="time"
-              value={horaIni}
-              onChange={(e) => setHoraIni(e.target.value)}
+              value={campos.ini}
+              onChange={(e) => {
+                adotar();
+                setHoraIni(e.target.value);
+              }}
             />
           </Field>
           <Field
@@ -246,8 +326,11 @@ export function EventoDialog({
             <Input
               id="ev-fim"
               type="time"
-              value={horaFim}
-              onChange={(e) => setHoraFim(e.target.value)}
+              value={campos.fim}
+              onChange={(e) => {
+                adotar();
+                setHoraFim(e.target.value);
+              }}
             />
           </Field>
         </div>
