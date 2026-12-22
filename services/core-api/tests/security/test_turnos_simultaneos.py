@@ -32,7 +32,7 @@ def fila_parada(monkeypatch):
     async def _arq():
         return _FilaParada()
 
-    monkeypatch.setattr("app.api.conversations.get_arq", _arq)
+    monkeypatch.setattr("app.services.conversations.mensagens.get_arq", _arq)
 
 
 async def _conversa(c, auth) -> str:

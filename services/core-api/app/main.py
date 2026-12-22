@@ -29,6 +29,7 @@ from app.api import (
     routines,
     study,
     tasks,
+    turns,
     usage,
 )
 from app.api.internal import calendar as internal_calendar
@@ -120,7 +121,7 @@ v1.include_router(usage.router)
 v1.include_router(routines.changes)
 v1.include_router(privacy.router)
 v1.include_router(conversations.router)
-v1.include_router(conversations.turns)
+v1.include_router(turns.router)
 # Mantido do M0 para o smoke test continuar valendo como diagnóstico de
 # plumbing, independente de auth. Só fora de produção: sem auth, qualquer
 # um encheria a fila de jobs e seguraria conexões.
