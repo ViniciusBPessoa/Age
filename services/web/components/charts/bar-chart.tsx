@@ -56,7 +56,7 @@ export function BarChart({
   const total = largura * 10;
 
   return (
-    <div className={className}>
+    <div className={`relative overflow-hidden ${className}`}>
       {/* `preserveAspectRatio="none"` estica o SVG, e isso vale para as
           barras mas DEFORMA o texto dos rótulos. Eles saem num `<svg>`
           irmão, com proporção preservada, sobreposto pelo mesmo
@@ -136,7 +136,7 @@ export function BarChart({
           caixa. */}
       <div
         aria-hidden="true"
-        className="mt-1 flex justify-between px-0.5 text-2xs text-faint"
+        className="mt-1 flex justify-between px-0.5 text-2xs text-muted"
       >
         {bars
           .filter((b) => b.tick)

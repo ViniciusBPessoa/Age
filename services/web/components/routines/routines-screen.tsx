@@ -27,18 +27,13 @@ import { useState } from "react";
 import {
   Badge,
   Button,
-  IconCheck,
   IconChevronDown,
-  IconClock,
-  IconLock,
   IconPause,
   IconPlay,
-  IconRoutine,
-  IconSkip,
   Empty,
   LoadError,
+  Numero,
   PageHeader,
-  Panel,
   SkeletonList,
   Spinner,
   cx,
@@ -47,15 +42,10 @@ import { api } from "@/lib/api-client";
 import { duration, moment, percent, range } from "@/lib/format";
 import type { Adherence, Flexibility, Occurrence, Routine } from "@/lib/types";
 
-const FLEX_BADGE: Record<
-  Flexibility,
-  { label: string; tone: "brand" | "neutral"; lock?: boolean }
-> = {
-  // O cadeado é ícone, não emoji: §5.6 usa a mesma marca na timeline, e
-  // as duas precisam ser a mesma coisa para a pessoa ligar uma à outra.
-  fixed: { label: "fixa", tone: "neutral", lock: true },
-  semi_flexible: { label: "semi-flexível", tone: "neutral" },
-  flexible: { label: "flexível", tone: "brand" },
+const FLEX_LABEL: Record<Flexibility, string> = {
+  fixed: "fixa",
+  semi_flexible: "semi-flexível",
+  flexible: "flexível",
 };
 
 export function RoutinesScreen({ timezone }: { timezone: string }) {
@@ -76,13 +66,13 @@ export function RoutinesScreen({ timezone }: { timezone: string }) {
   }
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-10">
       <PageHeader
         title="Rotinas"
         subtitle="Sem ofensiva e sem medalha, de propósito: o painel mostra o fato."
       />
 
-      <div className="mx-auto max-w-3xl space-y-3 px-4 py-6 md:px-7">
+      <div className="pagina pt-3">
         {routines.isError ? (
           <LoadError
             message="Não consegui carregar suas rotinas."
@@ -97,7 +87,7 @@ export function RoutinesScreen({ timezone }: { timezone: string }) {
             de criar nada.
           </Empty>
         ) : (
-          <ul className="space-y-3">
+          <ul>
             {routines.data?.map((routine) => (
               <RoutineCard
                 key={routine.id}
@@ -132,7 +122,6 @@ function RoutineCard({
   onChanged: () => void;
 }) {
   const paused = routine.paused_at !== null;
-  const flex = FLEX_BADGE[routine.flexibility];
 
   // 28 dias: as "últimas 4 semanas" de §8.1.
   const adherence = useQuery({
@@ -163,133 +152,112 @@ function RoutineCard({
     onSuccess: onChanged,
   });
 
+  const regra = lerRegra(routine.rrule);
   return (
-    <Panel as="li" className={cx("overflow-hidden", paused && "opacity-75")}>
-      <div className="px-4 py-4 md:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-base font-semibold">
-            {routine.title}
-          </span>
-          <Badge tone={flex.tone}>
-            {flex.lock ? <IconLock className="h-2.5 w-2.5" /> : null}
-            {flex.label}
-          </Badge>
-          {paused ? <Badge tone="neutral">pausada</Badge> : null}
-        </div>
+    <li className="border-b border-line py-6">
+      <div className={cx("grid gap-x-10 gap-y-4 sm:grid-cols-[minmax(0,1fr)_15rem]")}>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-voz text-xl">{routine.title}</span>
+            <span className="text-sm text-muted">
+              {FLEX_LABEL[routine.flexibility]}
+            </span>
+            {paused ? <Badge>pausada</Badge> : null}
+          </p>
+          <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted">
+            <span>{regra.texto}</span>
+            <span>{duration(routine.duration_min)}</span>
+            {routine.next_occurrence && !paused ? (
+              <span className="tnum">
+                próxima {moment(routine.next_occurrence, timezone)}
+              </span>
+            ) : null}
+          </p>
 
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
-          <IconClock className="h-3.5 w-3.5 shrink-0" />
-          {describeRule(routine.rrule)} · {duration(routine.duration_min)}
-          {routine.next_occurrence && !paused ? (
-            <> · próxima {moment(routine.next_occurrence, timezone)}</>
-          ) : null}
-        </p>
-
-        {/* A aderência. `3/3` e `2/3` como §8.1 escreve — número puro,
-            sem ofensiva, sem medalha, sem cor de reprovação. */}
-        {adherence.data ? (
-          <div className="mt-4 rounded-xl bg-surface-2 px-3.5 py-3">
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
-              <div>
-                <span className="tnum text-2xl font-semibold leading-none">
-                  {adherence.data.done}
-                  <span className="text-base font-normal text-muted">
-                    /{adherence.data.planned}
-                  </span>
-                </span>
-                {/* Numa rotina pausada o zero não é falha, é
-                    consequência — e sem dizer isso a tela parece estar
-                    cobrando algo que ela mesma suspendeu. */}
-                <p className="mt-1 text-2xs text-muted">
-                  {paused && adherence.data.done === 0
-                    ? "nas últimas 4 semanas · pausada"
-                    : "nas últimas 4 semanas"}
-                </p>
-              </div>
-
-              {/* `moved` separado de `skipped` de propósito: adaptar
-                  não é falhar (§5.9.4). Ter colunas próprias é o que
-                  deixa isso visível em vez de escrito. */}
+          {adherence.data ? (
+            <p className="mt-3 flex flex-wrap gap-x-7 gap-y-1.5">
+              <Numero
+                valor={`${adherence.data.done}/${adherence.data.planned}`}
+                rotulo={
+                  // Pausada há mais de 4 semanas lê "0/N", que parece
+                  // "nunca fez". O motivo vai junto do número.
+                  paused && adherence.data.done === 0
+                    ? "nas últimas 4 semanas, pausada"
+                    : "nas últimas 4 semanas"
+                }
+              />
               {adherence.data.moved > 0 ? (
-                <div>
-                  <span className="tnum text-base font-semibold text-brand">
-                    {adherence.data.moved}
-                  </span>
-                  <p className="mt-0.5 text-2xs text-muted">
-                    movida{adherence.data.moved === 1 ? "" : "s"}
-                  </p>
-                </div>
+                <Numero
+                  valor={adherence.data.moved}
+                  rotulo={adherence.data.moved === 1 ? "movida" : "movidas"}
+                />
               ) : null}
-
               {adherence.data.skipped > 0 ? (
-                <div>
-                  <span className="tnum text-base font-semibold text-ink-2">
-                    {adherence.data.skipped}
-                  </span>
-                  <p className="mt-0.5 text-2xs text-muted">
-                    pulada{adherence.data.skipped === 1 ? "" : "s"}
-                  </p>
-                </div>
+                <Numero
+                  valor={adherence.data.skipped}
+                  rotulo={adherence.data.skipped === 1 ? "pulada" : "puladas"}
+                />
               ) : null}
-
               {adherence.data.target_per_week ? (
-                <div className="ml-auto text-right">
-                  <span className="tnum text-base font-semibold">
-                    {adherence.data.per_week.toFixed(1)}x
-                  </span>
-                  <p className="mt-0.5 text-2xs text-muted">
-                    meta {adherence.data.target_per_week}x/semana
-                  </p>
-                </div>
+                <Numero
+                  valor={`${adherence.data.per_week.toFixed(1)}x`}
+                  rotulo={`meta ${adherence.data.target_per_week}x/semana`}
+                />
               ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={onToggle}
-            aria-expanded={expanded}
-          >
-            {expanded ? "esconder" : "ver ocorrências"}
-            <IconChevronDown
-              className={cx(
-                "h-3.5 w-3.5 transition-transform duration-200",
-                expanded && "rotate-180",
-              )}
-            />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            loading={togglePause.isPending}
-            onClick={() => togglePause.mutate()}
-          >
-            {togglePause.isPending ? null : paused ? (
-              <IconPlay className="h-3.5 w-3.5" />
-            ) : (
-              <IconPause className="h-3.5 w-3.5" />
-            )}
-            {paused ? "retomar" : "pausar"}
-          </Button>
-          {!paused ? (
-            <span className="text-2xs text-faint">pausar não apaga o histórico</span>
+            </p>
           ) : null}
+
+          <div className="-ml-3 mt-2 flex flex-wrap items-center gap-x-1">
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={onToggle}
+              aria-expanded={expanded}
+            >
+              {expanded ? "esconder" : "ver ocorrências"}
+              <IconChevronDown
+                className={cx(
+                  "transition-transform duration-200",
+                  expanded && "rotate-180",
+                )}
+              />
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              loading={togglePause.isPending}
+              onClick={() => togglePause.mutate()}
+            >
+              {togglePause.isPending ? null : paused ? <IconPlay /> : <IconPause />}
+              {paused ? "retomar" : "pausar"}
+            </Button>
+            {!paused ? (
+              <span className="px-3 text-sm text-faint">
+                pausar não apaga o histórico
+              </span>
+            ) : null}
+          </div>
         </div>
+
+        {regra.dias ? (
+          <SemanaDaRotina
+            dias={regra.dias}
+            flexibility={routine.flexibility}
+            pausada={paused}
+          />
+        ) : null}
       </div>
 
       {expanded ? (
-        <div className="animate-fade-in border-t border-line bg-surface-2/40 px-4 py-3.5 md:px-5">
+        <div className="animate-fade-in pt-3">
           {occurrences.isLoading ? (
-            <p className="flex items-center gap-2 text-xs text-muted">
+            <p className="flex items-center gap-2 text-sm text-muted">
               <Spinner /> carregando…
             </p>
           ) : (occurrences.data?.length ?? 0) === 0 ? (
-            <p className="text-xs text-muted">Nenhuma ocorrência ainda.</p>
+            <p className="text-sm text-muted">Nenhuma ocorrência ainda.</p>
           ) : (
-            <ul className="divide-y divide-line/60">
+            <ul className="divide-y divide-line">
               {occurrences.data?.map((occurrence) => (
                 <OccurrenceRow
                   key={`${occurrence.routine_id}-${occurrence.start}`}
@@ -306,7 +274,7 @@ function RoutineCard({
           )}
         </div>
       ) : null}
-    </Panel>
+    </li>
   );
 }
 
@@ -347,8 +315,8 @@ function OccurrenceRow({
   });
 
   return (
-    <li className="flex flex-wrap items-center gap-2 py-2 text-xs">
-      <span className="tnum min-w-0 flex-1 truncate text-muted">
+    <li className="flex min-h-[2.75rem] flex-wrap items-center gap-x-4 py-1.5 text-sm">
+      <span className="tnum min-w-0 flex-1 truncate">
         {range(occurrence.start, occurrence.end, timezone)}
       </span>
 
@@ -359,7 +327,9 @@ function OccurrenceRow({
       ) : null}
 
       {occurrence.moved_to ? (
-        <span className="text-brand">→ {moment(occurrence.moved_to, timezone)}</span>
+        <span className="tnum text-muted">
+          para {moment(occurrence.moved_to, timezone)}
+        </span>
       ) : null}
 
       {/* Marcação rápida (§8.1): só para o que já passou. Oferecer
@@ -371,18 +341,16 @@ function OccurrenceRow({
             onClick={() => mark.mutate("done")}
             disabled={mark.isPending}
             aria-label="Marcar como feita"
-            className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-ok transition-colors hover:bg-ok/15 disabled:opacity-40"
+            className="elo flex min-h-[2.25rem] items-center px-2 disabled:opacity-40"
           >
-            <IconCheck className="h-3 w-3" />
             feito
           </button>
           <button
             onClick={() => mark.mutate("skipped")}
             disabled={mark.isPending}
             aria-label="Marcar como pulada"
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-muted transition-colors hover:bg-surface-3 hover:text-ink disabled:opacity-40"
+            className="elo flex min-h-[2.25rem] items-center px-2 disabled:opacity-40"
           >
-            <IconSkip className="h-3 w-3" />
             pulei
           </button>
         </span>
@@ -409,7 +377,7 @@ const WEEKDAY: Record<string, string> = {
   SU: "dom",
 };
 
-function describeRule(rrule: string): string {
+function lerRegra(rrule: string): { texto: string; dias: string[] | null } {
   const parts = new Map(
     rrule
       .replace(/^RRULE:/i, "")
@@ -421,14 +389,55 @@ function describeRule(rrule: string): string {
   const byDay = parts.get("BYDAY");
 
   if (freq === "WEEKLY" && byDay) {
-    const days = byDay
-      .split(",")
-      .map((day) => WEEKDAY[day.replace(/^[+-]?\d/, "")] ?? day)
-      .join("/");
-    return `toda semana · ${days}`;
+    const dias = byDay.split(",").map((day) => day.replace(/^[+-]?\d/, ""));
+    const nomes = dias.map((day) => WEEKDAY[day] ?? day).join(", ");
+    return { texto: `toda semana, ${nomes}`, dias };
   }
-  if (freq === "DAILY") return "todo dia";
-  if (freq === "WEEKLY") return "toda semana";
-  if (freq === "MONTHLY") return "todo mês";
-  return rrule;
+  if (freq === "DAILY") return { texto: "todo dia", dias: Object.keys(WEEKDAY) };
+  if (freq === "WEEKLY") return { texto: "toda semana", dias: null };
+  if (freq === "MONTHLY") return { texto: "todo mês", dias: null };
+  return { texto: rrule, dias: null };
+}
+
+const ORDEM = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+
+/**
+ * Os dias em que a rotina ocupa a semana, com a forma que o bloco dela
+ * tem na agenda. É figura: os dias já estão escritos ao lado.
+ */
+function SemanaDaRotina({
+  dias,
+  flexibility,
+  pausada,
+}: {
+  dias: string[];
+  flexibility: Flexibility;
+  pausada: boolean;
+}) {
+  const classe = {
+    fixed: "age-fixo inset-x-0",
+    semi_flexible: "bg-wall inset-x-0",
+    flexible: "age-flex inset-x-1 rounded-md",
+  }[flexibility];
+  return (
+    <div aria-hidden className={cx("self-start", pausada && "opacity-50")}>
+      <div className="grid grid-cols-7 text-center text-2xs text-muted">
+        {ORDEM.map((d) => (
+          <span key={d} className="pb-1">
+            {WEEKDAY[d]}
+          </span>
+        ))}
+      </div>
+      <div className="grid h-16 grid-cols-7 overflow-hidden rounded-lg bg-wall">
+        {ORDEM.map((d) => (
+          <span key={d} className="relative">
+            <span className="absolute inset-x-0.5 inset-y-0 rounded-[5px] bg-surface" />
+            {dias.includes(d) ? (
+              <span className={cx("absolute top-5 h-6", classe)} />
+            ) : null}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }

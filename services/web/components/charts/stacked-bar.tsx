@@ -16,18 +16,18 @@
 // no escuro — sempre no que a pessoa não está usando na hora.
 const PALETA = [
   "fill-brand",
-  "fill-proposed",
-  "fill-flexible",
-  "fill-ok",
+  "fill-line-strong",
+  "fill-fixed",
   "fill-warn",
+  "fill-ok",
 ] as const;
 
 export const CORES_DE_LEGENDA = [
   "bg-brand",
-  "bg-proposed",
-  "bg-flexible",
-  "bg-ok",
+  "bg-line-strong",
+  "bg-fixed",
   "bg-warn",
+  "bg-ok",
 ] as const;
 
 export interface Fatia {

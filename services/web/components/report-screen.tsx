@@ -23,17 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { subDays } from "date-fns";
 import { useMemo, useState } from "react";
 
-import {
-  Badge,
-  IconChevronRight,
-  IconReport,
-  LoadError,
-  PageHeader,
-  Panel,
-  Progress,
-  Select,
-  SkeletonList,
-} from "@/components/ui";
+import { LoadError, PageHeader, Select, SkeletonList } from "@/components/ui";
 import { UsagePanel } from "@/components/report/usage-panel";
 import { api } from "@/lib/api-client";
 import { dateOf, duration, percent } from "@/lib/format";
@@ -63,7 +53,7 @@ export function ReportScreen({ timezone }: { timezone: string }) {
   });
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-10">
       <PageHeader
         title="Relatório"
         subtitle={
@@ -83,7 +73,7 @@ export function ReportScreen({ timezone }: { timezone: string }) {
               id="range"
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
-              className="h-9 w-auto text-xs"
+              className="h-10 w-auto text-sm"
             >
               {RANGES.map((option) => (
                 <option key={option.days} value={option.days}>
@@ -95,7 +85,7 @@ export function ReportScreen({ timezone }: { timezone: string }) {
         }
       />
 
-      <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-7">
+      <div className="pagina space-y-10 pt-4">
         {report.isError ? (
           <LoadError
             message="Não consegui montar o relatório."
@@ -108,113 +98,63 @@ export function ReportScreen({ timezone }: { timezone: string }) {
             {/* A frase do domínio, no tamanho que ela merece: é a
                 leitura do período, e vinha em 13px cinza acima de três
                 caixas. Sem elogio, por desenho (§5.9.9). */}
-            <Panel className="px-5 py-5">
-              <p className="whitespace-pre-wrap text-md leading-[1.65] text-ink">
-                {report.data.summary_text}
-              </p>
-            </Panel>
+            {/* O texto é o relatório; os números embaixo são a conferência. */}
+            <p className="max-w-[36rem] whitespace-pre-wrap font-voz text-xl leading-[1.55]">
+              {report.data.summary_text}
+            </p>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Metric
-                label="Sessões de estudo"
-                value={`${report.data.study_done}/${report.data.study_planned}`}
-                note={
+            <dl className="max-w-[40rem] border-t border-line">
+              <Linha
+                rotulo="Sessões de estudo"
+                valor={`${report.data.study_done}/${report.data.study_planned}`}
+                nota={
                   report.data.study_planned > 0
                     ? percent(report.data.study_completion)
                     : "nada planejado"
                 }
-                ratio={
-                  report.data.study_planned > 0
-                    ? report.data.study_done / report.data.study_planned
-                    : null
-                }
               />
-              <Metric
-                label="Tempo estudado"
-                value={duration(report.data.study_done_minutes)}
-                note={`de ${duration(report.data.study_planned_minutes)} planejados`}
-                ratio={
-                  report.data.study_planned_minutes > 0
-                    ? report.data.study_done_minutes / report.data.study_planned_minutes
-                    : null
-                }
+              <Linha
+                rotulo="Tempo estudado"
+                valor={duration(report.data.study_done_minutes)}
+                nota={`de ${duration(report.data.study_planned_minutes)} planejados`}
               />
-              <Metric
-                label="Eventos na agenda"
-                value={String(report.data.events_total)}
-                note="no período"
-                ratio={null}
+              <Linha
+                rotulo="Eventos na agenda"
+                valor={String(report.data.events_total)}
+                nota="no período"
               />
-            </div>
+              {report.data.routines.map((adherence) => (
+                <Linha
+                  key={adherence.routine_id ?? adherence.routine_title}
+                  rotulo={adherence.routine_title}
+                  valor={`${adherence.done}/${adherence.planned}`}
+                  nota={[
+                    adherence.meets_target === true
+                      ? "na meta"
+                      : adherence.meets_target === false
+                        ? `${adherence.per_week.toFixed(1)}x de ${adherence.target_per_week}x`
+                        : null,
+                    adherence.moved > 0
+                      ? `${adherence.moved} movida${adherence.moved === 1 ? "" : "s"}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+              ))}
+            </dl>
 
-            {/* §5.9.9: o relatório procura o padrão. Em destaque porque
-                é a parte acionável — número sozinho descreve, padrão
-                sugere o que mudar. */}
             {report.data.patterns.length > 0 ? (
-              <Panel className="overflow-hidden">
-                <h2 className="text-sm font-semibold text-ink-2 border-b border-line px-5 py-3">
-                  O que chamou atenção
-                </h2>
-                <ul className="divide-y divide-line">
+              <section className="max-w-[36rem]">
+                <h2 className="text-xl">O que chamou atenção</h2>
+                <ul className="mt-2 space-y-2 text-md leading-relaxed text-ink-2">
                   {report.data.patterns.map((pattern) => (
-                    <li
-                      key={pattern}
-                      className="flex items-start gap-2.5 px-5 py-3.5 text-sm leading-relaxed text-ink-2"
-                    >
-                      <IconChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
-                      {pattern}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            ) : null}
-
-            {report.data.routines.length > 0 ? (
-              <section>
-                <h2 className="text-sm font-semibold text-ink-2 px-1 pb-2">Rotinas</h2>
-                <ul className="space-y-2">
-                  {report.data.routines.map((adherence) => (
-                    <Panel
-                      as="li"
-                      key={adherence.routine_id ?? adherence.routine_title}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3.5 md:px-5"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {adherence.routine_title}
-                      </span>
-                      <span className="tnum text-base font-semibold">
-                        {adherence.done}
-                        <span className="text-sm font-normal text-muted">
-                          /{adherence.planned}
-                        </span>
-                      </span>
-                      {adherence.moved > 0 ? (
-                        <span className="text-xs text-muted">
-                          {adherence.moved} movida
-                          {adherence.moved === 1 ? "" : "s"}
-                        </span>
-                      ) : null}
-                      {/* `meets_target` pode ser `null` (sem meta), e
-                          `null` não é "não bateu" — é "não havia meta".
-                          Tratar os dois igual acusaria falta onde não há
-                          compromisso. */}
-                      {adherence.meets_target === true ? (
-                        <Badge tone="ok">na meta</Badge>
-                      ) : adherence.meets_target === false ? (
-                        <Badge tone="neutral">
-                          {adherence.per_week.toFixed(1)}x de{" "}
-                          {adherence.target_per_week}x
-                        </Badge>
-                      ) : null}
-                    </Panel>
+                    <li key={pattern}>{pattern}</li>
                   ))}
                 </ul>
               </section>
             ) : null}
 
-            {/* Consumo do assistente. Período próprio, porque "como foi
-                minha semana de estudo?" e "quanto o Age consumiu?" não
-                precisam da mesma janela. */}
             <UsagePanel />
           </>
         ) : null}
@@ -231,30 +171,21 @@ export function ReportScreen({ timezone }: { timezone: string }) {
  * planejadas); para "eventos na agenda" não há denominador, e desenhar
  * uma barra cheia ali sugeriria uma meta que não existe.
  */
-function Metric({
-  label,
-  value,
-  note,
-  ratio,
+/** Uma linha de conferência: o que é, quanto foi, em relação a quê. */
+function Linha({
+  rotulo,
+  valor,
+  nota,
 }: {
-  label: string;
-  value: string;
-  note: string;
-  ratio: number | null;
+  rotulo: string;
+  valor: string;
+  nota: string;
 }) {
   return (
-    <Panel className="px-4 py-4">
-      <p className="text-sm font-semibold text-ink-2">{label}</p>
-      <p className="tnum mt-2 text-2xl font-semibold leading-none">{value}</p>
-      <p className="mt-1.5 text-xs text-muted">{note}</p>
-      {ratio !== null ? (
-        <Progress
-          value={Math.round(ratio * 100)}
-          tone={ratio >= 0.8 ? "ok" : ratio >= 0.5 ? "brand" : "warn"}
-          label={label}
-          className="mt-3"
-        />
-      ) : null}
-    </Panel>
+    <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,9rem)] items-baseline gap-x-4 border-b border-line py-2.5">
+      <dt className="text-sm text-ink-2">{rotulo}</dt>
+      <dd className="tnum text-right text-lg font-semibold leading-none">{valor}</dd>
+      <dd className="tnum text-sm text-muted">{nota}</dd>
+    </div>
   );
 }

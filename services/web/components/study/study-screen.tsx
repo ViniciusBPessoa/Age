@@ -25,11 +25,9 @@ import {
   IconCheck,
   IconChevronDown,
   IconSkip,
-  IconStudy,
   Input,
   LoadError,
   PageHeader,
-  Panel,
   Progress,
   Select,
   SkeletonList,
@@ -71,7 +69,7 @@ function resumoDosAssuntos(
     partes.push(`${proxima.name} ${quando}`);
   }
 
-  return partes.join(" · ");
+  return partes.join(", ");
 }
 
 export function StudyScreen({ timezone }: { timezone: string }) {
@@ -100,7 +98,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
   }
 
   return (
-    <div className="min-h-dvh pb-16 md:pb-0">
+    <div className="min-h-dvh pb-20 md:pb-10">
       <PageHeader
         title="Estudo"
         subtitle={resumoDosAssuntos(subjects.data, timezone)}
@@ -111,7 +109,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
         }
       />
 
-      <div className="mx-auto max-w-3xl space-y-7 px-4 py-6 md:px-7">
+      <div className="pagina space-y-10 pt-4">
         {/* Marcação rápida (§8.1): "abrir o chat para dizer 'fui à
             academia' é atrito demais". Fica no topo porque é a ação com
             prazo — sessão de ontem não marcada hoje não é marcada
@@ -121,49 +119,46 @@ export function StudyScreen({ timezone }: { timezone: string }) {
             {/* A pergunta sozinha não diz por que está sendo feita, e
                 o motivo é o que convence alguém a responder: sem a
                 marcação, a estimativa não se recalibra (§5.9.8). */}
-            <h2 className="text-sm font-semibold text-ink-2 px-1 pb-1">Como foi?</h2>
-            <p className="px-1 pb-2.5 text-xs text-muted">
+            <h2 className="text-xl">Como foi?</h2>
+            <p className="text-sm text-muted">
               Marcar ajusta a estimativa das próximas sessões.
             </p>
-            <ul className="space-y-2">
+            <ul className="mt-2 border-t border-line">
               {pending.data.map((session) => (
                 <li
                   key={session.id}
-                  className="card border-brand/25 bg-brand/[0.04] px-4 py-3.5"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3"
                 >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {session.topic}
-                        {session.of_parts && session.of_parts > 1 ? (
-                          <span className="font-normal text-muted">
-                            {" "}
-                            · parte {session.part}/{session.of_parts}
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {session.subject} ·{" "}
-                        <span className="tnum">
-                          {range(
-                            session.scheduled_start,
-                            session.scheduled_end,
-                            timezone,
-                          )}
+                  <div className="min-w-[14rem] flex-1">
+                    <p className="text-md font-semibold leading-snug">
+                      {session.topic}
+                      {session.of_parts && session.of_parts > 1 ? (
+                        <span className="font-normal text-muted">
+                          , parte {session.part}/{session.of_parts}
                         </span>
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => setMarking(session)}
-                      >
-                        <IconCheck className="h-3.5 w-3.5" />
-                        feito
-                      </Button>
-                      <MarkSkipped session={session} onDone={refresh} />
-                    </div>
+                      ) : null}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-muted">
+                      <span>{session.subject}</span>
+                      <span className="tnum">
+                        {range(
+                          session.scheduled_start,
+                          session.scheduled_end,
+                          timezone,
+                        )}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setMarking(session)}
+                    >
+                      <IconCheck />
+                      feito
+                    </Button>
+                    <MarkSkipped session={session} onDone={refresh} />
                   </div>
                 </li>
               ))}
@@ -172,7 +167,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
         ) : null}
 
         <section>
-          <h2 className="text-sm font-semibold text-ink-2 px-1 pb-2">Assuntos</h2>
+          <h2 className="text-xl">Assuntos</h2>
 
           {subjects.isError ? (
             <LoadError
@@ -188,7 +183,7 @@ export function StudyScreen({ timezone }: { timezone: string }) {
               espaçada.
             </Empty>
           ) : (
-            <ul className="space-y-2">
+            <ul className="mt-1">
               {subjects.data?.map((subject) => (
                 <SubjectCard
                   key={subject.id}
@@ -234,79 +229,112 @@ function SubjectCard({
   progress?: SubjectProgress;
   onToggle: () => void;
 }) {
+  const dias = subject.deadline ? daysUntil(subject.deadline, timezone) : null;
   return (
-    <Panel as="li" className="overflow-hidden">
+    <li className="border-b border-line">
       <button
+        type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="w-full px-4 py-4 text-left md:px-5"
+        className="group w-full py-5 text-left"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-base font-semibold">
-            {subject.name}
+        <span className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+          <span className="font-voz text-lg">{subject.name}</span>
+          <span className="tnum text-sm text-muted">
+            {subject.sessions_done} de {subject.sessions_planned} sessões feitas
           </span>
           {subject.deadline ? (
-            <Badge tone="warn">prova {dateOf(subject.deadline, timezone)}</Badge>
+            <span
+              className={cx(
+                "tnum ml-auto text-sm",
+                dias !== null && dias >= 0 && dias <= 7
+                  ? "font-semibold text-warn"
+                  : "text-muted",
+              )}
+            >
+              prova {dateOf(subject.deadline, timezone)}
+            </span>
           ) : null}
+        </span>
+        <span className="mt-3 flex items-center gap-3">
+          <Trilho
+            total={subject.sessions_planned}
+            feitas={subject.sessions_done}
+            rotulo={`Progresso de ${subject.name}`}
+          />
           <IconChevronDown
             className={cx(
-              "h-4 w-4 text-muted transition-transform duration-200",
+              "text-muted transition-transform duration-200",
               expanded && "rotate-180",
             )}
           />
-        </div>
-
-        {/* O número grande é o progresso: era 12px cinza ao lado do
-            título, e é a informação que a tela existe para dar. */}
-        <div className="mt-3 flex items-end justify-between gap-3">
-          <span className="tnum text-2xl font-semibold leading-none">
-            {subject.sessions_done}
-            <span className="text-base font-normal text-muted">
-              /{subject.sessions_planned}
-            </span>
-          </span>
-          <span className="text-xs text-muted">sessões feitas</span>
-        </div>
-
-        <Progress
-          value={subject.sessions_done}
-          max={subject.sessions_planned}
-          label={`Progresso de ${subject.name}`}
-          className="mt-2"
-        />
+        </span>
       </button>
 
       {expanded ? (
-        <div className="animate-fade-in border-t border-line bg-surface-2/40 px-4 py-4 md:px-5">
+        <div className="animate-fade-in pb-6">
           {progress ? (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <dl className="flex flex-wrap gap-x-9 gap-y-3">
               <Stat
                 label="Tópicos"
                 value={`${progress.topics_completed}/${progress.topics_total}`}
               />
               <Stat label="Feito" value={duration(progress.total_done_min)} />
               <Stat label="Estimado" value={duration(progress.total_estimated_min)} />
-              {/* Puladas mostradas como fato, sem juízo: §5.9.9 proíbe
-                  elogio vazio, e o espelho disso é não repreender. */}
               <Stat label="Puladas" value={String(progress.sessions_skipped)} />
               <Stat label="Concluído" value={percent(progress.completion)} />
             </dl>
           ) : (
-            <p className="flex items-center gap-2 text-xs text-muted">
+            <p className="flex items-center gap-2 text-sm text-muted">
               <Spinner /> carregando…
             </p>
           )}
         </div>
       ) : null}
-    </Panel>
+    </li>
+  );
+}
+
+/**
+ * As sessões planejadas, uma a uma: feita é janela fechada, a que falta
+ * continua aberta. Acima de 30 viraria risco, e aí é barra corrida.
+ */
+function Trilho({
+  total,
+  feitas,
+  rotulo,
+}: {
+  total: number;
+  feitas: number;
+  rotulo: string;
+}) {
+  if (total > 30 || total === 0) {
+    return <Progress value={feitas} max={total} label={rotulo} className="flex-1" />;
+  }
+  return (
+    <span
+      role="progressbar"
+      aria-label={rotulo}
+      aria-valuenow={feitas}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      className="flex h-7 flex-1 gap-1 rounded-lg bg-wall p-1"
+    >
+      {Array.from({ length: total }).map((_, i) => (
+        <span
+          key={i}
+          className={cx("flex-1 rounded-[4px]", i < feitas ? "bg-brand" : "bg-surface")}
+        />
+      ))}
+    </span>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-sm font-semibold text-ink-2">{label}</dt>
-      <dd className="tnum mt-1 text-base font-semibold">{value}</dd>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="tnum text-lg font-semibold">{value}</dd>
     </div>
   );
 }
@@ -328,7 +356,7 @@ function MarkSkipped({
   return (
     <Button
       size="sm"
-      variant="secondary"
+      variant="quiet"
       loading={mark.isPending}
       onClick={() => mark.mutate()}
     >
@@ -369,7 +397,7 @@ function MarkDoneDialog({
     <Dialog
       open
       onClose={onClose}
-      title={`Feito · ${session.topic}`}
+      title={`Feito: ${session.topic}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

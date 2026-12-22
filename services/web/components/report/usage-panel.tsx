@@ -28,7 +28,7 @@ import { useMemo, useState } from "react";
 
 import { BarChart } from "@/components/charts/bar-chart";
 import { CORES_DE_LEGENDA, StackedBar } from "@/components/charts/stacked-bar";
-import { LoadError, Numero, Panel, Segmented, SkeletonList } from "@/components/ui";
+import { LoadError, Numero, Segmented, SkeletonList } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { formatTokens, formatUsd, useMostrarCusto } from "@/lib/usar-custo";
 import type { UsageSummary } from "@/lib/types";
@@ -93,8 +93,8 @@ export function UsagePanel() {
 
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
-        <h2 className="text-sm font-semibold text-ink-2">Uso do assistente</h2>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pb-2 pt-8">
+        <h2 className="text-xl">Uso do assistente</h2>
         {/* Botões com `aria-pressed`, não rádio: um `<label>` em volta
             de `<input>` não propaga clique em jsdom, e quatro opções
             cabem bem como grupo segmentado. */}
@@ -114,9 +114,7 @@ export function UsagePanel() {
       ) : uso.isLoading ? (
         <SkeletonList rows={2} />
       ) : uso.data == null ? null : uso.data.turns === 0 ? (
-        <Panel className="px-5 py-6">
-          <p className="text-sm text-muted">Nenhuma mensagem neste período.</p>
-        </Panel>
+        <p className="text-sm text-muted">Nenhuma mensagem neste período.</p>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-x-8 gap-y-3 py-2">
@@ -144,8 +142,8 @@ export function UsagePanel() {
             ) : null}
           </div>
 
-          <Panel className="px-4 py-4">
-            <p className="text-sm font-semibold text-ink-2 pb-3">Tokens por dia</p>
+          <div className="pt-3">
+            <p className="pb-2 text-sm font-semibold">Tokens por dia</p>
             <BarChart
               bars={barras}
               ariaLabel={`Tokens por dia, de ${uso.data.period_start.slice(
@@ -157,11 +155,11 @@ export function UsagePanel() {
               caption="Tokens consumidos por dia"
               formatValue={formatTokens}
             />
-          </Panel>
+          </div>
 
           {uso.data.by_model.length > 0 ? (
-            <Panel className="px-4 py-4">
-              <p className="text-sm font-semibold text-ink-2 pb-3">Por modelo</p>
+            <div className="max-w-[30rem] pt-3">
+              <p className="pb-2 text-sm font-semibold">Por modelo</p>
               <StackedBar
                 slices={uso.data.by_model.map((m) => ({
                   label: m.model,
@@ -174,11 +172,11 @@ export function UsagePanel() {
                 {uso.data.by_model.map((m, i) => (
                   <li
                     key={`${m.provider_key}:${m.model}`}
-                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
                   >
                     <span
                       aria-hidden="true"
-                      className={`h-2 w-2 shrink-0 rounded-full ${
+                      className={`h-2.5 w-2.5 shrink-0 rounded-[3px] ${
                         CORES_DE_LEGENDA[i % CORES_DE_LEGENDA.length]
                       }`}
                     />
@@ -196,11 +194,11 @@ export function UsagePanel() {
                   </li>
                 ))}
               </ul>
-            </Panel>
+            </div>
           ) : null}
 
           {mostrarCusto && temHistoricoAntigo ? (
-            <p className="px-1 text-xs leading-relaxed text-faint">
+            <p className="px-1 text-sm leading-relaxed text-faint">
               Custos de antes de 20/10/2026 foram estimados pelo preço mais caro, sem o
               desconto de cache — são um teto, não a fatura.
             </p>
