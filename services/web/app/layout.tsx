@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#17201e" },
-    { media: "(prefers-color-scheme: light)", color: "#edf1ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#1d1e1f" },
+    { media: "(prefers-color-scheme: light)", color: "#eff0f1" },
   ],
   // `maximum-scale` deliberadamente ausente: travar o zoom é uma falha
   // de acessibilidade comum em app mobile, e quem precisa ampliar texto

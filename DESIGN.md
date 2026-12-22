@@ -29,17 +29,18 @@ Os tokens ficam em `services/web/app/globals.css`, em canais RGB, e viram classe
 
 | Token | Claro | Escuro | Função |
 |---|---|---|---|
-| `canvas` | `#edf1ee` | `#17201e` | fundo da página |
-| `surface` | `#fdfefd` | `#0f1615` | janela: tempo livre, painel, campo |
-| `surface-2`, `surface-3` | `#e0e8e4` `#d3ddd8` | `#22302c` `#2f3f3a` | realce ao passar o mouse; item selecionado |
-| `wall` | `#cbd6d0` | `#2a3835` | parede: tempo ocupado, trilhos |
-| `ink`, `ink-2` | `#1b2a26` `#35473f` | `#e6eeea` `#c8d4ce` | texto |
-| `muted`, `faint` | `#465750` `#4d5e57` | `#adbdb6` `#a3b3ac` | texto de apoio; os dois passam de 4,5:1 |
-| `line`, `line-strong` | `#c6d1cb` `#6c8178` | `#35463f` `#72897f` | divisória; contorno de controle (3:1) |
-| `brand` | `#1d5a48` | `#9fd3be` | ação: botão principal, marcado |
-| `proposed` | `#fbd35a` | `#f6cf5c` | **só** proposta e o botão que a aprova |
+| `canvas` | `#eff0f1` | `#1d1e1f` | fundo da página |
+| `surface` | `#fdfeff` | `#141416` | janela: tempo livre, painel, campo |
+| `surface-2`, `surface-3` | `#e5e6e7` `#d9dadb` | `#2c2d2e` `#3a3b3d` | realce ao passar o mouse; item selecionado |
+| `wall` | `#d2d3d4` | `#343536` | parede: tempo ocupado, trilhos |
+| `ink`, `ink-2` | `#262627` `#424243` | `#ebecee` `#d4d6d8` | texto |
+| `muted`, `faint` | `#525254` `#59595b` | `#b7b9ba` `#adafb0` | texto de apoio; os dois passam de 4,5:1 |
+| `line`, `line-strong` | `#cdcecf` `#7b7b7c` | `#414243` `#828385` | divisória; contorno de controle (3:1) |
+| `brand` | `#1f2023` | `#eceded` | ação: botão principal, marcado |
+| `proposed` | `#ffd23f` | `#ffd550` | **só** proposta e o botão que a aprova |
 | `warn`, `danger`, `ok` | `#83420c` `#9c2b2e` `#1a5f3e` | `#f2ad78` `#ff9d95` `#86d3a8` | atenção, erro, sucesso, em texto e ícone |
 
+- Grafite: a base é cinza neutro e o botão principal é quase preto (quase branco no escuro). Só têm cor a proposta, a faixa de categoria e os avisos.
 - `brand` não é `flexible`, e `warn` não é `semi`: ação e aviso não se confundem com evento.
 - Sobre `fixed`, só `ink` e `ink-2`. Sobre `proposed`, só `proposed-ink`.
 - `proposed` não serve para texto: não tem contraste no claro.

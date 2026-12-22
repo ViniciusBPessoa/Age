@@ -106,7 +106,7 @@ export function Balao({
       {celular ? (
         <div
           aria-hidden
-          className="fixed inset-0 z-40 bg-[rgb(9_15_13/0.55)] animate-fade-in"
+          className="fixed inset-0 z-40 bg-[rgb(12_12_14/0.55)] animate-fade-in"
         />
       ) : null}
       <div
