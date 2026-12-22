@@ -18,10 +18,10 @@ from app.core.tracing import current_trace_id
 from app.core.turnos import devolver_vaga, ocupar_vaga
 from app.models import Message, MessageAttachment
 from app.repositories import conversations as repo
+from app.repositories.turn_sync import apply_title_suggestion, drain_turn_outputs
 from app.services.conversations.anexos import vincular_anexos
 from app.services.conversations.gestao import carregar, ler_cursor
 from app.services.plan_store import promote_drafts
-from app.services.turn_sync import apply_title_suggestion, drain_turn_outputs
 
 
 @dataclass(frozen=True)

@@ -71,9 +71,7 @@ async def _exigir_provedor_do_catalogo(provider_key: str) -> None:
     """
     catalogo = {p["key"] for p in await _worker_call("/internal/llm/providers")}
     if provider_key not in catalogo:
-        raise ConteudoRecusado(
-            "unknown_provider", "Este provedor não existe no Age."
-        )
+        raise ConteudoRecusado("unknown_provider", "Este provedor não existe no Age.")
 
 
 async def catalogo() -> list[dict]:
@@ -124,9 +122,7 @@ async def origem_da_chave(db: AsyncSession, user_id: UUID) -> OrigemDaChave:
     )
 
 
-async def listar(
-    db: AsyncSession, user_id: UUID
-) -> list[tuple[LLMCredential, bool]]:
+async def listar(db: AsyncSession, user_id: UUID) -> list[tuple[LLMCredential, bool]]:
     """Cada chave e se ela atende.
 
     Uma chave mock salva no dev não atende em produção. Dizer que está

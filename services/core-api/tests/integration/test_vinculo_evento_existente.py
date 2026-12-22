@@ -401,7 +401,7 @@ class TestOCasoMedido:
             )
             await _aplicar(db, user_id, turn)
 
-            from app.services.task_store import read_tasks
+            from app.repositories.tasks import read_tasks
 
             async with db(user_id) as s:
                 entradas = await read_tasks(s, user_id)
@@ -546,7 +546,7 @@ class TestQuandoNaoDaParaLigar:
             cal = await _calendario(db, dono)
             bloco = await _bloco(db, dono, cal, titulo="bloco do dono")
 
-            from app.services.task_store import resolve_events
+            from app.repositories.tasks import resolve_events
 
             async with db(intruso) as s:
                 achados = await resolve_events(s, intruso, [str(bloco)])
@@ -618,7 +618,7 @@ class TestIdempotenciaEDesfazer:
             plano, _res, pares = await _aplicar(db, user_id, turn)
             assert pares == 1
 
-            from app.services.task_store import remove_links_for_plan
+            from app.repositories.tasks import remove_links_for_plan
 
             async with db(user_id) as s:
                 await remove_links_for_plan(s, user_id, plano.id)

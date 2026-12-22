@@ -13,7 +13,7 @@ from app.core.crypto import decifrar_texto
 from app.core.erros import NaoEncontrado, PedidoInvalido
 from app.models import Conversation
 from app.repositories import conversations as repo
-from app.services.turn_sync import (
+from app.repositories.turn_sync import (
     apply_pending_titles,
     apply_title_suggestion,
     drain_turn_outputs,
@@ -46,9 +46,7 @@ async def carregar(
 _BUSCA_MAX_MENSAGENS = 5000
 
 
-async def _conversas_com_texto(
-    db: AsyncSession, user_id: UUID, q: str
-) -> set[UUID]:
+async def _conversas_com_texto(db: AsyncSession, user_id: UUID, q: str) -> set[UUID]:
     """Conversas com alguma mensagem que contém TODAS as palavras de `q`.
 
     Sem diferença de maiúscula. Equivale ao `plainto_tsquery('simple')`
@@ -143,9 +141,7 @@ async def criar(
     )
 
 
-async def abrir(
-    db: AsyncSession, user_id: UUID, conversation_id: UUID
-) -> Conversation:
+async def abrir(db: AsyncSession, user_id: UUID, conversation_id: UUID) -> Conversation:
     """A conversa com o que o worker já produziu para ela."""
     await carregar(db, user_id, conversation_id)
     await drain_turn_outputs(db, user_id, conversation_id)

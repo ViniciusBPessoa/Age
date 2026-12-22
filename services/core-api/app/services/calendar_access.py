@@ -16,7 +16,6 @@ import logging
 from datetime import datetime, time, timedelta
 from uuid import UUID
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.calendar.local import LocalCalendar
@@ -26,6 +25,7 @@ from app.domain.scheduler import (
     ScoringWeights,
 )
 from app.ports.calendar import BusyInterval, Event, Flexibility
+from app.repositories import calendar as repo
 
 log = logging.getLogger("core-api.calendar_access")
 
@@ -36,23 +36,7 @@ MAX_WINDOW = timedelta(days=90)
 
 async def load_policy(db: AsyncSession, user_id: UUID) -> SchedulingPolicy:
     """Monta a política a partir das preferências do usuário (§6.1)."""
-    row = (
-        await db.execute(
-            text(
-                """
-                SELECT u.timezone, p.working_hours, p.blocked_windows,
-                       p.preferred_study_times, p.session_min, p.session_max,
-                       p.break_min, p.max_hours_per_day, p.buffer_min,
-                       p.scoring_weights
-                FROM core.users u
-                LEFT JOIN core.user_preferences p ON p.user_id = u.id
-                WHERE u.id = :uid
-                """
-            ),
-            {"uid": str(user_id)},
-        )
-    ).first()
-
+    row = await repo.preferencias_de_agenda(db, user_id)
     if row is None:
         return SchedulingPolicy()
 
@@ -185,7 +169,7 @@ async def read_events(
 
     # Eventos de provedores externos vêm da sombra, não de chamada ao
     # provedor: a sombra é o cache que o worker de sync mantém (§6.3).
-    shadow = await _read_shadow(db, user_id, start, end)
+    shadow = await repo.eventos_externos(db, user_id, start, end)
     all_events = [*events, *shadow]
 
     if not include_titles:
@@ -194,53 +178,6 @@ async def read_events(
         all_events = [replace(e, title="(ocupado)") for e in all_events]
 
     return sorted(all_events, key=lambda e: e.start)
-
-
-async def _read_shadow(
-    db: AsyncSession, user_id: UUID, start: datetime, end: datetime
-) -> list[Event]:
-    rows = await db.execute(
-        text(
-            """
-            SELECT s.external_event_id, s.external_calendar_id, s.title,
-                   s.start_at, s.end_at, s.all_day, s.location,
-                   s.recurrence, s.flexibility, s.created_by_age, s.etag,
-                   sel.send_titles_to_llm
-            FROM core.events_shadow s
-            JOIN core.calendar_selections sel
-              ON sel.connection_id = s.connection_id
-             AND sel.external_calendar_id = s.external_calendar_id
-            WHERE s.user_id = :uid
-              AND s.deleted_at IS NULL
-              AND sel.read_enabled = true
-              AND s.start_at < :end AND s.end_at > :start
-            ORDER BY s.start_at
-            """
-        ),
-        {"uid": str(user_id), "start": start, "end": end},
-    )
-
-    out: list[Event] = []
-    for r in rows.all():
-        # Calendário marcado como "não enviar títulos" conta como
-        # ocupado sem expor o que é (§9.3).
-        title = r[2] if r[11] else "(ocupado)"
-        out.append(
-            Event(
-                id=r[0],
-                calendar_id=r[1],
-                title=title or "(sem título)",
-                start=r[3],
-                end=r[4],
-                all_day=r[5],
-                location=r[6] if r[11] else None,
-                recurrence=r[7],
-                flexibility=Flexibility(r[8]),
-                source="age" if r[9] else None,
-                etag=r[10],
-            )
-        )
-    return out
 
 
 async def read_busy(
@@ -257,26 +194,10 @@ async def read_busy(
     calendars = await local.list_calendars()
     busy = await local.free_busy([c.id for c in calendars], start, end)
 
-    rows = await db.execute(
-        text(
-            """
-            SELECT s.start_at, s.end_at
-            FROM core.events_shadow s
-            JOIN core.calendar_selections sel
-              ON sel.connection_id = s.connection_id
-             AND sel.external_calendar_id = s.external_calendar_id
-            WHERE s.user_id = :uid
-              AND s.deleted_at IS NULL
-              AND s.all_day = false
-              AND sel.read_enabled = true
-              AND s.start_at < :end AND s.end_at > :start
-            """
-        ),
-        {"uid": str(user_id), "start": start, "end": end},
-    )
+    externos = await repo.ocupacao_externa(db, user_id, start, end)
     busy.extend(
         BusyInterval(start=max(r[0], start), end=min(r[1], end))
-        for r in rows.all()
+        for r in externos
     )
     return busy
 

@@ -13,18 +13,8 @@ from app.api.internal.auth import WorkerUser
 from app.api.routines import MarkOccurrenceIn, _adherence_out
 from app.core.db import user_session
 from app.core.limites import Id, Instante
+from app.services import routines
 from app.services.calendar_access import load_policy
-from app.services.routine_store import (
-    adherence_for,
-    describe_changes,
-    describe_report,
-    load_routine,
-    load_routines,
-    mark_occurrence,
-    pending_external_changes,
-    period_report,
-    record_external_change,
-)
 
 # ---------------------------------------------------------------
 # Superfície interna
@@ -39,7 +29,7 @@ async def internal_list(user_id: WorkerUser) -> dict:
 
         now = datetime.now(UTC)
         out = []
-        for routine in await load_routines(db, user_id):
+        for routine in await routines.load_routines(db, user_id):
             try:
                 nxt = next_occurrence(routine, after=now)
             except ValueError:
@@ -68,8 +58,8 @@ async def internal_adherence(
     async with user_session(user_id) as db:
         now = datetime.now(UTC)
         out = []
-        for routine in await load_routines(db, user_id):
-            entry = await adherence_for(
+        for routine in await routines.load_routines(db, user_id):
+            entry = await routines.adherence_for(
                 db,
                 user_id,
                 routine,
@@ -94,7 +84,7 @@ async def internal_report(
     async with user_session(user_id) as db:
         now = datetime.now(UTC)
         policy = await load_policy(db, user_id)
-        data = await period_report(
+        data = await routines.period_report(
             db,
             user_id,
             period_start=now - timedelta(days=days),
@@ -113,7 +103,7 @@ async def internal_report(
             "routines": [_adherence_out(a).model_dump() for a in data.routines],
             "events_total": data.events_total,
             "patterns": list(data.patterns),
-            "summary_text": describe_report(data),
+            "summary_text": routines.describe_report(data),
         }
 
 
@@ -126,12 +116,12 @@ async def internal_external_changes(user_id: WorkerUser) -> dict:
     mudança ser "reconhecida" sem o usuário ter lido nada.
     """
     async with user_session(user_id) as db:
-        pending = await pending_external_changes(db, user_id)
+        pending = await routines.pending_external_changes(db, user_id)
         policy = await load_policy(db, user_id)
         return {
             "count": len(pending),
             "conflict_count": sum(1 for c in pending if c.is_conflict),
-            "summary_text": describe_changes(
+            "summary_text": routines.describe_changes(
                 pending, timezone_name=policy.timezone
             ),
         }
@@ -161,7 +151,7 @@ async def internal_mark(
         )
 
     async with user_session(user_id) as db:
-        ok = await mark_occurrence(
+        ok = await routines.mark_occurrence(
             db,
             user_id,
             routine_id=routine_id,
@@ -179,12 +169,12 @@ async def internal_mark(
                 )
             }
 
-        routine = await load_routine(db, user_id, routine_id)
+        routine = await routines.load_routine(db, user_id, routine_id)
         if routine is None:
             return {"status": payload.status}
 
         now = datetime.now(UTC)
-        entry = await adherence_for(
+        entry = await routines.adherence_for(
             db,
             user_id,
             routine,
@@ -219,7 +209,7 @@ async def internal_record_change(
     `core`.
     """
     async with user_session(user_id) as db:
-        change_id = await record_external_change(
+        change_id = await routines.record_external_change(
             db,
             user_id,
             change_kind=payload.change_kind,

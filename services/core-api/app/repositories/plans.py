@@ -55,9 +55,7 @@ def _task_json(task: Task) -> dict:
         "due_date": task.due_date.isoformat() if task.due_date else None,
         "due_at": task.due_at.isoformat() if task.due_at else None,
         "status": task.status.value,
-        "completed_at": (
-            task.completed_at.isoformat() if task.completed_at else None
-        ),
+        "completed_at": (task.completed_at.isoformat() if task.completed_at else None),
         "priority": task.priority.value if task.priority else None,
         "labels": list(task.labels),
         "parent_id": task.parent_id,
@@ -77,12 +75,8 @@ def task_from_json(raw: dict) -> Task:
         list_id=raw.get("list_id") or "",
         title=raw.get("title") or "(sem título)",
         notes=raw.get("notes"),
-        due_date=(
-            date.fromisoformat(raw["due_date"]) if raw.get("due_date") else None
-        ),
-        due_at=(
-            datetime.fromisoformat(raw["due_at"]) if raw.get("due_at") else None
-        ),
+        due_date=(date.fromisoformat(raw["due_date"]) if raw.get("due_date") else None),
+        due_at=(datetime.fromisoformat(raw["due_at"]) if raw.get("due_at") else None),
         status=TaskStatus(raw.get("status", "open")),
         completed_at=(
             datetime.fromisoformat(raw["completed_at"])
@@ -220,9 +214,7 @@ async def persist_plan(db: AsyncSession, plan: Plan) -> None:
                 # Lista de pares, não de ids: `(kind, id)`, porque o id
                 # sozinho não diz em qual das duas tabelas de evento
                 # procurar (ver a migração 0011).
-                "event_refs": _json(
-                    [[kind, ref] for kind, ref in item.event_refs]
-                ),
+                "event_refs": _json([[kind, ref] for kind, ref in item.event_refs]),
             },
         )
 
@@ -308,18 +300,14 @@ async def load_plan(
                 sequence=r[10],
                 status=ItemStatus(r[11]),
                 reorder_ids=tuple(r[12] or ()),
-                event_refs=tuple(
-                    (par[0], par[1]) for par in (r[13] or ())
-                ),
+                event_refs=tuple((par[0], par[1]) for par in (r[13] or ())),
             )
         )
 
     return plan
 
 
-async def mark_applied(
-    db: AsyncSession, user_id: UUID, plan_id: UUID, result
-) -> None:
+async def mark_applied(db: AsyncSession, user_id: UUID, plan_id: UUID, result) -> None:
     await db.execute(
         text(
             """
@@ -364,9 +352,7 @@ async def mark_applied(
         )
 
 
-async def mark_rejected(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
-) -> None:
+async def mark_rejected(db: AsyncSession, user_id: UUID, plan_id: UUID) -> None:
     await db.execute(
         text(
             # Só o que ainda espera decisão: rejeitar depois de aplicar
@@ -480,9 +466,7 @@ async def ids_dos_planos(
     return [row[0] for row in rows.all()]
 
 
-async def descartar_item(
-    db: AsyncSession, user_id: UUID, item_id: UUID
-) -> bool:
+async def descartar_item(db: AsyncSession, user_id: UUID, item_id: UUID) -> bool:
     """`False` se o item não existe ou já foi decidido."""
     row = await db.execute(
         text(
@@ -553,9 +537,7 @@ async def remarcar_item(
     return row.scalar_one_or_none() is not None
 
 
-async def a_desfazer(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
-) -> Sequence[Row]:
+async def a_desfazer(db: AsyncSession, user_id: UUID, plan_id: UUID) -> Sequence[Row]:
     rows = await db.execute(
         text(
             """
@@ -573,9 +555,7 @@ async def a_desfazer(
     return rows.all()
 
 
-async def marcar_desfeito(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
-) -> None:
+async def marcar_desfeito(db: AsyncSession, user_id: UUID, plan_id: UUID) -> None:
     await db.execute(
         text(
             """

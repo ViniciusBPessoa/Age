@@ -361,7 +361,7 @@ async def _promote_routine(
     """
     from datetime import timedelta as _td
 
-    from app.services.routine_store import create_routine, materialize
+    from app.repositories.routines import create_routine, materialize
 
     payload = raw.get("payload", {})
     reason = (raw.get("reason") or "").strip()
@@ -434,7 +434,7 @@ async def _promote_routine(
 
 
 async def _load_routine_for_promotion(db, user_id, routine_id):
-    from app.services.routine_store import load_routine
+    from app.repositories.routines import load_routine
 
     routine = await load_routine(db, user_id, routine_id)
     if routine is None:  # pragma: no cover — acabou de ser criada
@@ -486,7 +486,7 @@ async def _load_tasks_by_id(
     if not wanted:
         return {}
 
-    from app.services.task_store import read_tasks
+    from app.repositories.tasks import read_tasks
 
     # `include_done=True`: uma tarefa concluída entre a proposta e a
     # promoção tem de ser ENCONTRADA, para o conflito aparecer na
@@ -526,7 +526,7 @@ async def _eventos_referenciados(
     if not faltando:
         return {}
 
-    from app.services.task_store import resolve_events
+    from app.repositories.tasks import resolve_events
 
     achados: dict[str, Event] = {}
     for achado in await resolve_events(db, user_id, faltando):
@@ -569,7 +569,7 @@ async def _resolver_blocos(
     if not desejados:
         return {}
 
-    from app.services.task_store import resolve_events
+    from app.repositories.tasks import resolve_events
 
     agora = datetime.now(UTC)
     out: dict[str, tuple[str, datetime]] = {}

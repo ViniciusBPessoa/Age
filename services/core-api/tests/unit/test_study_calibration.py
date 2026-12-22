@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.study_store import _MAX_ADJUST, _MIN_SAMPLES
+from app.repositories.study import _MAX_ADJUST, _MIN_SAMPLES
 
 
 def clamp(ratio: float) -> float:

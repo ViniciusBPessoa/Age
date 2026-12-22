@@ -21,11 +21,12 @@ ARQUITETURA.md §5.9.4, §5.9.9 e §5.10. Três responsabilidades:
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.routines import (
@@ -34,8 +35,6 @@ from app.domain.routines import (
     OccurrenceStatus,
     Routine,
     expand,
-    find_skip_patterns,
-    format_moment,
     summarize_adherence,
     validar_recorrencia,
 )
@@ -195,10 +194,7 @@ async def set_routine_state(
         return False
 
     result = await db.execute(
-        text(
-            f"UPDATE core.routines SET {clause} "
-            "WHERE id = :rid AND user_id = :uid"
-        ),
+        text(f"UPDATE core.routines SET {clause} WHERE id = :rid AND user_id = :uid"),
         {"rid": str(routine_id), "uid": str(user_id)},
     )
     return (result.rowcount or 0) > 0
@@ -226,9 +222,7 @@ async def materialize(
     `planned`. É o que o `DO NOTHING` garante, e é mais importante que
     parecer.
     """
-    occurrences = expand(
-        routine, window_start=window_start, window_end=window_end
-    )
+    occurrences = expand(routine, window_start=window_start, window_end=window_end)
     if not occurrences:
         return 0
 
@@ -370,253 +364,6 @@ async def adherence_for(
         period_start=period_start,
         period_end=period_end,
     )
-
-
-# ---------------------------------------------------------------
-# Relatório do período (§5.9.9)
-# ---------------------------------------------------------------
-@dataclass(frozen=True)
-class StudyTotals:
-    planned: int
-    done: int
-    skipped: int
-    planned_minutes: int
-    done_minutes: int
-
-    @property
-    def completion(self) -> float:
-        if self.planned_minutes == 0:
-            return 0.0
-        return self.done_minutes / self.planned_minutes
-
-
-@dataclass(frozen=True)
-class PeriodReport:
-    """Planejado vs. realizado, com o padrão quando houver.
-
-    §5.9.9: dado antes de interpretação, e interpretação só quando o
-    dado sustenta. Este tipo carrega só números e padrões verificados —
-    a redação é do assistente, e o system prompt proíbe elogio que o
-    dado não sustenta.
-    """
-
-    period_start: datetime
-    period_end: datetime
-    study: StudyTotals
-    routines: tuple[Adherence, ...]
-    events_total: int
-    patterns: tuple[str, ...]
-    # O fuso viaja com o relatório para `describe_report` não precisar
-    # recebê-lo de novo em cada chamador — e para ninguém esquecer de
-    # passar e voltar a imprimir UTC.
-    timezone_name: str = "America/Sao_Paulo"
-
-    @property
-    def has_anything(self) -> bool:
-        return (
-            self.study.planned > 0
-            or any(a.planned > 0 for a in self.routines)
-            or self.events_total > 0
-        )
-
-
-async def period_report(
-    db: AsyncSession,
-    user_id: UUID,
-    *,
-    period_start: datetime,
-    period_end: datetime,
-    timezone_name: str = "America/Sao_Paulo",
-) -> PeriodReport:
-    study_row = (
-        await db.execute(
-            text(
-                """
-                SELECT
-                  count(*) AS planned,
-                  count(*) FILTER (WHERE s.status = 'done') AS done,
-                  count(*) FILTER (WHERE s.status = 'skipped') AS skipped,
-                  COALESCE(SUM(
-                    EXTRACT(EPOCH FROM
-                      (s.scheduled_end - s.scheduled_start)) / 60
-                  )::integer, 0) AS planned_min,
-                  COALESCE(SUM(s.actual_min) FILTER (
-                    WHERE s.status = 'done'
-                  ), 0) AS done_min
-                FROM core.study_sessions s
-                WHERE s.user_id = :uid
-                  AND s.scheduled_start >= :ps
-                  AND s.scheduled_start < :pe
-                """
-            ),
-            {"uid": str(user_id), "ps": period_start, "pe": period_end},
-        )
-    ).first()
-
-    study = StudyTotals(
-        planned=study_row[0] or 0,
-        done=study_row[1] or 0,
-        skipped=study_row[2] or 0,
-        planned_minutes=study_row[3] or 0,
-        done_minutes=study_row[4] or 0,
-    )
-
-    routines = await load_routines(db, user_id, include_ended=True)
-    adherences = []
-    for routine in routines:
-        entry = await adherence_for(
-            db,
-            user_id,
-            routine,
-            period_start=period_start,
-            period_end=period_end,
-        )
-        # Rotina sem nenhuma ocorrência no período não entra: linha com
-        # zeros no relatório é ruído, não informação.
-        if entry.planned > 0:
-            adherences.append(entry)
-
-    events_total = (
-        await db.execute(
-            text(
-                """
-                SELECT count(*) FROM core.local_events
-                WHERE user_id = :uid AND deleted_at IS NULL
-                  AND start_at >= :ps AND start_at < :pe
-                """
-            ),
-            {"uid": str(user_id), "ps": period_start, "pe": period_end},
-        )
-    ).scalar_one()
-
-    patterns = await _patterns_for_period(
-        db,
-        user_id,
-        period_start=period_start,
-        period_end=period_end,
-        timezone_name=timezone_name,
-    )
-
-    return PeriodReport(
-        period_start=period_start,
-        period_end=period_end,
-        study=study,
-        routines=tuple(adherences),
-        events_total=events_total,
-        patterns=tuple(patterns),
-        timezone_name=timezone_name,
-    )
-
-
-async def _patterns_for_period(
-    db: AsyncSession,
-    user_id: UUID,
-    *,
-    period_start: datetime,
-    period_end: datetime,
-    timezone_name: str,
-) -> list[str]:
-    """Procura padrão no que foi pulado, cruzando estudo e rotina.
-
-    Cruzar as duas fontes importa: "você pula o que é de manhã" é uma
-    observação sobre a pessoa, não sobre o estudo. Olhar só as sessões
-    de estudo acharia metade do padrão, ou nenhum, por falta de
-    amostras.
-    """
-    # Sessões de estudo, como ocorrências — o detector de padrão
-    # trabalha sobre a mesma forma, e assim há uma regra só.
-    rows = await db.execute(
-        text(
-            """
-            SELECT s.scheduled_start, s.scheduled_end, s.status,
-                   s.actual_min
-            FROM core.study_sessions s
-            WHERE s.user_id = :uid
-              AND s.scheduled_start >= :ps AND s.scheduled_start < :pe
-              AND s.status IN ('done', 'skipped')
-            """
-        ),
-        {"uid": str(user_id), "ps": period_start, "pe": period_end},
-    )
-    pseudo = [
-        Occurrence(
-            routine_id=None,
-            routine_title="estudo",
-            start=r[0],
-            end=r[1],
-            status=OccurrenceStatus(r[2]),
-            actual_min=r[3],
-        )
-        for r in rows.all()
-    ]
-
-    occurrences = await load_occurrences(
-        db, user_id, window_start=period_start, window_end=period_end
-    )
-
-    from app.domain.routines import describe_pattern
-
-    found = find_skip_patterns(
-        [*pseudo, *occurrences], timezone_name=timezone_name
-    )
-    # No máximo dois: §5.9.12 pede resposta curta, e três observações
-    # numa resposta fazem o usuário parar de ler.
-    return [describe_pattern(p) for p in found[:2]]
-
-
-def describe_report(report: PeriodReport) -> str:
-    """Texto do relatório, em bloco monoespaçado (§5.9.12).
-
-    Formato pensado para o modelo citar sem recalcular. Note o que NÃO
-    está aqui: nenhuma frase de elogio, nenhum "parabéns". §5.9.9 é
-    explícito — elogio que não corresponde ao dado destrói a confiança
-    no resto.
-    """
-    if not report.has_anything:
-        start = _local(report.period_start, report.timezone_name)
-        end = _local(report.period_end, report.timezone_name)
-        return (
-            f"Semana de {start:%d/%m} a {end:%d/%m}: "
-            "nada planejado nem registrado."
-        )
-
-    start = _local(report.period_start, report.timezone_name)
-    end = _local(report.period_end, report.timezone_name)
-    lines = [
-        f"Período de {start:%d/%m} a {end:%d/%m}:",
-        "",
-    ]
-
-    if report.study.planned:
-        hours_done = report.study.done_minutes / 60
-        hours_planned = report.study.planned_minutes / 60
-        pct = round(report.study.completion * 100)
-        lines.append(
-            f"Estudo      {report.study.planned} sessões planejadas · "
-            f"{report.study.done} feitas · {report.study.skipped} puladas"
-        )
-        lines.append(
-            f"            {hours_done:.1f}h de {hours_planned:.1f}h  ({pct}%)"
-        )
-
-    for entry in report.routines:
-        label = entry.routine_title[:11].ljust(11)
-        detail = f"{entry.planned} planejadas · {entry.done} feitas"
-        if entry.skipped:
-            detail += f" · {entry.skipped} puladas"
-        if entry.moved:
-            detail += f" · {entry.moved} movidas"
-        lines.append(f"{label} {detail}")
-
-    if report.events_total:
-        lines.append(f"Agenda      {report.events_total} compromissos")
-
-    if report.patterns:
-        lines.append("")
-        for pattern in report.patterns:
-            lines.append(pattern.capitalize() + ".")
-
-    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------
@@ -797,58 +544,75 @@ async def acknowledge_external_changes(
     return result.rowcount or 0
 
 
-def describe_changes(
-    changes: list[ExternalChange],
-    *,
-    timezone_name: str = "America/Sao_Paulo",
-) -> str:
-    """O texto que abre a conversa (§5.10).
-
-    Conflito primeiro e com o que colide nomeado — é a diferença entre
-    informação e ruído.
-
-    O fuso é parâmetro porque os horários vêm do banco em UTC, e dizer
-    "terça 22:00" para um evento das 19:00 faria o usuário achar que o
-    sistema está errado sobre a própria agenda dele.
-    """
-    if not changes:
-        return ""
-
-    lines: list[str] = []
-    for change in changes:
-        when = (
-            format_moment(change.starts_at, timezone_name=timezone_name)
-            if change.starts_at
-            else "sem horário"
-        )
-        verb = {
-            "created": "apareceu",
-            "moved": "mudou de horário",
-            "deleted": "foi removido",
-            "updated": "foi alterado",
-        }.get(change.change_kind, "mudou")
-
-        entry = f"{verb}: '{change.title or 'sem título'}' ({when})"
-        if change.conflicts_with_title:
-            entry += (
-                f" — bate com '{change.conflicts_with_title}', "
-                "que a gente marcou"
-            )
-        lines.append(entry)
-
-    return "\n".join(lines)
-
-
-def _local(moment: datetime, timezone_name: str) -> datetime:
-    from zoneinfo import ZoneInfo
-
-    try:
-        return moment.astimezone(ZoneInfo(timezone_name))
-    except Exception:  # noqa: BLE001
-        return moment.astimezone(ZoneInfo("America/Sao_Paulo"))
-
-
 def _json(value) -> str:
     import json
 
     return json.dumps(value, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------
+# Números do relatório do período (§5.9.9)
+# ---------------------------------------------------------------
+async def totais_de_estudo(
+    db: AsyncSession, user_id: UUID, period_start: datetime, period_end: datetime
+) -> Row:
+    return (
+        await db.execute(
+            text(
+                """
+                SELECT
+                  count(*) AS planned,
+                  count(*) FILTER (WHERE s.status = 'done') AS done,
+                  count(*) FILTER (WHERE s.status = 'skipped') AS skipped,
+                  COALESCE(SUM(
+                    EXTRACT(EPOCH FROM
+                      (s.scheduled_end - s.scheduled_start)) / 60
+                  )::integer, 0) AS planned_min,
+                  COALESCE(SUM(s.actual_min) FILTER (
+                    WHERE s.status = 'done'
+                  ), 0) AS done_min
+                FROM core.study_sessions s
+                WHERE s.user_id = :uid
+                  AND s.scheduled_start >= :ps
+                  AND s.scheduled_start < :pe
+                """
+            ),
+            {"uid": str(user_id), "ps": period_start, "pe": period_end},
+        )
+    ).one()
+
+
+async def total_de_eventos(
+    db: AsyncSession, user_id: UUID, period_start: datetime, period_end: datetime
+) -> int:
+    return (
+        await db.execute(
+            text(
+                """
+                SELECT count(*) FROM core.local_events
+                WHERE user_id = :uid AND deleted_at IS NULL
+                  AND start_at >= :ps AND start_at < :pe
+                """
+            ),
+            {"uid": str(user_id), "ps": period_start, "pe": period_end},
+        )
+    ).scalar_one()
+
+
+async def sessoes_encerradas(
+    db: AsyncSession, user_id: UUID, period_start: datetime, period_end: datetime
+) -> Sequence[Row]:
+    rows = await db.execute(
+        text(
+            """
+            SELECT s.scheduled_start, s.scheduled_end, s.status,
+                   s.actual_min
+            FROM core.study_sessions s
+            WHERE s.user_id = :uid
+              AND s.scheduled_start >= :ps AND s.scheduled_start < :pe
+              AND s.status IN ('done', 'skipped')
+            """
+        ),
+        {"uid": str(user_id), "ps": period_start, "pe": period_end},
+    )
+    return rows.all()

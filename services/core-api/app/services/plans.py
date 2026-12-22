@@ -19,9 +19,9 @@ from app.core.erros import NaoEncontrado, PedidoInvalido
 from app.domain.plan_diff import Plan
 from app.domain.registro import Registro
 from app.repositories import plans
+from app.repositories.tasks import remove_links_for_plan
 from app.services.plan_store import promote_drafts
 from app.services.registros import Registros
-from app.services.task_store import remove_links_for_plan
 
 log = logging.getLogger("core-api.plans")
 
@@ -101,9 +101,7 @@ class Desfeito:
     problemas: list[str]
 
 
-async def desfazer_plano(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
-) -> Desfeito:
+async def desfazer_plano(db: AsyncSession, user_id: UUID, plan_id: UUID) -> Desfeito:
     """Desfaz um plano aplicado, dentro da janela de 7 dias (§5.8).
 
     A reversão é compensatória: deletar o que criamos, mover de volta o
@@ -112,9 +110,7 @@ async def desfazer_plano(
     """
     records = await plans.a_desfazer(db, user_id, plan_id)
     if not records:
-        raise NaoEncontrado(
-            "nothing_to_undo", "Não há nada para desfazer neste plano."
-        )
+        raise NaoEncontrado("nothing_to_undo", "Não há nada para desfazer neste plano.")
 
     provider = LocalCalendar(db=db, user_id=user_id)
     tasks = LocalTasks(db=db, user_id=user_id)

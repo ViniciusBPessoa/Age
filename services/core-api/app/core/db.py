@@ -116,6 +116,12 @@ async def system_session() -> AsyncIterator[AsyncSession]:
             yield session
 
 
+async def responde() -> None:
+    """Levanta se o banco não atende. É o que o `/readyz` pergunta."""
+    async with get_engine().connect() as conn:
+        await conn.execute(text("SELECT 1"))
+
+
 async def dispose_engine() -> None:
     """Fecha o pool. Chamado no shutdown da aplicação."""
     global _engine, _session_factory

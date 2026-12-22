@@ -10,9 +10,8 @@ ainda não conecta.
 """
 
 from fastapi import APIRouter, Response, status
-from sqlalchemy import text
 
-from app.core.db import get_engine
+from app.core.db import responde
 from app.core.redis import get_redis
 
 router = APIRouter(tags=["ops"])
@@ -28,8 +27,7 @@ async def readyz(response: Response) -> dict[str, object]:
     checks: dict[str, str] = {}
 
     try:
-        async with get_engine().connect() as conn:
-            await conn.execute(text("SELECT 1"))
+        await responde()
         checks["postgres"] = "ok"
     except Exception as exc:  # noqa: BLE001 — queremos reportar, não propagar
         checks["postgres"] = f"error: {type(exc).__name__}"

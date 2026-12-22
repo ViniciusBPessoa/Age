@@ -313,9 +313,7 @@ async def turno_e_do_usuario(db: AsyncSession, user_id: UUID, turn_id: UUID) -> 
     return dono.first() is not None
 
 
-async def estado_do_turno(
-    db: AsyncSession, user_id: UUID, turn_id: UUID
-) -> Row | None:
+async def estado_do_turno(db: AsyncSession, user_id: UUID, turn_id: UUID) -> Row | None:
     return (
         await db.execute(
             text(

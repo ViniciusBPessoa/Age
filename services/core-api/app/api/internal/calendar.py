@@ -6,21 +6,12 @@ delicada, e em duas versões divergiria.
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.calendar import _bad_window
 from app.api.internal.auth import WorkerUser
 from app.core.db import user_session
 from app.core.limites import Instante, MapaPequeno
-from app.domain.scheduler import find_free_slots, summarize_workload
-from app.services import propostas
-from app.services.calendar_access import (
-    load_policy,
-    read_busy,
-    read_events,
-)
+from app.services import calendar, propostas
 
 # ---------------------------------------------------------------
 # Interno: o worker lê a agenda por aqui (§3.4)
@@ -37,11 +28,7 @@ async def internal_events(
     # Sessão própria com `app.user_id` do usuário dono do job: a leitura
     # cruzada também passa por RLS (§4.2.3).
     async with user_session(user_id) as db:
-        try:
-            events = await read_events(db, user_id, start, end)
-        except ValueError as exc:
-            raise _bad_window(str(exc)) from exc
-
+        events = await calendar.eventos(db, user_id, start, end)
         return {
             "events": [
                 {
@@ -95,10 +82,8 @@ async def internal_resolve_events(
             },
         )
 
-    from app.services.task_store import resolve_events
-
     async with user_session(user_id) as db:
-        achados = await resolve_events(db, user_id, pedidos)
+        achados = await calendar.resolve_events(db, user_id, pedidos)
         return {
             "events": [
                 {
@@ -124,20 +109,14 @@ async def internal_free_slots(
     count: int = Query(default=10, ge=1, le=50),
 ) -> dict:
     async with user_session(user_id) as db:
-        try:
-            busy = await read_busy(db, user_id, start, end)
-        except ValueError as exc:
-            raise _bad_window(str(exc)) from exc
-
-        policy = await load_policy(db, user_id)
-        slots = find_free_slots(
-            busy=busy,
-            window_start=start,
-            window_end=end,
-            duration=timedelta(minutes=duration_min),
-            policy=policy,
+        slots = await calendar.horarios_livres(
+            db,
+            user_id,
+            start,
+            end,
+            duration_min=duration_min,
             deadline=deadline,
-            max_results=count,
+            count=count,
         )
         return {
             "slots": [
@@ -159,19 +138,7 @@ async def internal_workload(
     end: Instante = Query(...),
 ) -> dict:
     async with user_session(user_id) as db:
-        try:
-            busy = await read_busy(db, user_id, start, end)
-            events = await read_events(db, user_id, start, end)
-        except ValueError as exc:
-            raise _bad_window(str(exc)) from exc
-
-        policy = await load_policy(db, user_id)
-        per_day: dict = {}
-        for event in events:
-            day = event.start.astimezone(policy.tz).date()
-            per_day[day] = per_day.get(day, 0) + 1
-
-        loads = summarize_workload(busy, per_day, start, end, policy)
+        loads, _ = await calendar.carga(db, user_id, start, end)
         return {
             "days": [
                 {

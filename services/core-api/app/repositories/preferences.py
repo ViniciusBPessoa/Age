@@ -40,8 +40,7 @@ async def quer_ver_custo(db: AsyncSession, user_id: UUID) -> bool | None:
     return (
         await db.execute(
             text(
-                "SELECT show_cost_usd FROM core.user_preferences "
-                "WHERE user_id = :uid"
+                "SELECT show_cost_usd FROM core.user_preferences WHERE user_id = :uid"
             ),
             {"uid": str(user_id)},
         )

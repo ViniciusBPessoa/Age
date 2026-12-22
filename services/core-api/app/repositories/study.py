@@ -332,9 +332,9 @@ async def recalibrate_topic(
         "calibrated_min": calibrated,
         "ratio": round(ratio, 2),
         "samples": samples,
-        "direction": "faster" if ratio < 0.95 else (
-            "slower" if ratio > 1.05 else "on_target"
-        ),
+        "direction": "faster"
+        if ratio < 0.95
+        else ("slower" if ratio > 1.05 else "on_target"),
     }
 
 
@@ -360,9 +360,7 @@ async def _maybe_complete_topic(
     )
 
 
-async def _skip_streak(
-    db: AsyncSession, user_id: UUID, topic_id: UUID
-) -> int:
+async def _skip_streak(db: AsyncSession, user_id: UUID, topic_id: UUID) -> int:
     """Quantas sessões consecutivas foram puladas NESTE assunto.
 
     Conta por assunto e não por tópico: pular três sessões de tópicos

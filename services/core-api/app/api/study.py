@@ -11,7 +11,7 @@ core-api, outra no worker — divergiria.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -20,19 +20,7 @@ from pydantic import BaseModel, Field
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Instante, JsonPequeno
-from app.domain.planner import Topic, build_study_plan, describe_shortfall
-from app.repositories.plans import load_plan
-from app.services.calendar_access import MAX_WINDOW, load_policy, read_busy
-from app.services.study_store import (
-    learned_preferences,
-    link_sessions_to_events,
-    list_subjects,
-    mark_session,
-    pending_sessions,
-    persist_study_plan,
-    save_learned_preference,
-    subject_progress,
-)
+from app.services import study
 
 log = logging.getLogger("core-api.study")
 router = APIRouter(prefix="/study", tags=["study"])
@@ -87,174 +75,6 @@ class PreferenceIn(BaseModel):
 
 
 # ---------------------------------------------------------------
-# Núcleo compartilhado entre público e interno
-# ---------------------------------------------------------------
-async def _build_plan(
-    db,
-    user_id: UUID,
-    *,
-    subject: str,
-    topics: list[dict],
-    deadline: str | None,
-    start_from: str | None,
-    include_reviews: bool,
-) -> dict:
-    """Monta o plano de estudo. Usado pelas duas superfícies."""
-    policy = await load_policy(db, user_id)
-    tz = policy.tz
-
-    def parse(value: str | None) -> datetime | None:
-        if not value:
-            return None
-        moment = datetime.fromisoformat(value)
-        return moment if moment.tzinfo else moment.replace(tzinfo=tz)
-
-    deadline_at = parse(deadline)
-    window_start = parse(start_from) or datetime.now(UTC)
-
-    # Janela: até o prazo, ou 30 dias se não houver. Trinta porque é o
-    # horizonte em que um plano de estudo ainda faz sentido — além
-    # disso a agenda muda demais.
-    if deadline_at is not None:
-        # Prazo distante planeja os primeiros 90 dias. Antes, a leitura da
-        # agenda recusava a janela e a pessoa via um erro 500.
-        window_end = min(deadline_at, window_start + MAX_WINDOW)
-    else:
-        window_end = window_start + timedelta(days=30)
-
-    if window_end <= window_start:
-        return {
-            "error": "o prazo já passou",
-            "fits": False,
-            "sessions": [],
-        }
-
-    domain_topics = [
-        Topic(
-            name=t["name"],
-            estimated=timedelta(minutes=int(t["estimated_min"])),
-            order=index,
-            prerequisites=tuple(t.get("prerequisites") or ()),
-        )
-        for index, t in enumerate(topics)
-    ]
-
-    busy = await read_busy(db, user_id, window_start, window_end)
-
-    # Preferências aprendidas sobrepõem a política base: "nada antes
-    # das 10h" dito numa conversa vale aqui (§5.9.7).
-    learned = await learned_preferences(db, user_id)
-    policy = _apply_learned(policy, learned)
-
-    plan = build_study_plan(
-        subject=subject,
-        topics=domain_topics,
-        busy=busy,
-        window_start=window_start,
-        window_end=window_end,
-        policy=policy,
-        deadline=deadline_at,
-        include_reviews=include_reviews,
-    )
-
-    days = {s.start.astimezone(tz).date() for s in plan.sessions}
-
-    return {
-        "subject": plan.subject,
-        "fits": plan.fits,
-        "sessions": [
-            {
-                "title": s.title(plan.subject),
-                "topic": s.topic_name,
-                "kind": s.kind.value,
-                "start": s.start.isoformat(),
-                "end": s.end.isoformat(),
-                "duration_min": int(s.duration.total_seconds() // 60),
-                "reason": _session_reason(s, plan),
-            }
-            for s in plan.sessions
-        ],
-        "total_hours": round(plan.total_scheduled.total_seconds() / 3600, 1),
-        "estimated_hours": round(
-            plan.total_estimated.total_seconds() / 3600, 1
-        ),
-        "days_used": len(days),
-        "slack_days": plan.slack_days,
-        "unplaced": [
-            {"topic": name, "minutes": int(d.total_seconds() // 60)}
-            for name, d in plan.unplaced
-        ],
-        "shortfall": describe_shortfall(plan),
-    }
-
-
-def _session_reason(session, plan) -> str:
-    """Justificativa que vai no cartão de aprovação (§5.7).
-
-    Gerada aqui, a partir do cálculo real — não pelo modelo. Assim a
-    explicação corresponde ao que de fato decidiu o horário.
-    """
-    parts = list(session.reasons)
-
-    if session.kind.value == "review":
-        return parts[0] if parts else "revisão espaçada para fixar"
-
-    if session.of_parts > 1:
-        parts.insert(0, f"parte {session.part} de {session.of_parts}")
-
-    if not parts:
-        return "horário livre antes do prazo"
-    return ", ".join(parts)
-
-
-def _apply_learned(policy, learned: dict):
-    """Aplica preferências aprendidas sobre a política base."""
-    from dataclasses import replace
-    from datetime import time
-
-    from app.domain.scheduler import DailyWindow
-
-    if not learned:
-        return policy
-
-    updated = policy
-
-    # "nada antes das 10h"
-    floor = learned.get("no_study_before")
-    if isinstance(floor, str):
-        try:
-            limit = time.fromisoformat(floor)
-            new_hours = {}
-            for weekday, windows in policy.working_hours.items():
-                adjusted = []
-                for w in windows:
-                    start = max(w.start, limit)
-                    if start < w.end:
-                        adjusted.append(DailyWindow(start=start, end=w.end))
-                if adjusted:
-                    new_hours[weekday] = tuple(adjusted)
-            updated = replace(updated, working_hours=new_hours)
-        except ValueError:
-            log.info("preferência 'no_study_before' inválida")
-
-    # "nunca no fim de semana"
-    if learned.get("no_weekend_study") is True:
-        updated = replace(
-            updated,
-            working_hours={
-                d: w for d, w in updated.working_hours.items() if d < 5
-            },
-        )
-
-    # "sessões de no máximo N minutos"
-    cap = learned.get("max_session_min")
-    if isinstance(cap, int) and 15 <= cap <= 300:
-        updated = replace(updated, session_max=timedelta(minutes=cap))
-
-    return updated
-
-
-# ---------------------------------------------------------------
 # Público
 # ---------------------------------------------------------------
 class PlanPreviewIn(BaseModel):
@@ -274,7 +94,7 @@ async def preview_plan(
     Existe para o painel de estudo poder mostrar "se você estudar isso,
     fica assim" antes de o usuário se comprometer.
     """
-    return await _build_plan(
+    return await study.montar_plano(
         db,
         user.id,
         subject=body.subject,
@@ -308,114 +128,29 @@ async def create_subject(
     rastro; materializar cria compromisso de acompanhamento. Misturar
     os dois faria toda simulação sujar o painel de estudo.
     """
-    if body.plan_id is not None and await load_plan(db, user.id, body.plan_id) is None:
-        # A chave estrangeira não protege: o Postgres a confere por fora
-        # do RLS, e o assunto ficava ligado ao plano de outra pessoa.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "plan_not_found",
-                    "message": "Plano não encontrado.",
-                }
-            },
-        )
-
-    built = await _build_plan(
+    return await study.criar_assunto(
         db,
         user.id,
         subject=body.subject,
         topics=[t.model_dump() for t in body.topics],
-        deadline=body.deadline.isoformat() if body.deadline else None,
-        start_from=body.start_from.isoformat() if body.start_from else None,
-        include_reviews=body.include_reviews,
-    )
-
-    if built.get("error"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": {
-                    "code": "cannot_plan",
-                    "message": built["error"],
-                }
-            },
-        )
-
-    # Reconstrói o StudyPlan de domínio a partir do resultado, para
-    # reusar a mesma persistência que o chat usa.
-    from datetime import datetime as _dt
-
-    from app.domain.planner import (
-        PlannedSession,
-        SessionKind,
-        StudyPlan,
-    )
-    from app.domain.planner import (
-        Topic as DomainTopic,
-    )
-
-    domain_topics = [
-        DomainTopic(
-            name=t.name,
-            estimated=timedelta(minutes=t.estimated_min),
-            order=index,
-            prerequisites=tuple(t.prerequisites),
-        )
-        for index, t in enumerate(body.topics)
-    ]
-
-    plan = StudyPlan(
-        subject=built["subject"],
-        sessions=[
-            PlannedSession(
-                topic_name=s["topic"],
-                kind=SessionKind(s["kind"]),
-                start=_dt.fromisoformat(s["start"]),
-                end=_dt.fromisoformat(s["end"]),
-            )
-            for s in built["sessions"]
-        ],
-        unplaced=[
-            (u["topic"], timedelta(minutes=u["minutes"]))
-            for u in built["unplaced"]
-        ],
-        total_estimated=timedelta(
-            minutes=sum(t.estimated_min for t in body.topics)
-        ),
         deadline=body.deadline,
-    )
-
-    subject_id = await persist_study_plan(
-        db,
-        user.id,
-        plan,
-        domain_topics,
-        plan_id=body.plan_id,
+        start_from=body.start_from,
+        include_reviews=body.include_reviews,
         syllabus=body.syllabus,
+        plan_id=body.plan_id,
     )
-
-    if body.plan_id is not None:
-        await link_sessions_to_events(db, user.id, body.plan_id)
-
-    return {
-        "subject_id": str(subject_id),
-        "sessions_created": len(plan.sessions),
-        "fits": built["fits"],
-        "shortfall": built["shortfall"],
-    }
 
 
 @router.get("/subjects")
 async def get_subjects(user: CurrentUser, db: DbSession) -> list[SubjectOut]:
-    return [SubjectOut(**s) for s in await list_subjects(db, user.id)]
+    return [SubjectOut(**s) for s in await study.list_subjects(db, user.id)]
 
 
 @router.get("/subjects/{subject_id}")
 async def get_subject(
     subject_id: UUID, user: CurrentUser, db: DbSession
 ) -> ProgressOut:
-    progress = await subject_progress(db, user.id, subject_id)
+    progress = await study.subject_progress(db, user.id, subject_id)
     if progress is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -453,7 +188,7 @@ async def get_pending(
     Alimenta a marcação rápida de §8.1 — abrir o chat para dizer "fui
     à academia" é atrito demais.
     """
-    return await pending_sessions(db, user.id, limit=limit)
+    return await study.pending_sessions(db, user.id, limit=limit)
 
 
 @router.post("/sessions/{session_id}/mark")
@@ -466,7 +201,7 @@ async def mark(
     (§5.2). O que vem depois — reagendar — é que entra no diff.
     """
     try:
-        return await mark_session(
+        return await study.mark_session(
             db,
             user.id,
             session_id,
@@ -489,14 +224,14 @@ async def mark(
 
 @router.get("/preferences/learned")
 async def get_learned(user: CurrentUser, db: DbSession) -> dict:
-    return await learned_preferences(db, user.id, only_confirmed=False)
+    return await study.learned_preferences(db, user.id, only_confirmed=False)
 
 
 @router.put("/preferences/learned")
 async def put_learned(
     body: PreferenceIn, user: CurrentUser, db: DbSession
 ) -> dict:
-    await save_learned_preference(
+    await study.save_learned_preference(
         db,
         user.id,
         body.key,

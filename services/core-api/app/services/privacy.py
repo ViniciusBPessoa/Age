@@ -201,9 +201,7 @@ async def exportar(db: AsyncSession, user_id: UUID) -> dict:
     return out
 
 
-async def apagar_historico(
-    db: AsyncSession, user_id: UUID
-) -> tuple[int, list[str]]:
+async def apagar_historico(db: AsyncSession, user_id: UUID) -> tuple[int, list[str]]:
     """Quantas conversas saíram e o que continua como estava."""
     apagadas = await repo.apagar_conversas(db, user_id)
     return apagadas, _ficam(await contar(db, user_id))

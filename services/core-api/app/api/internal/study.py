@@ -9,16 +9,9 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from app.api.internal.auth import WorkerUser
-from app.api.study import _build_plan
 from app.core.db import user_session
 from app.core.limites import Id, JsonPequeno, MapaPequeno
-from app.services.study_store import (
-    list_subjects,
-    mark_session,
-    pending_sessions,
-    save_learned_preference,
-    subject_progress,
-)
+from app.services import study
 
 # ---------------------------------------------------------------
 # Interno: o worker chama por aqui
@@ -37,7 +30,7 @@ class InternalPlanIn(BaseModel):
 @internal.post("/plan")
 async def internal_plan(body: InternalPlanIn, user_id: WorkerUser) -> dict:
     async with user_session(user_id) as db:
-        return await _build_plan(
+        return await study.montar_plano(
             db,
             user_id,
             subject=body.subject,
@@ -53,7 +46,7 @@ async def internal_progress(
     user_id: WorkerUser, subject: str | None = Query(default=None, max_length=200)
 ) -> dict:
     async with user_session(user_id) as db:
-        subjects = await list_subjects(db, user_id)
+        subjects = await study.list_subjects(db, user_id)
 
         if subject:
             lowered = subject.lower()
@@ -63,7 +56,7 @@ async def internal_progress(
 
         enriched = []
         for item in subjects:
-            progress = await subject_progress(
+            progress = await study.subject_progress(
                 db, user_id, UUID(item["id"])
             )
             if progress is None:
@@ -80,7 +73,7 @@ async def internal_progress(
                 }
             )
 
-        pending = await pending_sessions(db, user_id, limit=10)
+        pending = await study.pending_sessions(db, user_id, limit=10)
         return {"subjects": enriched, "pending_sessions": pending}
 
 
@@ -95,7 +88,7 @@ class InternalMarkIn(BaseModel):
 async def internal_mark(body: InternalMarkIn, user_id: WorkerUser) -> dict:
     async with user_session(user_id) as db:
         try:
-            return await mark_session(
+            return await study.mark_session(
                 db,
                 user_id,
                 UUID(body.session_id),
@@ -118,7 +111,7 @@ async def internal_preference(
     body: InternalPrefIn, user_id: WorkerUser
 ) -> dict:
     async with user_session(user_id) as db:
-        await save_learned_preference(
+        await study.save_learned_preference(
             db,
             user_id,
             body.key,

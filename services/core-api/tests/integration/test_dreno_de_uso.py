@@ -211,7 +211,7 @@ async def test_o_custo_chega_a_mensagem(db) -> None:
     """
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario()
     try:
@@ -270,7 +270,7 @@ async def test_turno_com_a_mesma_chave_de_um_ja_drenado_nao_se_perde(
     """
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario()
     try:
@@ -318,7 +318,7 @@ async def test_drenar_duas_vezes_nao_duplica(db) -> None:
     """
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario()
     try:
@@ -353,7 +353,7 @@ async def test_uso_e_copiado_mesmo_sem_mensagem_nova(db) -> None:
     """
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario()
     try:
@@ -400,7 +400,7 @@ async def test_uso_sem_turno_nao_entra_na_trilha_do_core(db) -> None:
     """
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario()
     try:

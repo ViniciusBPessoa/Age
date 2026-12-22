@@ -22,21 +22,27 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.erros import Conflito, NaoEncontrado
 from app.core.security import (
     create_access_token,
+    hash_password,
     hash_token,
     new_opaque_token,
     verify_password,
 )
-from app.models import Session as SessionModel
 from app.models import User
+from app.repositories import accounts as repo
+from app.repositories.accounts import sessoes_abertas
+
+__all__ = ["sessoes_abertas"]
 
 log = logging.getLogger("core-api.auth")
 
@@ -62,6 +68,59 @@ class TokenPair:
     expires_at: datetime
 
 
+async def registrar(
+    db: AsyncSession, *, email: str, password: str, name: str | None, timezone: str
+) -> User:
+    settings = get_settings()
+    ja_existe = Conflito("email_taken", "Já existe uma conta com este e-mail.")
+    if await repo.por_email(db, email) is not None:
+        raise ja_existe
+
+    user_id = uuid4()
+    criada = await repo.criar(
+        db,
+        id=user_id,
+        email=email,
+        password_hash=hash_password(password),
+        name=name,
+        timezone=timezone,
+        # Cota do modo de chave de instância (§3451). Gravada na
+        # conta, e não lida da configuração a cada turno, porque
+        # é a conta que carrega o limite: mudar o default depois
+        # não deve alterar silenciosamente quem já se cadastrou,
+        # e liberar uma conta é um UPDATE aqui.
+        #
+        # `None` quando o default é 0, porque "ilimitado" é NULL
+        # na coluna — não o número zero, que leria como "nenhum
+        # uso permitido".
+        monthly_quota_usd=(
+            Decimal(str(settings.default_monthly_quota_usd))
+            if settings.default_monthly_quota_usd > 0
+            else None
+        ),
+    )
+    if not criada:
+        # Dois cadastros ao mesmo tempo passam os dois pela consulta
+        # acima, e o índice único decide.
+        raise ja_existe
+    return await _load_user(db, user_id)
+
+
+async def perfil(db: AsyncSession, user_id: UUID) -> User:
+    user = await repo.por_id(db, user_id)
+    if user is None:
+        raise NaoEncontrado("user_not_found", "Conta não encontrada.")
+    return user
+
+
+async def mudar_perfil(
+    db: AsyncSession, user_id: UUID, campos: dict[str, Any]
+) -> User:
+    if campos:
+        await repo.alterar(db, user_id, **campos)
+    return await perfil(db, user_id)
+
+
 async def authenticate(
     db: AsyncSession, email: str, password: str
 ) -> User:
@@ -70,10 +129,7 @@ async def authenticate(
     A mensagem de erro é a mesma para e-mail inexistente e senha errada:
     distinguir permitiria enumerar quem tem conta.
     """
-    result = await db.execute(
-        select(User).where(User.email == email, User.deleted_at.is_(None))
-    )
-    user = result.scalar_one_or_none()
+    user = await repo.por_email(db, email)
 
     if user is None or user.password_hash is None:
         raise AuthError("invalid_credentials", "E-mail ou senha incorretos.")
@@ -99,20 +155,18 @@ async def issue_session(
     session_id = uuid4()
     expires_at = now + timedelta(seconds=settings.refresh_token_ttl_seconds)
 
-    db.add(
-        SessionModel(
-            id=session_id,
-            user_id=user.id,
-            refresh_token_hash=hash_token(refresh),
-            token_family_id=family_id or uuid4(),
-            device_label=device_label,
-            ip=ip,
-            user_agent=user_agent,
-            expires_at=expires_at,
-            last_used_at=now,
-        )
+    await repo.criar_sessao(
+        db,
+        id=session_id,
+        user_id=user.id,
+        refresh_token_hash=hash_token(refresh),
+        token_family_id=family_id or uuid4(),
+        device_label=device_label,
+        ip=ip,
+        user_agent=user_agent,
+        expires_at=expires_at,
+        last_used_at=now,
     )
-    await db.flush()
 
     return TokenPair(
         access_token=create_access_token(user.id, session_id, role=user.role),
@@ -138,10 +192,7 @@ async def rotate_refresh_token(
     token_hash = hash_token(refresh_token)
     now = datetime.now(UTC)
 
-    result = await db.execute(
-        select(SessionModel).where(SessionModel.refresh_token_hash == token_hash)
-    )
-    session = result.scalar_one_or_none()
+    session = await repo.sessao_por_hash(db, token_hash)
 
     if session is None:
         # Token desconhecido: ou é forjado, ou é de uma família já
@@ -157,7 +208,9 @@ async def rotate_refresh_token(
             # Corrida benigna (§4.1.2): outra requisição paralela já
             # rotacionou. Devolve o par vigente da família em vez de
             # tratar como roubo.
-            successor = await _latest_active_in_family(db, session.token_family_id)
+            successor = await repo.ultima_aberta_da_familia(
+                db, session.token_family_id
+            )
             if successor is not None:
                 user = await _load_user(db, successor.user_id)
                 return TokenPair(
@@ -177,7 +230,9 @@ async def rotate_refresh_token(
             session.token_family_id,
             session.user_id,
         )
-        await _revoke_family(db, session.token_family_id, reason="reuse_detected")
+        await repo.revogar_familia(
+            db, session.token_family_id, now, "reuse_detected"
+        )
         raise AuthError(
             "refresh_reused",
             "Detectamos uso suspeito desta sessão. Entre novamente.",
@@ -187,11 +242,7 @@ async def rotate_refresh_token(
         raise AuthError("refresh_expired", "Sua sessão expirou. Entre novamente.")
 
     # --- Rotação normal ---
-    await db.execute(
-        update(SessionModel)
-        .where(SessionModel.id == session.id)
-        .values(revoked_at=now, revoked_reason="rotated", last_used_at=now)
-    )
+    await repo.marcar_rotacionada(db, session.id, now)
 
     user = await _load_user(db, session.user_id)
     return await issue_session(
@@ -207,11 +258,7 @@ async def rotate_refresh_token(
 async def revoke_session(
     db: AsyncSession, session_id: UUID, *, reason: str = "logout"
 ) -> None:
-    await db.execute(
-        update(SessionModel)
-        .where(SessionModel.id == session_id, SessionModel.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC), revoked_reason=reason)
-    )
+    await repo.revogar_sessao(db, session_id, datetime.now(UTC), reason)
 
 
 def refresh_lock_key(token_hash: str) -> str:
@@ -227,36 +274,7 @@ def refresh_lock_key(token_hash: str) -> str:
 # Auxiliares
 # ---------------------------------------------------------------
 async def _load_user(db: AsyncSession, user_id: UUID) -> User:
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
+    user = await repo.por_id(db, user_id)
     if user is None or user.deleted_at is not None:
         raise AuthError("user_not_found", "Conta não encontrada.")
     return user
-
-
-async def _latest_active_in_family(
-    db: AsyncSession, family_id: UUID
-) -> SessionModel | None:
-    result = await db.execute(
-        select(SessionModel)
-        .where(
-            SessionModel.token_family_id == family_id,
-            SessionModel.revoked_at.is_(None),
-        )
-        .order_by(SessionModel.created_at.desc())
-        .limit(1)
-    )
-    return result.scalar_one_or_none()
-
-
-async def _revoke_family(
-    db: AsyncSession, family_id: UUID, *, reason: str
-) -> None:
-    await db.execute(
-        update(SessionModel)
-        .where(
-            SessionModel.token_family_id == family_id,
-            SessionModel.revoked_at.is_(None),
-        )
-        .values(revoked_at=datetime.now(UTC), revoked_reason=reason)
-    )

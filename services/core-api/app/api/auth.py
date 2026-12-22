@@ -9,13 +9,10 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
 
 from app.adapters.email import Email, send_email
 from app.core.config import get_settings
@@ -24,15 +21,18 @@ from app.core.deps import CurrentUser, DbSession, client_ip
 from app.core.rate_limit import enforce, reset
 from app.core.redis import get_redis
 from app.core.security import hash_password, needs_rehash
-from app.models import Session as SessionModel
-from app.models import User, UserPreferences
+from app.models import User
 from app.services.auth import (
     AuthError,
     authenticate,
     issue_session,
+    mudar_perfil,
+    perfil,
     refresh_lock_key,
+    registrar,
     revoke_session,
     rotate_refresh_token,
+    sessoes_abertas,
 )
 from app.services.password_reset import (
     ResetError,
@@ -143,56 +143,13 @@ async def register(
 
     # Sessão de sistema: ainda não existe usuário para o RLS.
     async with system_session() as db:
-        existing = await db.execute(
-            select(User.id).where(User.email == email, User.deleted_at.is_(None))
+        user = await registrar(
+            db,
+            email=email,
+            password=body.password,
+            name=body.name,
+            timezone=body.timezone,
         )
-        ja_existe = HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "email_taken",
-                    "message": "Já existe uma conta com este e-mail.",
-                }
-            },
-        )
-        if existing.scalar_one_or_none() is not None:
-            raise ja_existe
-
-        user_id = uuid4()
-        db.add(
-            User(
-                id=user_id,
-                email=email,
-                password_hash=hash_password(body.password),
-                name=body.name,
-                timezone=body.timezone,
-                # Cota do modo de chave de instância (§3451). Gravada na
-                # conta, e não lida da configuração a cada turno, porque
-                # é a conta que carrega o limite: mudar o default depois
-                # não deve alterar silenciosamente quem já se cadastrou,
-                # e liberar uma conta é um UPDATE aqui.
-                #
-                # `None` quando o default é 0, porque "ilimitado" é NULL
-                # na coluna — não o número zero, que leria como "nenhum
-                # uso permitido".
-                monthly_quota_usd=(
-                    Decimal(str(settings.default_monthly_quota_usd))
-                    if settings.default_monthly_quota_usd > 0
-                    else None
-                ),
-            )
-        )
-        # Preferências com os defaults do esquema, criadas junto: evita
-        # checar "existe?" em toda leitura depois.
-        db.add(UserPreferences(user_id=user_id))
-        try:
-            await db.flush()
-        except IntegrityError as exc:
-            # Dois cadastros ao mesmo tempo passam os dois pela consulta
-            # acima, e o índice único decide.
-            raise ja_existe from exc
-
-        user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
         pair = await issue_session(
             db,
             user,
@@ -202,7 +159,7 @@ async def register(
         )
 
     _set_refresh_cookie(response, pair.refresh_token)
-    log.info("conta criada user=%s", user_id)
+    log.info("conta criada user=%s", user.id)
     return TokenResponse(
         access_token=pair.access_token,
         expires_in=settings.access_token_ttl_seconds,
@@ -513,19 +470,10 @@ async def confirm_password_reset(
 # ---------------------------------------------------------------
 @router.get("/me")
 async def me(user: CurrentUser, db: DbSession) -> MeResponse:
-    row = (
-        await db.execute(select(User).where(User.id == user.id))
-    ).scalar_one_or_none()
-    if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "user_not_found",
-                    "message": "Conta não encontrada.",
-                }
-            },
-        )
+    return _perfil(await perfil(db, user.id))
+
+
+def _perfil(row: User) -> MeResponse:
     return MeResponse(
         id=row.id,
         email=row.email,
@@ -548,19 +496,12 @@ class UpdateMeRequest(BaseModel):
 async def update_me(
     body: UpdateMeRequest, user: CurrentUser, db: DbSession
 ) -> MeResponse:
-    values = {k: v for k, v in body.model_dump(exclude_none=True).items()}
-    if values:
-        await db.execute(update(User).where(User.id == user.id).values(**values))
-    return await me(user, db)
+    campos = body.model_dump(exclude_none=True)
+    return _perfil(await mudar_perfil(db, user.id, campos))
 
 
 @router.get("/sessions")
 async def list_sessions(user: CurrentUser, db: DbSession) -> list[SessionInfo]:
-    rows = await db.execute(
-        select(SessionModel)
-        .where(SessionModel.user_id == user.id, SessionModel.revoked_at.is_(None))
-        .order_by(SessionModel.created_at.desc())
-    )
     return [
         SessionInfo(
             id=s.id,
@@ -570,7 +511,7 @@ async def list_sessions(user: CurrentUser, db: DbSession) -> list[SessionInfo]:
             last_used_at=s.last_used_at,
             is_current=(s.id == user.session_id),
         )
-        for s in rows.scalars()
+        for s in await sessoes_abertas(db, user.id)
     ]
 
 

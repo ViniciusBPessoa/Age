@@ -23,27 +23,8 @@ from pydantic import BaseModel, Field
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Instante
-from app.domain.routines import (
-    expand,
-    find_conflicts,
-    validar_recorrencia,
-)
-from app.services.calendar_access import load_policy, read_events
-from app.services.routine_store import (
-    acknowledge_external_changes,
-    adherence_for,
-    create_routine,
-    describe_changes,
-    describe_report,
-    load_occurrences,
-    load_routine,
-    load_routines,
-    mark_occurrence,
-    materialize,
-    pending_external_changes,
-    period_report,
-    set_routine_state,
-)
+from app.services import routines
+from app.services.calendar_access import load_policy
 
 log = logging.getLogger("core-api.routines")
 router = APIRouter(prefix="/routines", tags=["routines"])
@@ -194,7 +175,7 @@ async def list_routines(
 
     now = datetime.now(UTC)
     out = []
-    for routine in await load_routines(
+    for routine in await routines.load_routines(
         db, user.id, include_ended=include_ended
     ):
         nxt = None
@@ -220,34 +201,9 @@ async def preview(
     que colide menos — só 2 conflitos no mês". O número vem daqui, não
     do modelo.
     """
-    from app.domain.routines import Routine
-    from app.ports.calendar import Flexibility
-
-    try:
-        probe = Routine(
-            id=None,
-            title=payload.title,
-            rrule=payload.rrule,
-            duration=timedelta(minutes=payload.duration_min),
-            started_at=payload.started_at,
-            flexibility=Flexibility(payload.flexibility),
-            target_per_week=payload.target_per_week,
-        )
-        validar_recorrencia(payload.rrule, payload.started_at)
-        window_end = payload.started_at + timedelta(days=28)
-        occurrences = expand(
-            probe,
-            window_start=payload.started_at,
-            window_end=window_end,
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
-
-    events = await read_events(db, user.id, payload.started_at, window_end)
-    clashes = find_conflicts(occurrences, events)
+    occurrences, clashes = await routines.prever(
+        db, user.id, **payload.model_dump(exclude={"category"})
+    )
 
     return PreviewOut(
         occurrences=[_occurrence_out(o) for o in occurrences],
@@ -271,35 +227,9 @@ async def create(
     db: DbSession,
     materialize_days: Annotated[int, Query(ge=0, le=365)] = 28,
 ) -> RoutineOut:
-    try:
-        routine_id = await create_routine(
-            db,
-            user.id,
-            title=payload.title,
-            rrule=payload.rrule,
-            duration_min=payload.duration_min,
-            started_at=payload.started_at,
-            flexibility=payload.flexibility,
-            target_per_week=payload.target_per_week,
-            category=payload.category,
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
-
-    routine = await load_routine(db, user.id, routine_id)
-    assert routine is not None
-
-    if materialize_days:
-        await materialize(
-            db,
-            user.id,
-            routine,
-            window_start=payload.started_at,
-            window_end=payload.started_at + timedelta(days=materialize_days),
-        )
+    routine = await routines.criar(
+        db, user.id, **payload.model_dump(), materialize_days=materialize_days
+    )
 
     from app.domain.routines import next_occurrence
 
@@ -316,7 +246,7 @@ async def patch(
     ended: Annotated[bool, Query()] = False,
 ) -> RoutineOut:
     """Pausa, retoma ou encerra — nunca apaga (§5.9.4)."""
-    changed = await set_routine_state(
+    changed = await routines.set_routine_state(
         db, user.id, routine_id, paused=paused, ended=ended
     )
     if not changed:
@@ -325,7 +255,7 @@ async def patch(
             detail="Essa rotina não existe.",
         )
 
-    routine = await load_routine(db, user.id, routine_id)
+    routine = await routines.load_routine(db, user.id, routine_id)
     assert routine is not None
 
     from app.domain.routines import next_occurrence
@@ -348,7 +278,7 @@ async def end_routine(
     usuário que clica "remover" quer parar a série, não perder o
     registro de que fez academia por três meses.
     """
-    if not await set_routine_state(db, user.id, routine_id, ended=True):
+    if not await routines.set_routine_state(db, user.id, routine_id, ended=True):
         return  # idempotente
 
 
@@ -360,7 +290,7 @@ async def occurrences(
     from_: Annotated[Instante | None, Query(alias="from")] = None,
     to: Annotated[Instante | None, Query()] = None,
 ) -> list[OccurrenceOut]:
-    found = await load_occurrences(
+    found = await routines.load_occurrences(
         db,
         user.id,
         routine_id=routine_id,
@@ -392,7 +322,7 @@ async def mark(
             ),
         )
 
-    ok = await mark_occurrence(
+    ok = await routines.mark_occurrence(
         db,
         user.id,
         routine_id=routine_id,
@@ -411,14 +341,14 @@ async def mark(
             ),
         )
 
-    routine = await load_routine(db, user.id, routine_id)
+    routine = await routines.load_routine(db, user.id, routine_id)
     message = f"Marquei como {payload.status}."
     if routine is not None:
         now = datetime.now(UTC)
         # Mesma janela do endpoint de aderência, e pelo mesmo motivo:
         # logo depois de marcar a primeira sessão de uma série nova, o
         # usuário receberia "0 de 0" se a janela parasse em amanhã.
-        entry = await adherence_for(
+        entry = await routines.adherence_for(
             db,
             user.id,
             routine,
@@ -455,17 +385,12 @@ async def adherence(
     "o que já deveria ter acontecido" esconde o tamanho do
     compromisso.
     """
-    routine = await load_routine(db, user.id, routine_id)
-    if routine is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa rotina não existe.",
-        )
+    routine = await routines.exigir(db, user.id, routine_id)
     now = datetime.now(UTC)
     period_start = from_ or (now - timedelta(days=days))
     period_end = to or (now + timedelta(days=days))
 
-    entry = await adherence_for(
+    entry = await routines.adherence_for(
         db,
         user.id,
         routine,
@@ -482,14 +407,9 @@ async def materialize_window(
     db: DbSession,
     days: Annotated[int, Query(ge=1, le=365)] = 28,
 ) -> dict:
-    routine = await load_routine(db, user.id, routine_id)
-    if routine is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa rotina não existe.",
-        )
+    routine = await routines.exigir(db, user.id, routine_id)
     now = datetime.now(UTC)
-    created = await materialize(
+    created = await routines.materialize(
         db,
         user.id,
         routine,
@@ -543,7 +463,7 @@ async def report_period(
         )
 
     policy = await load_policy(db, user.id)
-    data = await period_report(
+    data = await routines.period_report(
         db,
         user.id,
         period_start=period_start,
@@ -562,7 +482,7 @@ async def report_period(
         routines=[_adherence_out(a) for a in data.routines],
         events_total=data.events_total,
         patterns=list(data.patterns),
-        summary_text=describe_report(data),
+        summary_text=routines.describe_report(data),
     )
 
 
@@ -611,7 +531,7 @@ async def external_changes(
     `acknowledge=true` marca como vistas. Sem isso, a mesma reunião
     seria anunciada em toda mensagem.
     """
-    pending = await pending_external_changes(db, user.id)
+    pending = await routines.pending_external_changes(db, user.id)
     policy = await load_policy(db, user.id)
     payload = ExternalChangesOut(
         changes=[
@@ -628,11 +548,11 @@ async def external_changes(
             for c in pending
         ],
         conflict_count=sum(1 for c in pending if c.is_conflict),
-        summary_text=describe_changes(pending, timezone_name=policy.timezone),
+        summary_text=routines.describe_changes(pending, timezone_name=policy.timezone),
     )
 
     if acknowledge and pending:
-        await acknowledge_external_changes(
+        await routines.acknowledge_external_changes(
             db, user.id, [c.id for c in pending]
         )
 

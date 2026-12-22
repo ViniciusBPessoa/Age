@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
@@ -186,9 +186,7 @@ async def _read_local(
                     labels=tuple(r[9] or ()),
                     parent_id=str(r[10]) if r[10] else None,
                     recurrence=r[11],
-                    estimated=(
-                        timedelta(minutes=r[12]) if r[12] is not None else None
-                    ),
+                    estimated=(timedelta(minutes=r[12]) if r[12] is not None else None),
                     position=r[13],
                     source="age" if r[14] else None,
                     etag=str(r[15]),
@@ -246,9 +244,7 @@ async def _read_shadow(
 
     out = []
     for r in rows.all():
-        dropped = tuple(
-            (r[16] or "").split(",") if r[16] else ()
-        )
+        dropped = tuple((r[16] or "").split(",") if r[16] else ())
         out.append(
             TaskWithContext(
                 task=Task(
@@ -264,9 +260,7 @@ async def _read_shadow(
                     labels=tuple(r[9] or ()),
                     parent_id=r[10],
                     recurrence=r[11],
-                    estimated=(
-                        timedelta(minutes=r[12]) if r[12] is not None else None
-                    ),
+                    estimated=(timedelta(minutes=r[12]) if r[12] is not None else None),
                     position=r[13],
                     etag=r[14],
                     dropped_fields=tuple(f for f in dropped if f),
@@ -432,10 +426,7 @@ async def resolve_events(
         )
         for r in rows.all()
     }
-    return [
-        achados.get(rid, ResolvedEvent(ref_id=rid, found=False))
-        for rid in unicos
-    ]
+    return [achados.get(rid, ResolvedEvent(ref_id=rid, found=False)) for rid in unicos]
 
 
 async def create_link(
@@ -473,9 +464,7 @@ async def create_link(
     )
 
 
-async def remove_links_for_plan(
-    db: AsyncSession, user_id: UUID, plan_id: UUID
-) -> int:
+async def remove_links_for_plan(db: AsyncSession, user_id: UUID, plan_id: UUID) -> int:
     """Desfaz os vínculos criados por um plano. Usado pelo undo (§5.8)."""
     result = await db.execute(
         text(
@@ -536,140 +525,3 @@ async def counterpart_of_task(
         {"uid": str(user_id), "tk": task_ref_kind, "tid": task_ref_id},
     )
     return [(r[0], str(r[1])) for r in rows.all()]
-
-
-# ---------------------------------------------------------------
-# Panorama para o prompt e para a UI (§5.9.5)
-# ---------------------------------------------------------------
-@dataclass(frozen=True)
-class TaskOverview:
-    """O resumo que o assistente usa para responder sem alucinar.
-
-    Os números vêm daqui, calculados, e não do modelo. É a mesma
-    decisão do `Scheduler`: o LLM não inventa tempo livre, e também não
-    inventa quantas tarefas vencem.
-    """
-
-    total_open: int
-    overdue: tuple[TaskWithContext, ...]
-    due_soon: tuple[TaskWithContext, ...]
-    without_due: tuple[TaskWithContext, ...]
-    unscheduled_due_soon: tuple[TaskWithContext, ...]
-    estimated_minutes_unscheduled: int
-
-    @property
-    def has_anything(self) -> bool:
-        return self.total_open > 0
-
-
-async def summarize_tasks(
-    db: AsyncSession,
-    user_id: UUID,
-    *,
-    horizon_days: int = 7,
-    now: datetime | None = None,
-) -> TaskOverview:
-    reference = now or datetime.now(UTC)
-    horizon = (reference + timedelta(days=horizon_days)).date()
-
-    everything = await read_tasks(db, user_id)
-
-    overdue = tuple(e for e in everything if e.task.is_overdue(reference))
-    overdue_ids = {(e.ref_kind, e.task.id) for e in overdue}
-
-    due_soon = tuple(
-        e
-        for e in everything
-        if (e.ref_kind, e.task.id) not in overdue_ids
-        and e.task.due_date is not None
-        and e.task.due_date <= horizon
-    )
-    without_due = tuple(e for e in everything if e.task.due_date is None)
-
-    # A lista que gera a pergunta "quer que eu encaixe?": vence logo e
-    # não tem bloco. Inclui as atrasadas, porque elas são o caso mais
-    # urgente — deixá-las fora faria o resumo omitir o pior.
-    unscheduled = tuple(
-        e for e in overdue + due_soon if not e.has_reserved_time
-    )
-
-    # Soma das estimativas, para responder "cabe?" (§5.9.5). Quem não
-    # tem estimativa não entra: inventar uma faria o "cabe" ser um
-    # palpite apresentado como conta.
-    estimated = sum(
-        e.task.estimated_min or 0
-        for e in unscheduled
-        if e.task.estimated_min
-    )
-
-    return TaskOverview(
-        total_open=len(everything),
-        overdue=overdue,
-        due_soon=due_soon,
-        without_due=without_due,
-        unscheduled_due_soon=unscheduled,
-        estimated_minutes_unscheduled=estimated,
-    )
-
-
-def describe_overview(overview: TaskOverview) -> str:
-    """Texto compacto do panorama, para o prompt (§5.9.5).
-
-    Formato pensado para o modelo citar sem recalcular: cada linha já
-    diz se tem tempo reservado, porque é a distinção que ele não tem
-    como inferir.
-    """
-    if not overview.has_anything:
-        return "Lista: nenhuma tarefa aberta."
-
-    lines = [f"Lista: {overview.total_open} tarefas abertas."]
-
-    if overview.overdue:
-        lines.append(f"ATRASADAS ({len(overview.overdue)}):")
-        for entry in overview.overdue[:10]:
-            lines.append("  " + _describe_entry(entry))
-
-    if overview.due_soon:
-        lines.append(f"Vencendo em breve ({len(overview.due_soon)}):")
-        for entry in overview.due_soon[:10]:
-            lines.append("  " + _describe_entry(entry))
-
-    if overview.without_due:
-        lines.append(f"Sem prazo: {len(overview.without_due)}.")
-
-    if overview.estimated_minutes_unscheduled:
-        hours = overview.estimated_minutes_unscheduled / 60
-        lines.append(
-            f"Sem tempo reservado, estimativa somada: {hours:.1f}h."
-        )
-
-    return "\n".join(lines)
-
-
-def _describe_entry(entry: TaskWithContext) -> str:
-    task = entry.task
-    parts = [task.title]
-
-    if task.due_at is not None:
-        parts.append(f"vence {task.due_at:%d/%m às %H:%M}")
-    elif task.due_date is not None:
-        parts.append(f"vence {task.due_date:%d/%m}")
-    else:
-        parts.append("sem prazo")
-
-    if entry.reserved:
-        total = entry.reserved_minutes / 60
-        first = entry.reserved[0]
-        parts.append(f"{total:.1f}h reservadas {first.start:%d/%m}")
-    else:
-        parts.append("SEM tempo reservado")
-
-    if task.estimated_min:
-        parts.append(f"estimativa {task.estimated_min}min")
-
-    if task.dropped_fields:
-        parts.append(
-            f"(o provedor não guarda: {', '.join(task.dropped_fields)})"
-        )
-
-    return " · ".join(parts)

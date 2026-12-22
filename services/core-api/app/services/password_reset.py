@@ -32,13 +32,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select, update
-
 from app.core.config import get_settings
 from app.core.db import system_session, user_session
 from app.core.security import hash_password, hash_token, new_opaque_token
-from app.models import AuthToken, User
-from app.models import Session as SessionModel
+from app.repositories import accounts as repo
 
 log = logging.getLogger("core-api.auth")
 
@@ -78,39 +75,20 @@ async def create_reset_token(email: str) -> ResetRequest | None:
     # `core.users` aceita busca por e-mail exato sem usuário (é o que o
     # login faz). `auth_tokens` não, daí as duas sessões.
     async with system_session() as db:
-        user = (
-            await db.execute(
-                select(User.id, User.email, User.name).where(
-                    User.email == email,
-                    User.deleted_at.is_(None),
-                    User.password_hash.is_not(None),
-                )
-            )
-        ).one_or_none()
-    if user is None:
+        user = await repo.por_email(db, email)
+    if user is None or user.password_hash is None:
         return None
 
     token = f"{user.id}.{new_opaque_token()}"
     now = datetime.now(UTC)
     async with user_session(user.id) as db:
-        # Um link vivo por conta: o pedido novo apaga os anteriores ainda
-        # não usados. Os usados ficam, como registro de quando houve reset.
-        await db.execute(
-            delete(AuthToken).where(
-                AuthToken.user_id == user.id,
-                AuthToken.purpose == PURPOSE,
-                AuthToken.used_at.is_(None),
-            )
-        )
-        db.add(
-            AuthToken(
-                id=uuid4(),
-                user_id=user.id,
-                token_hash=hash_token(token),
-                purpose=PURPOSE,
-                expires_at=now
-                + timedelta(seconds=settings.password_reset_ttl_seconds),
-            )
+        await repo.trocar_link(
+            db,
+            id=uuid4(),
+            user_id=user.id,
+            token_hash=hash_token(token),
+            purpose=PURPOSE,
+            expires_at=now + timedelta(seconds=settings.password_reset_ttl_seconds),
         )
 
     log.info("reset de senha pedido user=%s", user.id)
@@ -129,36 +107,14 @@ async def reset_password(token: str, new_password: str) -> UUID:
         # não ter sido usado. Duas abas com o mesmo link: uma muda a
         # linha, a outra recebe zero linhas e sai com erro. Ler e depois
         # gravar deixaria as duas passarem.
-        used = await db.execute(
-            update(AuthToken)
-            .where(
-                AuthToken.user_id == user_id,
-                AuthToken.token_hash == hash_token(token),
-                AuthToken.purpose == PURPOSE,
-                AuthToken.used_at.is_(None),
-                AuthToken.expires_at > now,
-            )
-            .values(used_at=now)
-            .returning(AuthToken.id)
-        )
-        if used.scalar_one_or_none() is None:
+        if not await repo.usar_link(db, user_id, hash_token(token), PURPOSE, now):
             raise ResetError
 
-        changed = await db.execute(
-            update(User)
-            .where(User.id == user_id, User.deleted_at.is_(None))
-            .values(password_hash=hash_password(new_password))
-            .returning(User.id)
-        )
-        if changed.scalar_one_or_none() is None:
+        if not await repo.trocar_senha(db, user_id, hash_password(new_password)):
             # Conta apagada depois do pedido. O `raise` desfaz o `used_at`.
             raise ResetError
 
-        await db.execute(
-            update(SessionModel)
-            .where(SessionModel.user_id == user_id, SessionModel.revoked_at.is_(None))
-            .values(revoked_at=now, revoked_reason="password_reset")
-        )
+        await repo.revogar_todas(db, user_id, now, "password_reset")
 
     log.info("senha redefinida por link user=%s, sessoes revogadas", user_id)
     return user_id

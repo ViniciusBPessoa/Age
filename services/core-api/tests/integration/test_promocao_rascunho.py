@@ -491,7 +491,7 @@ async def test_dois_drenos_simultaneos_nao_duplicam_mensagem(db):
 
     from sqlalchemy import text
 
-    from app.services.turn_sync import drain_turn_outputs
+    from app.repositories.turn_sync import drain_turn_outputs
 
     user_id = await _usuario(db)
     try:

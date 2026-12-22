@@ -18,9 +18,7 @@ import logging
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
-from age_contracts.logs import descreve
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
@@ -29,18 +27,8 @@ from app.core.limites import Dia, Etiqueta, Id, Instante
 from app.ports.tasks import (
     Priority,
     Task,
-    TaskError,
-    TaskNotFound,
 )
-from app.services.calendar_access import load_policy
-from app.services.plan_store import build_plan_from_items
-from app.services.task_store import (
-    LOCAL_TASKS,
-    counterpart_of_task,
-    describe_overview,
-    read_tasks,
-    summarize_tasks,
-)
+from app.services import tasks
 
 log = logging.getLogger("core-api.tasks")
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -137,12 +125,6 @@ class OverviewOut(BaseModel):
 # ---------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------
-def _provider(db, user_id: UUID):
-    from app.adapters.tasks.local import LocalTasks
-
-    return LocalTasks(db=db, user_id=user_id)
-
-
 # NENHUMA rota aqui chama `db.commit()`, e isso é deliberado. O commit
 # é do `session.begin()` em `core.db.user_session` (§4.2.2): commitar
 # no meio do request encerra a transação, e com ela o
@@ -187,28 +169,11 @@ def _to_out(entry) -> TaskOut:
     )
 
 
-def _user_facing_error(exc: Exception) -> str:
-    """Mensagem acionável, sem detalhe técnico (§5.9.13).
-
-    Mesma decisão do M2, tomada depois de um erro cru do SQLAlchemy
-    vazar para a resposta da API: detalhe técnico vai para o log, o
-    usuário recebe linguagem que permite agir.
-    """
-    if isinstance(exc, TaskError):
-        return exc.message
-    log.warning("erro de tarefa não mapeado: %s", descreve(exc))
-    return "Não consegui concluir essa operação na lista. Tente de novo."
-
-
 # ---------------------------------------------------------------
 # Listas
 # ---------------------------------------------------------------
 @router.get("/lists", response_model=list[TaskListOut])
 async def list_task_lists(user: CurrentUser, db: DbSession) -> list[TaskListOut]:
-    provider = _provider(db, user.id)
-    # Garante a lista nativa na primeira visita, não no registro: o
-    # cadastro não deve falhar por causa de algo secundário.
-    await provider.ensure_default_list()
     return [
         TaskListOut(
             id=entry.id,
@@ -217,7 +182,7 @@ async def list_task_lists(user: CurrentUser, db: DbSession) -> list[TaskListOut]
             writable=entry.writable,
             color=entry.color,
         )
-        for entry in await provider.list_task_lists()
+        for entry in await tasks.listas(db, user.id)
     ]
 
 
@@ -225,14 +190,8 @@ async def list_task_lists(user: CurrentUser, db: DbSession) -> list[TaskListOut]
 async def create_task_list(
     payload: TaskListIn, user: CurrentUser, db: DbSession
 ) -> TaskListOut:
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Dê um nome à lista.",
-        )
-    entry = await _provider(db, user.id).create_task_list(
-        name, color=payload.color
+    entry = await tasks.criar_lista(
+        db, user.id, payload.name.strip(), color=payload.color
     )
     return TaskListOut(
         id=entry.id,
@@ -261,7 +220,7 @@ async def list_tasks(
     `unscheduled=true` atende "mostra o que não tem tempo reservado",
     que é a pergunta de §5.9.5.
     """
-    entries = await read_tasks(
+    entries = await tasks.read_tasks(
         db,
         user.id,
         include_done=status_filter in ("done", "all"),
@@ -289,7 +248,7 @@ async def overview(
     do `Scheduler` — o LLM não inventa tempo livre, e também não
     inventa quantas tarefas vencem.
     """
-    data = await summarize_tasks(db, user.id, horizon_days=horizon_days)
+    data = await tasks.summarize_tasks(db, user.id, horizon_days=horizon_days)
     return OverviewOut(
         total_open=data.total_open,
         overdue=[_to_out(e) for e in data.overdue],
@@ -297,7 +256,7 @@ async def overview(
         without_due_count=len(data.without_due),
         unscheduled_due_soon=[_to_out(e) for e in data.unscheduled_due_soon],
         estimated_minutes_unscheduled=data.estimated_minutes_unscheduled,
-        summary_text=describe_overview(data),
+        summary_text=tasks.describe_overview(data),
     )
 
 
@@ -310,32 +269,22 @@ async def create_task(
     Existe porque anotar uma tarefa não deveria exigir conversar com um
     modelo. O chat é o caminho rico; este é o caminho rápido.
     """
-    provider = _provider(db, user.id)
-    list_id = payload.list_id or (await provider.ensure_default_list()).id
-
     try:
-        created = await provider.create_task(
-            Task(
-                id=None,
-                list_id=list_id,
-                title=payload.title,
-                notes=payload.notes,
-                due_date=payload.due_date,
-                due_at=payload.due_at,
-                priority=(Priority(payload.priority) if payload.priority else None),
-                labels=tuple(payload.labels),
-                estimated=(
-                    timedelta(minutes=payload.estimated_min)
-                    if payload.estimated_min
-                    else None
-                ),
-            )
+        tarefa = Task(
+            id=None,
+            list_id=payload.list_id or "",
+            title=payload.title,
+            notes=payload.notes,
+            due_date=payload.due_date,
+            due_at=payload.due_at,
+            priority=(Priority(payload.priority) if payload.priority else None),
+            labels=tuple(payload.labels),
+            estimated=(
+                timedelta(minutes=payload.estimated_min)
+                if payload.estimated_min
+                else None
+            ),
         )
-    except TaskError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=_user_facing_error(exc),
-        ) from exc
     except ValueError as exc:
         # Vem de `Task.__post_init__` — prazo sem fuso, por exemplo.
         raise HTTPException(
@@ -343,13 +292,7 @@ async def create_task(
             detail=str(exc),
         ) from exc
 
-    entries = await read_tasks(db, user.id, include_done=True)
-    entry = next((e for e in entries if e.task.id == created.id), None)
-    if entry is None:  # pragma: no cover
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="A tarefa foi criada mas não consegui lê-la de volta.",
-        )
+    entry = await tasks.criar(db, user.id, tarefa)
     return _to_out(entry)
 
 
@@ -357,17 +300,6 @@ async def create_task(
 async def patch_task(
     task_id: Id, payload: TaskPatchIn, user: CurrentUser, db: DbSession
 ) -> TaskOut:
-    from dataclasses import replace
-
-    provider = _provider(db, user.id)
-    try:
-        current = await provider.get_task(task_id)
-    except TaskNotFound as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa tarefa não existe.",
-        ) from exc
-
     changes: dict = {}
     if payload.title is not None:
         changes["title"] = payload.title
@@ -391,18 +323,7 @@ async def patch_task(
         changes["due_date"] = payload.due_date
         changes["due_at"] = None
 
-    try:
-        updated = await provider.update_task(
-            replace(current, **changes), expected_etag=current.etag
-        )
-    except TaskError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=_user_facing_error(exc),
-        ) from exc
-
-    entries = await read_tasks(db, user.id, include_done=True)
-    entry = next(e for e in entries if e.task.id == updated.id)
+    entry = await tasks.mudar(db, user.id, task_id, changes)
     return _to_out(entry)
 
 
@@ -415,17 +336,7 @@ async def complete_task(task_id: Id, user: CurrentUser, db: DbSession) -> dict:
     mesmo o par de algo que ela pediu — é a forma rápida de destruir a
     confiança na lista (§5.7.3).
     """
-    provider = _provider(db, user.id)
-    try:
-        current = await provider.get_task(task_id)
-        done = await provider.complete_task(current.list_id, task_id)
-    except TaskNotFound as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa tarefa não existe.",
-        ) from exc
-
-    linked = await counterpart_of_task(db, user.id, LOCAL_TASKS, task_id)
+    done, linked = await tasks.concluir(db, user.id, task_id)
 
     message = f"'{done.title}' marcada como feita."
     if linked:
@@ -442,27 +353,13 @@ async def complete_task(task_id: Id, user: CurrentUser, db: DbSession) -> dict:
 
 @router.post("/{task_id}/reopen", response_model=dict)
 async def reopen_task(task_id: Id, user: CurrentUser, db: DbSession) -> dict:
-    provider = _provider(db, user.id)
-    try:
-        current = await provider.get_task(task_id)
-        reopened = await provider.reopen_task(current.list_id, task_id)
-    except TaskNotFound as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa tarefa não existe.",
-        ) from exc
+    reopened = await tasks.reabrir(db, user.id, task_id)
     return {"id": reopened.id, "status": reopened.status.value}
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task(task_id: Id, user: CurrentUser, db: DbSession) -> None:
-    provider = _provider(db, user.id)
-    try:
-        current = await provider.get_task(task_id)
-    except TaskNotFound:
-        # Idempotente: apagar o que não existe não é erro (§3.3).
-        return
-    await provider.delete_task(current.list_id, task_id)
+    await tasks.apagar(db, user.id, task_id)
 
 
 @router.post("/reorder", status_code=status.HTTP_204_NO_CONTENT)
@@ -473,13 +370,7 @@ async def reorder(payload: ReorderIn, user: CurrentUser, db: DbSession) -> None:
     relativa. "Organiza as 5 urgentes" não deve embaralhar as 18
     restantes.
     """
-    try:
-        await _provider(db, user.id).reorder(payload.list_id, payload.ordered_ids)
-    except TaskError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=_user_facing_error(exc),
-        ) from exc
+    await tasks.reordenar(db, user.id, payload.list_id, payload.ordered_ids)
 
 
 class ScheduleIn(BaseModel):
@@ -499,100 +390,10 @@ class ScheduleOut(BaseModel):
 async def schedule_task(
     task_id: Id, body: ScheduleIn, user: CurrentUser, db: DbSession
 ) -> ScheduleOut:
-    """Reserva tempo para uma tarefa, gerando o par ligado (§5.7.1).
-
-    É o botão **reservar tempo** de §8.1: "chama
-    `POST /api/tasks/{id}/schedule`, que gera o par ligado — mesmo
-    resultado de pedir no chat, sem precisar escrever".
-
-    Duas decisões que esta rota toma, e por quê:
-
-    **Devolve um plano `proposed`, não um fato.** A tentação é escrever
-    direto: a pessoa clicou, escolheu o horário, o que falta aprovar?
-    Falta o que ela não viu — se o bloco colide com algo, se estoura o
-    limite diário (§5.4), se cai numa janela bloqueada. `validate_plan`
-    sabe isso e a UI não. Aplicar sem passar pela revisão criaria um
-    segundo caminho de escrita sem `PlanDiff`, sem motivo registrado e
-    fora do `plan_undo_log` — e aí o "desfazer" do produto deixaria de
-    cobrir tudo.
-
-    **O `reason` diz que foi um clique.** §5.6 exige motivo em todo
-    item, e o motivo honesto aqui não é um cálculo do Scheduler: é "você
-    pediu para reservar". Inventar uma justificativa de otimização que
-    não houve seria pior que a frase simples.
-    """
-    entries = await read_tasks(db, user.id, include_done=False)
-    entry = next((e for e in entries if e.task.id == task_id), None)
-    if entry is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "task_not_found",
-                    "message": "Essa tarefa não existe na sua lista.",
-                }
-            },
-        )
-
-    if body.end <= body.start:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "error": {
-                    "code": "invalid_window",
-                    "message": "O fim do bloco tem de vir depois do início.",
-                }
-            },
-        )
-
-    task = entry.task
-    minutes = int((body.end - body.start).total_seconds() // 60)
-    reason = f"você pediu para reservar {minutes}min para esta tarefa"
-
-    # O motivo do item de tarefa cita um horário, e horário citado para
-    # uma pessoa vai no fuso dela (§9.5). Sem isto o texto saía em UTC,
-    # e um bloco das 21:15 aparecia como "00:15" do dia seguinte — a
-    # pessoa leria que o Age marcou madrugada.
-    policy = await load_policy(db, user.id)
-    local_start = body.start.astimezone(ZoneInfo(policy.timezone))
-
-    # Os dois itens do par, no formato que `build_item` consome. O
-    # `links` cruzado é o que faz a revisão tratá-los como unidade e o
-    # executor revertê-los junto (§5.7.1).
-    event_draft_id = "ui-event"
-    task_draft_id = "ui-task"
-    raw_items = [
-        {
-            "id": event_draft_id,
-            "op": "CREATE",
-            "target": "event",
-            "reason": reason,
-            "links": [task_draft_id],
-            "payload": {
-                "title": body.title or task.title,
-                "start": body.start.isoformat(),
-                "end": body.end.isoformat(),
-            },
-        },
-        {
-            "id": task_draft_id,
-            "op": "UPDATE",
-            "target": "task",
-            "reason": (
-                f"aponta para o bloco reservado em {local_start:%d/%m às %H:%M}"
-            ),
-            "links": [event_draft_id],
-            "payload": {"task_id": task_id, "due_at": body.start.isoformat()},
-        },
-    ]
-
-    plan_id = await build_plan_from_items(
-        db,
-        user.id,
-        summary=f"Reservar {minutes}min para “{task.title}”",
-        raw_items=raw_items,
+    """Reserva tempo para uma tarefa, gerando o par ligado (§5.7.1)."""
+    plan_id = await tasks.reservar_tempo(
+        db, user.id, task_id, start=body.start, end=body.end, title=body.title
     )
-
     return ScheduleOut(
         plan_id=plan_id,
         message="Montei a reserva. Confira e aprove para entrar na agenda.",
@@ -604,13 +405,6 @@ async def task_links(
     task_id: Id, user: CurrentUser, db: DbSession
 ) -> list[ReservedOut]:
     """Os blocos reservados para esta tarefa (§7.1)."""
-    entries = await read_tasks(db, user.id, include_done=True)
-    entry = next((e for e in entries if e.task.id == task_id), None)
-    if entry is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essa tarefa não existe.",
-        )
     return [
         ReservedOut(
             event_ref_kind=b.event_ref_kind,
@@ -620,7 +414,7 @@ async def task_links(
             end=b.end,
             minutes=b.minutes,
         )
-        for b in entry.reserved
+        for b in await tasks.blocos_reservados(db, user.id, task_id)
     ]
 
 

@@ -78,9 +78,7 @@ def build_item(
                     end=end,
                     description=payload.get("description"),
                     recurrence=payload.get("rrule"),
-                    flexibility=Flexibility(
-                        payload.get("flexibility", "flexible")
-                    ),
+                    flexibility=Flexibility(payload.get("flexibility", "flexible")),
                     source="age",
                     # Ocorrência de série: o evento sabe de qual rotina
                     # veio, e é isso que permite mover uma ocorrência
@@ -94,9 +92,7 @@ def build_item(
             if before is None:
                 # O modelo pode alucinar um evento. Descartar é melhor
                 # que propor mudança em algo que não existe (§9.5).
-                raise ValueError(
-                    f"evento {payload['event_id']} não existe na agenda"
-                )
+                raise ValueError(f"evento {payload['event_id']} não existe na agenda")
 
             from dataclasses import replace
 
@@ -118,9 +114,7 @@ def build_item(
         case "DELETE":
             before = existing.get(payload["event_id"])
             if before is None:
-                raise ValueError(
-                    f"evento {payload['event_id']} não existe na agenda"
-                )
+                raise ValueError(f"evento {payload['event_id']} não existe na agenda")
             return DiffItem(
                 id=uuid4(),
                 target=Target.EVENT,
@@ -237,9 +231,7 @@ def build_task_item(
                         else None
                     ),
                     estimated=(
-                        timedelta(minutes=int(estimated))
-                        if estimated
-                        else None
+                        timedelta(minutes=int(estimated)) if estimated else None
                     ),
                     # O tema que agrupa a tarefa com as irmãs vai aqui,
                     # como primeira etiqueta. `labels` ja atravessa todo
@@ -260,9 +252,7 @@ def build_task_item(
             if before is None:
                 # O modelo pode alucinar uma tarefa. Descartar é melhor
                 # que propor mudança em algo que não existe (§9.5).
-                raise ValueError(
-                    f"tarefa {payload.get('task_id')} não existe na lista"
-                )
+                raise ValueError(f"tarefa {payload.get('task_id')} não existe na lista")
 
             changes: dict = due_fields()
             if payload.get("title"):
@@ -270,9 +260,7 @@ def build_task_item(
             if payload.get("priority"):
                 changes["priority"] = Priority(payload["priority"])
             if payload.get("estimated_min"):
-                changes["estimated"] = timedelta(
-                    minutes=int(payload["estimated_min"])
-                )
+                changes["estimated"] = timedelta(minutes=int(payload["estimated_min"]))
             if payload.get("list_id"):
                 changes["list_id"] = payload["list_id"]
 
@@ -283,9 +271,7 @@ def build_task_item(
             # outro campo é `UPDATE`. A distinção existe para a UI dar
             # destaque diferente — repactuar prazo merece, mudar nota
             # não.
-            touches_schedule = bool(
-                {"due_at", "due_date", "list_id"} & set(changes)
-            )
+            touches_schedule = bool({"due_at", "due_date", "list_id"} & set(changes))
             return DiffItem(
                 id=uuid4(),
                 target=Target.TASK,
@@ -300,9 +286,7 @@ def build_task_item(
         case "COMPLETE":
             before = existing_tasks.get(str(payload.get("task_id")))
             if before is None:
-                raise ValueError(
-                    f"tarefa {payload.get('task_id')} não existe na lista"
-                )
+                raise ValueError(f"tarefa {payload.get('task_id')} não existe na lista")
             if before.is_done:
                 # Já concluída: propor de novo seria um cartão sem
                 # efeito, que só gasta a atenção de quem revisa.
@@ -320,9 +304,7 @@ def build_task_item(
         case "DELETE":
             before = existing_tasks.get(str(payload.get("task_id")))
             if before is None:
-                raise ValueError(
-                    f"tarefa {payload.get('task_id')} não existe na lista"
-                )
+                raise ValueError(f"tarefa {payload.get('task_id')} não existe na lista")
             return DiffItem(
                 id=uuid4(),
                 target=Target.TASK,
@@ -354,17 +336,13 @@ def build_task_item(
         case "LINK":
             before = existing_tasks.get(str(payload.get("task_id")))
             if before is None:
-                raise ValueError(
-                    f"tarefa {payload.get('task_id')} não existe na lista"
-                )
+                raise ValueError(f"tarefa {payload.get('task_id')} não existe na lista")
             refs = refs_de_blocos()
             if not refs:
                 # Todos os blocos sumiram entre propor e aprovar. Sem
                 # nenhum, o item não tem o que fazer: `LINK` sem destino
                 # seria um cartão que aplica e não muda nada.
-                raise ValueError(
-                    f"'{before.title}': nenhum dos blocos existe mais"
-                )
+                raise ValueError(f"'{before.title}': nenhum dos blocos existe mais")
             return DiffItem(
                 id=uuid4(),
                 target=Target.TASK,

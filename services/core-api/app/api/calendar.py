@@ -15,25 +15,16 @@ diverge.
 from __future__ import annotations
 
 import logging
-from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
-from app.adapters.calendar.local import LocalCalendar
 from app.core.deps import CurrentUser, DbSession
 from app.core.limites import Id, Instante
-from app.domain.scheduler import find_free_slots, summarize_workload
 from app.ports.calendar import Event, Flexibility
-from app.repositories.calendar import definir_flexibilidade
-from app.services.calendar_access import (
-    classify_flexibility,
-    load_policy,
-    read_busy,
-    read_events,
-)
+from app.services import calendar
 
 log = logging.getLogger("core-api.calendar")
 # Os nomes de `EVENT_COLORS`, como tipo: a validação acontece no
@@ -159,13 +150,6 @@ def _to_out(event: Event) -> EventOut:
     )
 
 
-def _bad_window(message: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail={"error": {"code": "invalid_window", "message": message}},
-    )
-
-
 # ---------------------------------------------------------------
 # Público
 # ---------------------------------------------------------------
@@ -179,8 +163,7 @@ async def list_calendars(
     conta nova (§3.2.1), e criar aqui em vez de no registro evita que o
     cadastro falhe por algo secundário.
     """
-    local = LocalCalendar(db=db, user_id=user.id)
-    refs = await local.list_calendars()
+    refs = await calendar.calendarios(db, user.id)
     return [
         CalendarOut(
             id=r.id,
@@ -201,11 +184,7 @@ async def list_events(
     start: Instante = Query(...),
     end: Instante = Query(...),
 ) -> EventList:
-    try:
-        events = await read_events(db, user.id, start, end)
-    except ValueError as exc:
-        raise _bad_window(str(exc)) from exc
-
+    events = await calendar.eventos(db, user.id, start, end)
     return EventList(events=[_to_out(e) for e in events], count=len(events))
 
 
@@ -218,43 +197,7 @@ async def create_event(
     Existe porque abrir o chat para marcar dentista quinta 15h é atrito
     desnecessário — e porque a timeline precisa de edição manual.
     """
-    local = LocalCalendar(db=db, user_id=user.id)
-
-    calendar_id = body.calendar_id
-    if calendar_id is None:
-        default = await local.ensure_default_calendar()
-        calendar_id = default.id
-
-    if body.flexibility is not None:
-        flexibility = Flexibility(body.flexibility)
-    else:
-        # Classificação automática, com viés para rígido (§5.6).
-        flexibility, _ = classify_flexibility(
-            body.title, has_attendees=False, created_by_age=False
-        )
-
-    try:
-        created = await local.create_event(
-            Event(
-                id=None,
-                calendar_id=calendar_id,
-                title=body.title,
-                start=body.start,
-                end=body.end,
-                description=body.description,
-                location=body.location,
-                all_day=body.all_day,
-                recurrence=body.recurrence,
-                flexibility=flexibility,
-                color=body.color,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error": {"code": "invalid_event", "message": str(exc)}},
-        ) from exc
-
+    created = await calendar.criar_evento(db, user.id, **body.model_dump())
     return _to_out(created)
 
 
@@ -271,18 +214,7 @@ async def set_flexibility(
     timeline (§8.1).
     """
 
-    row = await definir_flexibilidade(db, user.id, event_id, body.flexibility)
-    if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "event_not_found",
-                    "message": "Evento não encontrado.",
-                }
-            },
-        )
-
+    row = await calendar.fixar_ou_soltar(db, user.id, event_id, body.flexibility)
     return EventOut(
         id=str(row[0]),
         calendar_id=str(row[1]),
@@ -303,132 +235,14 @@ async def set_flexibility(
 async def update_event(
     event_id: Id, body: UpdateEventIn, user: CurrentUser, db: DbSession
 ) -> EventOut:
-    """Edita um evento local, direto, sem passar por proposta.
-
-    ## Por que isto NÃO fere §5.8
-
-    "Nada entra na agenda sem aprovação" é sobre o que o **modelo**
-    propõe: ele sugere, a pessoa decide. Uma edição que a própria
-    pessoa fez, num evento que ela está olhando, já É a decisão —
-    pedir que ela aprove o que acabou de digitar seria cerimônia sem
-    conteúdo. É o mesmo princípio que já vale para `POST /events` e
-    para `DELETE`, que existem desde antes e escrevem direto.
-
-    ## Só evento local
-
-    Evento vindo do Google vive em `events_shadow` e é espelho: editar
-    ali seria escrever numa cópia que o próximo sync sobrescreve, sem
-    aviso. Quem não é local recebe 404, com mensagem dizendo onde
-    editar.
-
-    ## Campos ausentes preservam o valor
-
-    O adaptador faz `UPDATE` de todas as colunas, então a rota precisa
-    carregar o evento atual e sobrepor só o que veio — sem isto, um
-    PATCH de título apagaria a descrição.
-    """
-    local = LocalCalendar(db=db, user_id=user.id)
-
-    # `resolve_events` acha por ID (sem janela) e diz em QUAL tabela o
-    # evento vive, que e o que separa local de espelho externo.
-    from app.services.task_store import resolve_events
-
-    achado = next(iter(await resolve_events(db, user.id, [event_id])), None)
-    if achado is None or not achado.found:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "event_not_found",
-                    "message": "Esse compromisso não está na sua agenda.",
-                }
-            },
-        )
-    if achado.kind != "local_events":
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "event_not_local",
-                    "message": (
-                        "Esse compromisso veio de um calendário externo. "
-                        "Edite no app de origem."
-                    ),
-                }
-            },
-        )
-
-    atual = next(
-        (
-            e
-            for e in await read_events(
-                db,
-                user.id,
-                achado.start - timedelta(minutes=1),
-                achado.end + timedelta(minutes=1),
-            )
-            if e.id == event_id
-        ),
-        None,
-    )
-    if atual is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={
-                "error": {
-                    "code": "event_not_found",
-                    "message": "Esse compromisso não está na sua agenda.",
-                }
-            },
-        )
-
-    inicio = body.start or atual.start
-    fim = body.end or atual.end
-    if fim <= inicio:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": {
-                    "code": "invalid_event",
-                    "message": "O fim precisa vir depois do começo.",
-                }
-            },
-        )
-
-    try:
-        atualizado = await local.update_event(
-            replace(
-                atual,
-                title=body.title if body.title is not None else atual.title,
-                start=inicio,
-                end=fim,
-                description=(
-                    body.description
-                    if body.description is not None
-                    else atual.description
-                ),
-                location=(
-                    body.location if body.location is not None else atual.location
-                ),
-                all_day=(
-                    body.all_day if body.all_day is not None else atual.all_day
-                ),
-                flexibility=(
-                    Flexibility(body.flexibility)
-                    if body.flexibility is not None
-                    else atual.flexibility
-                ),
-                color=(
-                    body.color if "color" in body.model_fields_set else atual.color
-                ),
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error": {"code": "invalid_event", "message": str(exc)}},
-        ) from exc
-
+    """Edita um evento local, direto, sem passar por proposta."""
+    # Ausente ou nulo mantém o valor; só a cor aceita nulo, que a tira.
+    mudancas: dict = body.model_dump(exclude_none=True)
+    if "flexibility" in mudancas:
+        mudancas["flexibility"] = Flexibility(mudancas["flexibility"])
+    if "color" in body.model_fields_set:
+        mudancas["color"] = body.color
+    atualizado = await calendar.editar_evento(db, user.id, event_id, mudancas)
     return _to_out(atualizado)
 
 
@@ -436,8 +250,7 @@ async def update_event(
 async def delete_event(
     event_id: Id, user: CurrentUser, db: DbSession
 ) -> None:
-    local = LocalCalendar(db=db, user_id=user.id)
-    await local.delete_event("", event_id)
+    await calendar.apagar_evento(db, user.id, event_id)
 
 
 @router.get("/free-slots")
@@ -455,20 +268,14 @@ async def get_free_slots(
     Exposto no público porque a UI também precisa: o botão "reservar
     tempo" não passa pelo chat.
     """
-    try:
-        busy = await read_busy(db, user.id, start, end)
-    except ValueError as exc:
-        raise _bad_window(str(exc)) from exc
-
-    policy = await load_policy(db, user.id)
-    slots = find_free_slots(
-        busy=busy,
-        window_start=start,
-        window_end=end,
-        duration=timedelta(minutes=duration_min),
-        policy=policy,
+    slots = await calendar.horarios_livres(
+        db,
+        user.id,
+        start,
+        end,
+        duration_min=duration_min,
         deadline=deadline,
-        max_results=count,
+        count=count,
     )
 
     hint = None
@@ -501,19 +308,7 @@ async def get_workload(
     end: Instante = Query(...),
 ) -> dict:
     """Carga por dia — responde "minha semana está pesada?" (§5.9.1)."""
-    try:
-        busy = await read_busy(db, user.id, start, end)
-        events = await read_events(db, user.id, start, end)
-    except ValueError as exc:
-        raise _bad_window(str(exc)) from exc
-
-    policy = await load_policy(db, user.id)
-    per_day: dict = {}
-    for event in events:
-        day = event.start.astimezone(policy.tz).date()
-        per_day[day] = per_day.get(day, 0) + 1
-
-    loads = summarize_workload(busy, per_day, start, end, policy)
+    loads, policy = await calendar.carga(db, user.id, start, end)
     return {
         "days": [
             {

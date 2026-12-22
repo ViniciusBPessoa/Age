@@ -7,14 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.internal.auth import WorkerUser
-from app.api.tasks import _provider
 from app.core.db import user_session
 from app.core.limites import Dia
-from app.services.task_store import (
-    describe_overview,
-    read_tasks,
-    summarize_tasks,
-)
+from app.services import tasks
 
 # ---------------------------------------------------------------
 # Superfície interna — o worker LÊ, nunca escreve (§3.4)
@@ -35,7 +30,7 @@ async def internal_overview(
     interna e não reimplementado no worker.
     """
     async with user_session(user_id) as db:
-        data = await summarize_tasks(db, user_id, horizon_days=horizon_days)
+        data = await tasks.summarize_tasks(db, user_id, horizon_days=horizon_days)
         return {
             "total_open": data.total_open,
             "overdue_count": len(data.overdue),
@@ -56,7 +51,7 @@ async def internal_overview(
                 for e in data.unscheduled_due_soon
             ],
             "estimated_minutes_unscheduled": (data.estimated_minutes_unscheduled),
-            "summary_text": describe_overview(data),
+            "summary_text": tasks.describe_overview(data),
         }
 
 
@@ -67,7 +62,7 @@ async def internal_list(
     due_before: Annotated[Dia | None, Query()] = None,
 ) -> dict:
     async with user_session(user_id) as db:
-        entries = await read_tasks(
+        entries = await tasks.read_tasks(
             db, user_id, include_done=include_done, due_before=due_before
         )
         return {
@@ -98,9 +93,7 @@ async def internal_list(
 async def internal_lists(user_id: WorkerUser) -> dict:
     """Listas disponíveis e qual é destino de escrita (§5.2)."""
     async with user_session(user_id) as db:
-        provider = _provider(db, user_id)
-        await provider.ensure_default_list()
-        entries = await provider.list_task_lists()
+        entries = await tasks.listas(db, user_id)
         return {
             "lists": [
                 {
