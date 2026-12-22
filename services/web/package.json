@@ -8,6 +8,7 @@
     "start": "node --require ./scripts/ip-do-cliente.cjs node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "tipos": "openapi-typescript tests/api/openapi.json -o tests/api/gerada.ts",
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -31,6 +32,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "10.4.20",
     "jsdom": "^25.0.1",
+    "openapi-typescript": "7.13.0",
     "playwright": "1.64.1",
     "postcss": "8.5.29",
     "prettier": "^3.4.2",

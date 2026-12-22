@@ -67,6 +67,11 @@ jobs:
       - name: Auditoria de dependências
         working-directory: services/web
         run: npm audit --omit=dev --audit-level=high
+      # Os tipos vêm do OpenAPI versionado; que ele é o da API, quem
+      # confere é o teste do core-api.
+      - name: Tipos gerados em dia
+        working-directory: services/web
+        run: npm run -s tipos && git diff --exit-code -- tests/api
       - name: Typecheck
         working-directory: services/web
         run: npm run typecheck

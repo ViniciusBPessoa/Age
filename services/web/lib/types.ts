@@ -1,27 +1,13 @@
 /**
- * Os tipos da fronteira TS↔Python.
+ * Os tipos da fronteira TS↔Python, com nome de gente.
  *
- * ARQUITETURA.md §2.5 prevê `age-types` **gerado** do OpenAPI, por
- * `make gen-types`, para que assinatura de endpoint não divergir em
- * silêncio. Isto aqui é escrito à mão, e a diferença merece ser dita em
- * vez de escondida:
+ * Escritos à mão e conferidos pelo compilador: `tests/api/gerada.ts` vem do
+ * OpenAPI do core-api, e `tests/api/confere.ts` faz o `tsc` falhar se um
+ * campo daqui não existir lá, faltar ou tiver outro tipo. Mudou a API?
+ * Rode `.\age.ps1 gen-types` e corrija o que o `tsc` apontar.
  *
- * O gerador produz tipos fiéis mas inomináveis (`components["schemas"]
- * ["TaskOut"]`), e introduz uma etapa de build que precisa do core-api
- * de pé para rodar — o que significa que um `npm run typecheck` num
- * clone novo falharia por motivo não relacionado ao código.
- *
- * O custo assumido: estes tipos podem divergir do backend sem o build
- * reclamar. O que contém isso é `tests/contract.test.ts`, que lê o
- * OpenAPI do core-api de pé e compara campo a campo com o que está
- * declarado aqui — a divergência é pega por teste em vez de por
- * compilador. É uma rede mais fraca que a do gerador, e está
- * registrada como tal.
- *
- * Escrever estes tipos "de cabeça" já custou: a primeira versão
- * inventou `Credential.is_default`, `Preferences.timezone` e um
- * `PrivacyLimits.limits: string[]` que no backend são três campos
- * nomeados. Nenhum deles existia. Foi o que motivou o teste.
+ * Os nomes gerados (`components["schemas"]["TaskOut"]`) não entram na tela,
+ * e os comentários abaixo guardam o porquê de cada campo.
  *
  * Nenhum tipo aqui inventa campo: cada um corresponde a um `*Out` de
  * `core-api/app/api/*.py`. Datas chegam como string ISO 8601 — o front
@@ -290,6 +276,9 @@ export interface PlanItem {
   conflicts: Conflict[];
   /** §5.7.1: o par tarefa+evento se aprova e se desfaz junto. */
   links: string[];
+  /** Blocos que já estavam na agenda e que esta tarefa passa a cobrir,
+   *  como `[tipo, id]`. Fora de `links` porque não esperam aprovação. */
+  event_refs?: string[][];
   status: string;
   is_blocking: boolean;
   /** O que está na tela. Volta no `apply` (ver `versoesVistas`). */

@@ -59,12 +59,9 @@ migration: ## Cria migration no core-api: make migration m="descrição"
 	$(COMPOSE) run --rm migrate-core alembic revision --autogenerate -m "$(m)"
 
 gen-types: ## OpenAPI do core-api -> tipos TypeScript (§2.5)
-	@mkdir -p packages/age-types
-	@curl -sf localhost:8000/openapi.json -o /tmp/age-openapi.json \
-	  || (echo "core-api não responde — rode make up"; exit 1)
-	@cd services/web && npx --yes openapi-typescript \
-	  /tmp/age-openapi.json -o ../../packages/age-types/api.ts
-	@echo "tipos gerados em packages/age-types/api.ts"
+	@$(COMPOSE) run --rm -T --no-deps core-api \
+	  python -m app.jobs.exporta_openapi > services/web/tests/api/openapi.json
+	@cd services/web && npm run -s tipos && npm run -s typecheck
 
 test: ## Suíte completa
 	$(COMPOSE) run --rm -T test-core
@@ -74,9 +71,11 @@ test-contract: ## Só as suítes de contrato das portas (§10.1)
 	$(COMPOSE) run --rm -T test-core pytest -q tests/contract
 	$(COMPOSE) exec -T ai-worker pytest -q tests/contract
 
-lint: ## Ruff + tsc
+lint: ## Ruff, mypy e tsc
 	$(COMPOSE) exec -T core-api ruff check .
 	$(COMPOSE) exec -T ai-worker ruff check .
+	$(COMPOSE) exec -T core-api mypy
+	$(COMPOSE) exec -T ai-worker mypy
 	cd services/web && npm run typecheck
 
 fmt: ## Formata

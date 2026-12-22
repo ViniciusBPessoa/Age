@@ -1,3 +1,5 @@
 .next
 node_modules
 tsconfig.tsbuildinfo
+tests/api/gerada.ts
+tests/api/openapi.json

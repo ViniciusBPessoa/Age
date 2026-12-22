@@ -28,3 +28,7 @@ Dockerfile* text eol=lf
 *.pdf binary
 *.woff binary
 *.woff2 binary
+
+# Gerados: fora da revisao de diff.
+services/web/tests/api/gerada.ts linguist-generated=true -diff
+services/web/tests/api/openapi.json linguist-generated=true -diff

@@ -163,7 +163,7 @@ switch ($Command.ToLower()) {
             @("migrate", "aplica migrations dos dois schemas"),
             @("migration", 'cria migration: .\age.ps1 migration "descrição"'),
             @("test", "suíte completa"),
-            @("lint", "ruff nos dois serviços + tsc no web"),
+            @("lint", "ruff e mypy nos dois serviços + tsc no web"),
             @("fmt", "formata o código"),
             @("gen-types", "OpenAPI -> tipos TypeScript"),
             @("backup", "pg_dump cifrado em backups\"),
@@ -375,6 +375,8 @@ switch ($Command.ToLower()) {
         Assert-Env
         Invoke-Compose -ComposeArgs @("exec", "-T", "core-api", "ruff", "check", ".")
         Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "ruff", "check", ".")
+        Invoke-Compose -ComposeArgs @("exec", "-T", "core-api", "mypy")
+        Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "mypy")
         Invoke-Compose -ComposeArgs @("exec", "-T", "web", "npx", "tsc", "--noEmit")
     }
 
@@ -385,23 +387,26 @@ switch ($Command.ToLower()) {
     }
 
     "gen-types" {
+        # Do código, e não do servidor: em produção /openapi.json não existe.
         Assert-Env
-        New-Item -ItemType Directory -Force -Path "packages/age-types" | Out-Null
-        $spec = Join-Path $env:TEMP "age-openapi.json"
-        try {
-            Invoke-WebRequest -Uri "http://localhost:8000/openapi.json" `
-                -OutFile $spec -UseBasicParsing
+        $destino = Join-Path (Get-Location) "services/web/tests/api/openapi.json"
+        # `cmd` redireciona os bytes como vieram; o PowerShell 5.1 os
+        # reescreveria em UTF-16.
+        $alvo = "docker $($Compose -join ' ') run --rm -T --no-deps core-api " +
+            "python -m app.jobs.exporta_openapi"
+        & cmd /c "$alvo > `"$destino.novo`""
+        if ($LASTEXITCODE -ne 0) {
+            Remove-Item "$destino.novo" -ErrorAction SilentlyContinue
+            throw "não consegui gerar o OpenAPI (exit $LASTEXITCODE)"
         }
-        catch {
-            Write-Host "core-api não responde — rode .\age.ps1 up" -ForegroundColor Red
-            exit 1
-        }
+        Move-Item -Force "$destino.novo" $destino
         Push-Location "services/web"
         try {
-            & npx --yes openapi-typescript $spec -o "../../packages/age-types/api.ts"
+            & npm run -s tipos
+            & npm run -s typecheck
         }
         finally { Pop-Location }
-        Write-Host "tipos gerados em packages/age-types/api.ts" -ForegroundColor Green
+        Write-Host "tipos gerados em services/web/tests/api" -ForegroundColor Green
     }
 
     "shell-db" {

@@ -86,10 +86,15 @@ class ApplyIn(BaseModel):
     )
 
 
+class ItemFalhou(BaseModel):
+    item_id: UUID
+    error: str
+
+
 class ApplyOut(BaseModel):
     status: str
     applied_count: int
-    failed: list[dict] = Field(default_factory=list)
+    failed: list[ItemFalhou] = Field(default_factory=list)
     manual_fix_needed: list[str] = Field(default_factory=list)
     message: str
 
@@ -194,7 +199,7 @@ async def apply(
         status=result.status.value,
         applied_count=len(result.applied),
         failed=[
-            {"item_id": str(i), "error": _user_facing_error(e)}
+            ItemFalhou(item_id=i, error=_user_facing_error(e))
             for i, e in result.failed
         ],
         manual_fix_needed=result.manual_fix_needed,

@@ -29,7 +29,7 @@ class ConversationOut(BaseModel):
     model: str | None
     # Nullable: `None` significa "herda da conta" (§5.7.2). Um default
     # não-nulo faria a camada 2 vencer a camada 1 por acidente.
-    target_default: str | None
+    target_default: str
     pinned_at: datetime | None
     archived_at: datetime | None
     last_message_at: datetime | None

@@ -28,7 +28,6 @@ next-env.d.ts
 *.tsbuildinfo
 
 # Gerado
-packages/age-types/
 
 # Editores e SO
 .vscode/*
