@@ -22,8 +22,11 @@ from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
 from uuid import UUID, uuid4
 
+from app.domain.registro import Registro
 from app.ports.calendar import BusyInterval, Event, Flexibility
 from app.ports.tasks import Task
+
+_TIPO_POR_DESTINO: dict[str, type] = {"event": Event, "task": Task, "record": Registro}
 
 
 class Target(StrEnum):
@@ -36,6 +39,9 @@ class Target(StrEnum):
 
     EVENT = "event"
     TASK = "task"
+    # Fato a registrar (sessão feita, preferência), quando a conversa leu
+    # conteúdo de fora e por isso precisa de aprovação (§9.4).
+    RECORD = "record"
 
 
 class Op(StrEnum):
@@ -116,8 +122,8 @@ class DiffItem:
     # `Union` honesto obriga quem consome a olhar o `target` antes de
     # assumir que existe `.start`. Os acessores `as_event`/`as_task`
     # concentram essa checagem.
-    before: Event | Task | None = None
-    after: Event | Task | None = None
+    before: Event | Task | Registro | None = None
+    after: Event | Task | Registro | None = None
     confidence: float = 1.0
     conflicts: tuple[Conflict, ...] = ()
     # Ids de outros itens do mesmo plano que formam unidade (§5.7.1).
@@ -200,7 +206,7 @@ class DiffItem:
         for slot, value in (("before", self.before), ("after", self.after)):
             if value is None:
                 continue
-            expected = Task if self.target == Target.TASK else Event
+            expected = _TIPO_POR_DESTINO[self.target.value]
             if not isinstance(value, expected):
                 raise ValueError(
                     f"item {self.op} com target={self.target.value}: "

@@ -366,6 +366,9 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
             # para o usuário administrar (§5.1.3).
             search_web=(WebClient(credencial.api_key) if tem_busca else None),
             deep_search=deep_search,
+            # Anexo de qualquer mensagem da conversa: o histórico inteiro
+            # vai ao modelo, então o PDF de ontem ainda está no contexto.
+            leu_conteudo_externo=bool(anexos_por_mensagem),
         )
 
         # As fontes de TODAS as buscas do turno, para gravar na
@@ -375,6 +378,8 @@ async def run_turn(ctx: dict, payload: dict) -> dict:
 
         caps = provider.capabilities
         tools = build_tool_specs(include_web=tem_busca) if caps.supports_tools else None
+
+        tool_ctx.oferecidas = frozenset(t.name for t in tools or ())
 
         async def _run_tool(name: str, arguments: dict) -> str:
             return await execute_tool(name, arguments, tool_ctx)

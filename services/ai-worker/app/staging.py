@@ -409,6 +409,26 @@ class StagingBuilder:
         self.items.append(item)
         return str(item.id)
 
+    def stage_record(self, *, tool: str, args: dict[str, Any]) -> str:
+        """Um registro que, fora deste caso, gravaria direto (§9.4).
+
+        O motivo é nosso, não do modelo: é o texto que explica à pessoa
+        por que isto está pedindo aprovação.
+        """
+        item = StagedItem(
+            id=uuid4(),
+            op="CREATE",
+            reason=(
+                "Esta conversa tem conteúdo de fora (página, PDF ou imagem), "
+                "então só gravo com a sua aprovação."
+            ),
+            payload={"tool": tool, "args": args},
+            sequence=self._next(),
+            target="record",
+        )
+        self.items.append(item)
+        return str(item.id)
+
     def drop_in_window(
         self, start: datetime, end: datetime, title_contains: str | None = None
     ) -> int:
@@ -531,6 +551,10 @@ class StagingBuilder:
                 if len(routines) > 1
                 else "rotina: 1 nova"
             )
+
+        registros = sum(1 for i in self.items if i.target == "record")
+        if registros:
+            parts.append(f"para registrar: {registros}")
 
         pairs = sum(1 for i in self.items if i.links) // 2
         if pairs:

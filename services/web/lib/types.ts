@@ -280,7 +280,9 @@ export interface Conflict {
 
 export interface PlanItem {
   id: string;
-  target: "event" | "task";
+  /** `record`: um registro (sessão feita, preferência) que espera
+   *  aprovação porque a conversa leu conteúdo de fora. */
+  target: "event" | "task" | "record";
   op: PlanOp;
   reason: string;
   before: Record<string, unknown> | null;

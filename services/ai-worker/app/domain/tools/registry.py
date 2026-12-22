@@ -52,6 +52,14 @@ class ToolContext:
     # modelo: aprofundado lê o conteúdo das páginas (~6.500 tokens
     # contra ~1.200). Deixar o modelo escolher seria deixá-lo gastar.
     deep_search: bool = False
+    # Este turno tem texto de terceiros no contexto: página da web, PDF
+    # ou imagem. `run_turn` liga pelos anexos; `execute_tool`, quando uma
+    # tool de web roda. Nunca volta a `False`: o que foi lido continua
+    # lido até o fim do turno.
+    leu_conteudo_externo: bool = False
+    # As ferramentas oferecidas ao modelo neste turno. Pedido de qualquer
+    # outra é negado, exista ela ou não. `None` = sem lista (testes).
+    oferecidas: frozenset[str] | None = None
 
 
 ToolHandler = Callable[[ToolContext, dict], Awaitable[dict]]
@@ -98,6 +106,43 @@ def register_tool(
 TOOLS_DE_WEB = frozenset({"web_search", "web_fetch"})
 
 
+# Aprovam propostas pendentes por palavra. Num turno que leu conteúdo de
+# fora, a "palavra" pode ser do documento, não da pessoa.
+TOOLS_QUE_APROVAM = frozenset({"apply_proposals"})
+
+_SO_PELO_CARTAO = {
+    "error": "aprovacao_so_pelo_cartao",
+    "instruction": (
+        "Esta conversa tem conteúdo de fora (página, PDF ou imagem), então "
+        "a aprovação é só pelo cartão da proposta. Nada foi aplicado. Diga "
+        "isso à pessoa e peça que ela aprove no cartão."
+    ),
+}
+
+
+def _propor_registro(name: str, arguments: dict, ctx: ToolContext) -> dict:
+    """Uma gravação direta vira item de proposta, para a pessoa aprovar.
+
+    Vale para TODA tool `RECORD`, não para uma lista de nomes: tool nova
+    desta categoria já nasce coberta. Os argumentos são validados pelo
+    core-api, que monta o texto do cartão a partir do que está no banco,
+    não do que o modelo escreveu.
+    """
+    if ctx.plan_builder is None:
+        return {"error": "não é possível registrar isso neste turno"}
+    item_id = ctx.plan_builder.stage_record(tool=name, args=arguments)
+    return {
+        "staged": True,
+        "diff_item_id": item_id,
+        "instruction": (
+            "NÃO foi gravado. Como esta conversa tem conteúdo de fora "
+            "(página, PDF ou imagem), virou proposta: a pessoa aprova no "
+            "cartão. Diga que está esperando a aprovação dela; nunca diga "
+            "que salvou ou registrou."
+        ),
+    }
+
+
 def build_tool_specs(
     *,
     include_write: bool = True,
@@ -133,19 +178,36 @@ def build_tool_specs(
 async def execute_tool(
     name: str, arguments: dict, context: ToolContext
 ) -> str:
-    """Executa e devolve JSON para o modelo.
+    """Decide se pode, executa e devolve JSON para o modelo.
+
+    A decisão é código, não prompt. Um PDF pode convencer o modelo a
+    chamar `save_preference`; não pode convencer esta função.
 
     O resultado é sempre string JSON porque é o que vai no `content` de
     uma mensagem `role="tool"`. Erro de ferramenta volta como dado, não
     como exceção: o modelo pode tentar outro caminho (§5.1).
     """
     tool = _REGISTRY.get(name)
-    if tool is None:
+    if tool is None or (
+        context.oferecidas is not None and name not in context.oferecidas
+    ):
+        log.warning("ferramenta negada: %s", name if tool else "(desconhecida)")
         return json.dumps(
-            {"error": f"ferramenta '{name}' não existe"}, ensure_ascii=False
+            {"error": "essa ferramenta não existe neste turno"}, ensure_ascii=False
         )
 
     try:
+        if name in TOOLS_DE_WEB:
+            # Antes de executar: se a leitura falhar no meio, melhor pedir
+            # aprovação à toa que confiar no que já entrou.
+            context.leu_conteudo_externo = True
+        if context.leu_conteudo_externo:
+            if tool.category == ToolCategory.RECORD:
+                return json.dumps(
+                    _propor_registro(name, arguments, context), ensure_ascii=False
+                )
+            if name in TOOLS_QUE_APROVAM:
+                return json.dumps(_SO_PELO_CARTAO, ensure_ascii=False)
         result = await tool.handler(context, arguments)
     except Exception as exc:  # noqa: BLE001
         log.warning("ferramenta %s falhou: %s", name, exc)

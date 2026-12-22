@@ -658,6 +658,9 @@ function ItemDoPlano({
                 lista
               </span>
             ) : null}
+            {item.target === "record" ? (
+              <span className="text-muted">registro</span>
+            ) : null}
             {linked ? (
               // §5.7.1: o par se aprova junto, e dizer isso evita a
               // surpresa de marcar um e ver o outro mudar.

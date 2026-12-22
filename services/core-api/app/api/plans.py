@@ -23,6 +23,7 @@ from app.domain.plan_executor import (
     PlanExpired,
     RevalidationFailed,
 )
+from app.domain.registro import Registro
 from app.ports.tasks import Task
 from app.services.aprovacao import (
     PlanoJaDecidido,
@@ -30,7 +31,13 @@ from app.services.aprovacao import (
     PropostaMudou,
     aprovar_plano,
 )
-from app.services.plan_store import load_plan, mark_rejected, promote_drafts
+from app.services.plan_store import (
+    _payload_from_json,
+    load_plan,
+    mark_rejected,
+    promote_drafts,
+)
+from app.services.registros import Registros
 
 log = logging.getLogger("core-api.plans")
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -416,7 +423,11 @@ async def undo(plan_id: UUID, user: CurrentUser, db: DbSession) -> dict:
         # exatamente o que sobrou.
         try:
             async with db.begin_nested():
-                if target == "task":
+                if target == "record":
+                    registro = _payload_from_json(snapshot)
+                    if isinstance(registro, Registro):
+                        await Registros(db, user.id).desfazer(registro)
+                elif target == "task":
                     await _undo_task(tasks, op, snapshot, applied_ref)
                 elif op == "CREATE" and applied_ref:
                     await provider.delete_event("", applied_ref)
@@ -526,6 +537,10 @@ def _to_out(plan) -> PlanOut:
                     else None
                 ),
             }
+
+        # Sem `args`: a tela mostra o que será gravado, em palavras.
+        if isinstance(side, Registro):
+            return {"_kind": "record", "title": side.title}
 
         return {
             "_kind": "event",

@@ -28,6 +28,7 @@ from app.domain.plan_diff import (
     Target,
     ordered_for_apply,
 )
+from app.domain.registro import Registrador, Registro
 from app.ports.calendar import (
     CalendarProvider,
     Event,
@@ -44,7 +45,7 @@ class AppliedRecord:
     item_id: UUID
     op: Op
     applied_ref: str | None
-    snapshot_before: Event | Task | None
+    snapshot_before: Event | Task | Registro | None
     # Qual porta recebeu. A reversão precisa saber: desfazer um CREATE
     # de tarefa é `delete_task`, não `delete_event`, e sem isto o undo
     # chamaria a porta errada.
@@ -94,6 +95,7 @@ async def apply_plan(
     provider: CalendarProvider,
     *,
     tasks: TaskProvider | None = None,
+    registros: Registrador | None = None,
     item_ids: list[UUID] | None = None,
     skip_revalidation: bool = False,
     confirm_blocking: bool = False,
@@ -173,7 +175,7 @@ async def apply_plan(
 
         for item in ordered_for_apply(group):
             try:
-                record = await _apply_item(item, provider, tasks)
+                record = await _apply_item(item, provider, tasks, registros)
                 group_applied.append(record)
             except Exception as exc:  # noqa: BLE001
                 log.warning("item %s falhou: %s", item.id, exc)
@@ -204,7 +206,19 @@ async def _apply_item(
     item: DiffItem,
     provider: CalendarProvider,
     tasks: TaskProvider | None = None,
+    registros: Registrador | None = None,
 ) -> AppliedRecord:
+    if item.target == Target.RECORD:
+        if registros is None or not isinstance(item.after, Registro):
+            raise RuntimeError("item de registro sem quem o grave")
+        return AppliedRecord(
+            item_id=item.id,
+            op=item.op,
+            applied_ref=None,
+            snapshot_before=await registros.aplicar(item.after),
+            target=Target.RECORD,
+        )
+
     if item.target == Target.TASK:
         if tasks is None:
             raise RuntimeError("item de tarefa sem porta de tarefa")

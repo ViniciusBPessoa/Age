@@ -13,6 +13,7 @@ ARQUITETURA.md §5.7 e §2.3.2. Duas responsabilidades:
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -31,9 +32,11 @@ from app.domain.plan_diff import (
     Target,
     validate_plan,
 )
+from app.domain.registro import Registro
 from app.ports.calendar import Event, Flexibility
 from app.ports.tasks import Priority, Task, TaskStatus
 from app.services.calendar_access import load_policy, read_busy, read_events
+from app.services.registros import montar as montar_registro
 
 log = logging.getLogger("core-api.plan_store")
 
@@ -85,9 +88,13 @@ async def promote_drafts(db: AsyncSession, user_id: UUID) -> list[UUID]:
     created: list[UUID] = []
     for draft_id, _turn_id, conversation_id, summary, items in drafts:
         try:
-            plan_id = await _promote_one(
-                db, user_id, conversation_id, summary, items or []
-            )
+            # Savepoint: sem ele, um erro do Postgres neste rascunho
+            # deixaria a transação inteira abortada, e o UPDATE abaixo
+            # derrubaria a leitura da conversa em toda visita.
+            async with db.begin_nested():
+                plan_id = await _promote_one(
+                    db, user_id, conversation_id, summary, items or []
+                )
         except Exception as exc:  # noqa: BLE001
             # Rascunho ruim não deve impedir os outros nem travar a
             # leitura da conversa. Marca como promovido para não ficar
@@ -273,6 +280,20 @@ async def _promote_one(
             continue
 
         try:
+            if raw.get("target") == "record":
+                items.append(
+                    DiffItem(
+                        id=uuid4(),
+                        target=Target.RECORD,
+                        op=Op.CREATE,
+                        reason=reason,
+                        sequence=index,
+                        after=await montar_registro(
+                            db, user_id, payload, timezone=policy.timezone
+                        ),
+                    )
+                )
+                continue
             item = _build_item(
                 op=op,
                 target=raw.get("target", "event"),
@@ -981,7 +1002,7 @@ def _build_task_item(
 # ---------------------------------------------------------------
 # Persistência
 # ---------------------------------------------------------------
-def _payload_json(value: Event | Task | None) -> dict | None:
+def _payload_json(value: Event | Task | Registro | None) -> dict | None:
     """Serializa o lado `before`/`after`, que pode ser evento OU tarefa.
 
     A chave `_kind` é o discriminador na volta. Sem ela, um `Task` sem
@@ -993,6 +1014,8 @@ def _payload_json(value: Event | Task | None) -> dict | None:
         return None
     if isinstance(value, Task):
         return _task_json(value)
+    if isinstance(value, Registro):
+        return {"_kind": "record", **asdict(value)}
     return _event_json(value)
 
 
@@ -1052,11 +1075,18 @@ def _task_from_json(raw: dict) -> Task:
     )
 
 
-def _payload_from_json(raw: dict | None) -> Event | Task | None:
+def _payload_from_json(raw: dict | None) -> Event | Task | Registro | None:
     if not raw:
         return None
     if raw.get("_kind") == "task":
         return _task_from_json(raw)
+    if raw.get("_kind") == "record":
+        return Registro(
+            tool=raw["tool"],
+            title=raw["title"],
+            args=raw.get("args") or {},
+            anterior=raw.get("anterior"),
+        )
     return _event_from_json(raw)
 
 
