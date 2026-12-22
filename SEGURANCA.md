@@ -434,3 +434,28 @@ repetir o ataque e deixar um teste que falha sem a correção.
 | `core-api/tests/test_infra.py` | portas, redes e segredos por serviço |
 | `*/tests/unit/test_logs.py` | log sem texto da pessoa |
 | `web/tests/csp.test.ts`, `web/tests/instalavel.test.ts` | nonce; o que o service worker guarda |
+
+---
+
+# Integração com o Pomodoro
+
+22/12/2026, branch `integracao/pomodoro`. Uma porta nova, para um programa
+fora do navegador (ARQUITETURA.md §7.4). O que ela não pode virar:
+
+| Ataque | Resposta | Teste |
+|---|---|---|
+| Token do Pomodoro em qualquer outra rota da API | 401 em todas | `test_token_nao_abre_mais_nada` (lê a lista de rotas) |
+| Token do Pomodoro no resto do BFF | não atravessa; e não dispensa o `Origin` | `web/tests/bff-pomodoro.test.ts` |
+| Cookie da pessoa, ou o JWT dela, na porta do Pomodoro | 401, sem renovar sessão | os dois arquivos |
+| Token revogado, cortado, ou segredo de outra conta | 401 | `test_token_revogado`, `test_token_errado` |
+| Item da conta A com o token da conta B | 404, igual a um id que não existe | `test_autorizacao.py`, `test_conta_b_nao_alcanca_a_conta_a` |
+| O uuid de foco de outra conta | cada conta grava o seu | `test_o_mesmo_uuid_em_duas_contas` |
+| Ler o banco para achar o token | só o hash está lá | `test_token_aparece_uma_vez_e_so_o_hash_fica` |
+| Rajada de pedidos | 429 com `Retry-After`, sem afetar outra conta | `test_limite_por_token` |
+| Caminho com `..` ou fora do contrato | 404 no BFF, nada chega ao core-api | `bff-pomodoro.test.ts` |
+
+Oito regras foram retiradas do código, uma por vez, e cada retirada derrubou
+o teste dela.
+
+**Quem tem o token** lê título e horário da agenda e das tarefas, e pode
+concluir sessão e tarefa. Não cria, move nem apaga evento.

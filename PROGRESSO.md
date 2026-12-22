@@ -1476,8 +1476,24 @@ tamanho do histórico, proposta remarcada duas vezes que andava três horas,
 a busca repetida por proposta nova, e o formulário que abria com o
 foco no botão de fechar.
 
-A migration `0017_registro_com_aprovacao` ainda não foi aplicada nos dados
-de uso: `.\age.ps1 prod` aplica ao subir, depois de um `.\age.ps1 backup`.
+## Integração com o Pomodoro
+
+Branch `integracao/pomodoro`. O contrato e as regras estão em
+[ARQUITETURA.md §7.4](ARQUITETURA.md).
+
+- [x] Token do Pomodoro em Configurações > Conexões: criar, ver o último uso, revogar
+- [x] As três rotas do contrato, no core-api e numa porta própria do BFF
+- [x] Sessão de estudo e o evento dela como um item só
+- [x] Tempo de foco em tabela própria, usado na recalibração sem contar em dobro
+- [x] Tempo focado na sessão, na tarefa e no Relatório
+- [x] Focos na exportação e na exclusão da conta
+- [ ] Plano de estudo aprovado pela conversa ainda não cria sessões em
+      `study_sessions`: no Pomodoro ele aparece como `evento`, que conta foco
+      mas não se conclui. É anterior à integração
+
+As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
+aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um
+`.\age.ps1 backup`.
 
 ---
 

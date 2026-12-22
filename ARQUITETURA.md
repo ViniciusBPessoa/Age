@@ -2168,6 +2168,11 @@ routine_occurrences(id, routine_id, scheduled_start, scheduled_end,
                     actual_min, notes, recorded_at,
                     UNIQUE(routine_id, scheduled_start))
 
+-- Pomodoro (§7.4)
+pomodoro_tokens(user_id PK, token_hash UNIQUE, created_at, last_used_at)
+focus_sessions(user_id, id, item_kind, item_id, started_at, ended_at,
+               seconds, completed, created_at, PRIMARY KEY(user_id, id))
+
 -- Preferências e políticas
 user_preferences(user_id PK, working_hours JSONB, blocked_windows JSONB,
                  preferred_study_times JSONB, session_min, session_max,
@@ -2501,6 +2506,35 @@ GET    /internal/readyz     # checa acesso aos provedores configurados
 
 E o `web` expõe suas rotas de página mais o BFF em `/api/[...path]`, que repassa ao `core-api` sem lógica própria (§2.4.1).
 
+### 7.4 O aplicativo Pomodoro
+
+Um aplicativo da própria pessoa, no computador dela, lê o dia e devolve o tempo de foco. É a única superfície de `/api` que não usa o login: quem entra é um token, e ele só abre três rotas.
+
+```
+GET    /api/integracoes/pomodoro/v1/itens?inicio=&fim=       # até 31 dias
+PUT    /api/integracoes/pomodoro/v1/focos/{uuid}
+POST   /api/integracoes/pomodoro/v1/itens/{tipo}/{id}/concluir
+
+# A tela de Configurações, com o login de sempre:
+GET | POST | DELETE   /api/pomodoro/connection
+```
+
+O contrato é público para o outro lado: nome de campo não muda sem trocar o `v1`. Campo que não se aplica ao tipo vem `null`, e todo horário traz fuso.
+
+**Token.** `agepomo_<conta>.<segredo>`, um por conta, mostrado uma vez. No banco fica o SHA-256 (`core.pomodoro_tokens`), e revogar apaga a linha. A conta vai no token pelo mesmo motivo do link de senha nova: achar o dono pelo hash exigiria abrir uma exceção no RLS. Não é um JWT, então as outras rotas o recusam sem precisar saber que ele existe. Encerrar a conta e trocar a senha pelo link também o revogam.
+
+**BFF.** `app/api/integracoes/pomodoro/v1/[...path]` é separada do repasse geral porque a regra é a oposta: só `Bearer`, cookie ignorado, sem checagem de `Origin` (sem cookie não há CSRF). No resto do BFF o `Authorization` do cliente continua sem atravessar.
+
+**Um compromisso, uma linha.** A sessão de estudo e o evento dela saem como um item só, do tipo `sessao_estudo`, com o título e o horário da agenda: mover o bloco move a sessão. O vínculo é `study_sessions.event_ref`; sem ele, vale o bloco criado pelo Age no mesmo horário e com o tópico no título. Só o horário não basta, porque esconderia um compromisso que coincidiu.
+
+**Tarefa entra pelo prazo.** Só aparece a que vence no período; prazo sem hora vale até 23:59:59 no fuso da conta.
+
+**Tempo de foco.** Tabela própria (`core.focus_sessions`), com chave `(user_id, id)`: o uuid vem do aplicativo, e repetir corrige o mesmo foco em vez de criar outro. Não tem chave estrangeira para o item: o foco é fato e continua valendo se a tarefa for apagada.
+
+**Concluir usa o maior, nunca a soma.** A soma dos focos e o `segundos_reais` medem a mesma coisa. O maior vira `actual_min` e alimenta a recalibração de §5.9.8. Concluir de novo não muda nada, e sessão pulada ou remarcada no Age responde 409. Concluir pela tela sem dizer o tempo também usa os focos.
+
+**Não é proposta.** Concluir pelo aplicativo é ação da própria pessoa (§8.0). Nenhuma das três rotas cria, move ou apaga evento.
+
 ### 7.1 Streaming através de três serviços
 
 Com o orquestrador no `ai-worker` e a UI falando com o `web`, o caminho de um token tem três saltos. A separação de `POST` e `GET` deixa de ser contorno e passa a ser o desenho natural:
@@ -2582,6 +2616,7 @@ Caminhos diretos, todos de ação própria:
 | Editar evento | `PATCH /calendar/events/{id}` | só `local_events`; também ao arrastar e redimensionar na grade |
 | Apagar evento | `DELETE /calendar/events/{id}` | existia |
 | Editar tarefa | `PATCH /tasks/{id}` | existia desde o M4, **sem tela** |
+| Concluir pelo Pomodoro | `POST …/pomodoro/v1/itens/{tipo}/{id}/concluir` | sessão e tarefa; não toca na agenda (§7.4) |
 | Reservar tempo | `POST /tasks/{id}/schedule` | este **gera proposta**, porque envolve o Scheduler |
 
 **Evento externo não se edita.** O que vem do Google vive em `events_shadow` e é espelho: escrever ali seria alterar uma cópia que o próximo sync sobrescreve, sem aviso. A rota devolve 404 dizendo onde editar.
