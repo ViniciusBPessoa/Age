@@ -50,8 +50,8 @@ O que funciona, ponta a ponta, contra containers reais:
   relance em todas as telas, busca com Ctrl+K, temas claro e escuro e
   instalação no celular.
 
-Validado: **290 verificações de smoke** (22 + 35 + 27 + 30 + 38 + 56 +
-82) contra containers reais, **1277 testes** no backend (872 no core-api,
+Validado: **293 verificações de smoke** (25 + 35 + 27 + 30 + 38 + 56 +
+82) contra containers reais, **1279 testes** no backend (874 no core-api,
 405 no ai-worker) e **558** no front. Lint limpo nos três serviços, `tsc --noEmit` e
 `prettier --check` sem erros, `next build` passando.
 
@@ -84,17 +84,12 @@ containers.
 **Windows (PowerShell)** — `make` não vem no Windows, então use o script:
 
 ```powershell
-.\age.ps1 env     # gera .env com segredos aleatórios
-.\age.ps1 up      # sobe os serviços e aplica as migrations
-.\age.ps1 smoke   # valida a infraestrutura (M0)
-
-# valida o produto, marco por marco
-bash infra/smoke-m1.sh   # chat multi-modelo
-bash infra/smoke-m2.sh   # agenda
-bash infra/smoke-m3.sh   # estudo
-bash infra/smoke-m4.sh   # tarefas
-bash infra/smoke-m5.sh   # rotinas e relatório
-bash infra/smoke-ui.sh   # interface (fala com o web, não com a API)
+.\age.ps1 env           # gera .env com segredos aleatórios
+.\age.ps1 up            # sobe os serviços e aplica as migrations
+.\age.ps1 smoke         # valida a infraestrutura (M0)
+.\age.ps1 smoke m1      # um marco: m1 chat, m2 agenda, m3 estudo,
+                        # m4 tarefas, m5 rotinas, ui interface
+.\age.ps1 smoke todos   # os sete, com uma subida só
 ```
 
 **Linux / macOS:**
@@ -103,12 +98,7 @@ bash infra/smoke-ui.sh   # interface (fala com o web, não com a API)
 make env
 make up
 make smoke                 # infraestrutura
-bash infra/smoke-m1.sh     # chat
-bash infra/smoke-m2.sh     # agenda
-bash infra/smoke-m3.sh     # estudo
-bash infra/smoke-m4.sh     # tarefas
-bash infra/smoke-m5.sh     # rotinas
-bash infra/smoke-ui.sh     # interface
+bash infra/em-smoke.sh todos   # os sete smokes, com uma subida só
 bash infra/e2e-pomodoro.sh # da conversa ao Pomodoro, com HTTPS (`ligar` deixa no ar)
 ```
 
@@ -124,21 +114,38 @@ sem gastar token) e <http://localhost:8000/docs> (API).
 
 ## Comandos
 
-| O que faz | PowerShell | make |
+Três projetos do Docker, cada um com o seu banco. Podem ficar no ar ao mesmo
+tempo, e cada comando diz na tela em qual está agindo.
+
+| Projeto | O que é | Dados |
 |---|---|---|
-| lista tudo | `.\age.ps1 help` | `make help` |
-| produção com HTTPS | `.\age.ps1 prod` | — |
-| confiar na CA local | `.\age.ps1 trust-cert` | — |
-| backup cifrado | `.\age.ps1 backup` | — |
-| restaurar backup | `.\age.ps1 restore <arquivo> [banco]` | — |
-| planos de estudo antigos | `.\age.ps1 convert-study` | — |
-| segue os logs | `.\age.ps1 logs` | `make logs` |
-| suíte completa | `.\age.ps1 test` | `make test` |
-| lint + typecheck | `.\age.ps1 lint` | `make lint` |
-| migrations | `.\age.ps1 migrate` | `make migrate` |
-| OpenAPI → tipos TS | `.\age.ps1 gen-types` | `make gen-types` |
-| psql | `.\age.ps1 shell-db` | `make shell-db` |
-| APAGA os volumes | `.\age.ps1 reset` | `make reset` |
+| `age` | produção | os de uso, no volume `age_pgdata` |
+| `age-dev` | desenvolvimento | próprios; começa vazio |
+| `age-smoke` | testes | criado e apagado a cada bateria, mesmo se falhar |
+
+| O que faz | PowerShell | make | Projeto |
+|---|---|---|---|
+| lista tudo | `.\age.ps1 help` | `make help` | — |
+| produção com HTTPS | `.\age.ps1 prod` | — | `age` |
+| confiar na CA local | `.\age.ps1 trust-cert` | — | `age` |
+| backup cifrado | `.\age.ps1 backup` | — | `age` |
+| restaurar backup | `.\age.ps1 restore <arquivo> [banco]` | — | `age` |
+| trocar a MASTER_KEY | `.\age.ps1 rotate-key` | — | `age` |
+| planos de estudo antigos | `.\age.ps1 convert-study` | — | `age` |
+| subir o desenvolvimento | `.\age.ps1 up`, `rebuild` | `make up` | `age-dev` |
+| parar, estado, logs | `.\age.ps1 down`, `ps`, `logs` | `make down`, `ps`, `logs` | `age-dev` ¹ |
+| migrations | `.\age.ps1 migrate` | `make migrate` | `age-dev` ¹ |
+| psql, redis-cli | `.\age.ps1 shell-db`, `shell-redis` | `make shell-db`, `shell-redis` | `age-dev` ¹ |
+| criar migration | `.\age.ps1 migration "…"` | `make migration m="…"` | `age-dev` |
+| lint, formatação | `.\age.ps1 lint`, `fmt` | `make lint`, `fmt` | `age-dev` |
+| OpenAPI → tipos TS | `.\age.ps1 gen-types` | `make gen-types` | `age-dev` |
+| APAGA o banco do desenvolvimento | `.\age.ps1 reset` | `make reset` | `age-dev`, nunca `age` |
+| suíte do backend | `.\age.ps1 test` | `make test` | `age-smoke` |
+| lint, tipos e testes dos três | `.\age.ps1 check` | `make check` | `age-smoke` |
+| smokes | `.\age.ps1 smoke [m1…m5, ui, todos]` | `make smoke` | `age-smoke` |
+| acessibilidade | `.\age.ps1 acessibilidade` | `make acessibilidade` | `age-smoke` |
+
+¹ Na produção com `-Prod` no fim (`make … PROD=1`).
 
 ## Arquitetura em uma tela
 

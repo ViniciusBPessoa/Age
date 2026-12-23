@@ -4,7 +4,10 @@
 # Subir:   make up
 # Logs:    make logs
 # Zerar:   make reset
-name: age
+#
+# Projeto e volumes próprios: a produção é o projeto `age`
+# (docker-compose.prod.yml), e nada daqui a alcança.
+name: age-dev
 
 x-health: &health
   interval: 10s
@@ -178,6 +181,8 @@ services:
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
       AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
       DB_SCHEMA_READ: ai
+      # `tests/conftest.py` se recusa a rodar no projeto da produção.
+      AGE_PROJETO: ${COMPOSE_PROJECT_NAME}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

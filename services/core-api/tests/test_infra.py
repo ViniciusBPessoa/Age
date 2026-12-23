@@ -26,6 +26,34 @@ def servicos(arquivo: str) -> dict[str, dict]:
     return yaml.safe_load(texto)["services"]
 
 
+def test_cada_ambiente_tem_o_seu_projeto() -> None:
+    """Com o mesmo nome, os dois dividiam o banco: os testes criavam conta no
+    de uso, e o `reset` do desenvolvimento o apagaria."""
+    assert INFRA is not None
+    nomes = {
+        arquivo: yaml.safe_load((INFRA / arquivo).read_text(encoding="utf-8"))["name"]
+        for arquivo in (DEV, PROD)
+    }
+    assert nomes == {DEV: "age-dev", PROD: "age"}
+
+
+def test_todo_smoke_passa_pela_trava() -> None:
+    """Antes de qualquer comando: o que cria conta só roda no `age-smoke`."""
+    assert INFRA is not None
+    smokes = sorted(INFRA.glob("smoke*.sh"))
+    assert len(smokes) == 7
+    for smoke in smokes:
+        linhas = [
+            linha
+            for linha in smoke.read_text(encoding="utf-8").splitlines()
+            if linha.strip() and not linha.startswith("#")
+        ]
+        assert linhas[:2] == [
+            "set -uo pipefail",
+            'source "$(dirname "$0")/so-no-smoke.sh"',
+        ], smoke.name
+
+
 def test_toda_porta_do_dev_fica_na_propria_maquina() -> None:
     """Sem o endereço, o Docker publica em 0.0.0.0, para a rede inteira."""
     soltas = [

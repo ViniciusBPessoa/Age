@@ -22,8 +22,8 @@
 # - Containers sem capabilities, sem escalada (`no-new-privileges`) e,
 #   onde o processo não precisa escrever, com raiz somente leitura.
 #
-# Mesmo `name` e mesmos volumes do dev: os dados (e a conta demo)
-# continuam os mesmos ao alternar entre `up` e `prod`.
+# O projeto `age` e o volume `age_pgdata` são só daqui. O desenvolvimento é
+# `age-dev` e os testes rodam em `age-smoke`: não troque este nome.
 name: age
 
 x-health: &health

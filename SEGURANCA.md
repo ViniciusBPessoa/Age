@@ -344,6 +344,22 @@ as colunas cifradas.
   conferir.
 - Conferido: o backup restaurado tem as mesmas contagens do banco vivo.
 
+### Teste e produção separados (23/12/2026)
+
+Os dois composes tinham o mesmo `name`, então dividiam o volume: os smokes e o
+`test-core` criavam contas no banco de uso, e o `reset` o apagaria. Hoje a
+produção é o projeto `age`, o desenvolvimento `age-dev`, e o que cria conta
+roda no `age-smoke`, com segredos sorteados. O que impede a volta:
+
+| Se alguém | Acontece | Conferido por |
+|---|---|---|
+| der o mesmo nome aos dois composes | a suíte falha | `test_cada_ambiente_tem_o_seu_projeto` |
+| criar um smoke sem a trava | a suíte falha | `test_todo_smoke_passa_pela_trava` |
+| apontar um smoke para o projeto `age` | recusado antes do primeiro comando | `infra/so-no-smoke.sh` |
+| rodar o pytest no projeto `age` | recusado | `tests/conftest.py` |
+| deixar `COMPOSE_PROJECT_NAME=age` no ambiente | nada: `-p` vale mais | `age.ps1`, `Makefile` |
+| pedir `reset -Prod` | recusado | `age.ps1`, `Makefile` |
+
 ## Testes novos
 
 | Arquivo | Testes | O que cobre |

@@ -9,8 +9,10 @@
 # agendar no dia da prova, reportar o que não couber, e recalibrar a
 # estimativa pelo tempo real.
 set -uo pipefail
+# shellcheck source=infra/so-no-smoke.sh
+source "$(dirname "$0")/so-no-smoke.sh"
 
-API="http://localhost:8000/api/v1"
+API="$API_BASE/api/v1"
 PASS=0
 FAIL=0
 EMAIL="smoke-m3-$RANDOM@exemplo.com"
@@ -22,7 +24,6 @@ head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 jq_() { python -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
-COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 # As chaves de rate limit por IP são zeradas no início (§2219): este
 # script cria várias contas e faz dezenas de logins do MESMO IP, o que
 # sob os limites de produção o bloquearia a si mesmo. Zerar o contador é

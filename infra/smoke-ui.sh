@@ -5,14 +5,16 @@
 # atravessa o BFF sem o token chegar ao JavaScript da página.
 #
 # A diferença deste smoke em relação aos outros cinco: ele fala com o
-# `web` na porta 3000, como um browser, e NÃO com o core-api direto. É
+# `web`, como um browser, e NÃO com o core-api direto. É
 # o único que exercita o BFF — os anteriores passavam por cima dele, e
 # por isso nenhum deles teria pego um erro de proxy, de cookie ou de
 # renovação de token.
 set -uo pipefail
+# shellcheck source=infra/so-no-smoke.sh
+source "$(dirname "$0")/so-no-smoke.sh"
 
-WEB="http://localhost:3000"
-API="http://localhost:8000/api/v1"
+WEB="$WEB_BASE"
+API="$API_BASE/api/v1"
 PASS=0
 FAIL=0
 EMAIL="smoke-ui-$RANDOM@exemplo.com"
@@ -25,7 +27,6 @@ head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 jq_() { python -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
-COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 psql_() { $COMPOSE exec -T postgres psql -U age_super -d age -tAc "$1" 2>&1; }
 uuid_() { grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1; }
 
@@ -625,7 +626,7 @@ else
   bad "turno recusado: $(echo "$TURN" | head -c 250)"
 fi
 
-# Lê o stream PELO BFF, na porta 3000.
+# Lê o stream PELO BFF.
 STREAM=$(timeout 25 curl "${MESMA[@]}" -sN -b "$JAR" "$WEB/api/turns/$TID/stream" 2>/dev/null | head -60)
 
 if echo "$STREAM" | grep -q "^event: token"; then
@@ -792,7 +793,7 @@ head_ "17. O trace_id atravessa os serviços (§12, §14.2)"
 
 # §14.2 lista como risco número um a complexidade operacional de três
 # serviços, e nomeia esta propriedade como a mitigação. O teste é pelo
-# NAVEGADOR de propósito: o trace nasce no BFF, e medir só a porta 8000
+# NAVEGADOR de propósito: o trace nasce no BFF, e medir só a API
 # deixaria de fora justamente o salto que ele atravessa primeiro.
 TRACE_SMOKE="smoke-trace-$RANDOM-$RANDOM"
 

@@ -3087,7 +3087,7 @@ Cinco containers. O `init-db.sql` roda na primeira subida e cria os schemas com 
 
 ```yaml
 # infra/docker-compose.yml
-name: age
+name: age-dev
 
 x-health: &health
   interval: 10s
@@ -3360,6 +3360,10 @@ CMD ["node", "server.js"]
 O `output: "standalone"` no `next.config.js` é o que torna a imagem de produção pequena — sem ele, vai `node_modules` inteiro.
 
 ### 11.4 Comandos de desenvolvimento
+
+Três projetos do Compose, cada um com o seu banco: `age` é a produção, `age-dev` o desenvolvimento, e `age-smoke` o de tudo que cria conta de teste (smokes, `test`, `check`, acessibilidade). O último nasce e morre a cada bateria, com segredos sorteados e portas próprias (`infra/em-smoke.sh`). Até 23/12/2026 os dois primeiros tinham o mesmo nome e dividiam o volume: os testes criavam contas no banco de uso, e o `reset` do desenvolvimento o apagaria. Quem diz onde cada comando age é a lista no começo do `age.ps1`; o Makefile segue a mesma regra, com `PROD=1` no lugar de `-Prod`.
+
+O esboço original dos comandos:
 
 ```makefile
 # Makefile

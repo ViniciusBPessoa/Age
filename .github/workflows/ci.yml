@@ -130,40 +130,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Gerar .env
-        run: |
-          cp .env.example .env
-          for key in POSTGRES_PASSWORD AGE_OWNER_PASSWORD CORE_API_DB_PASSWORD \
-                     AI_WORKER_DB_PASSWORD REDIS_PASSWORD MASTER_KEY \
-                     JWT_SIGNING_KEY SERVICE_JWT_SECRET; do
-            sed -i "s|^$key=.*|$key=$(openssl rand -hex 24)|" .env
-          done
-      - name: Subir
-        run: docker compose -f infra/docker-compose.yml --env-file .env up -d --build
-      - name: Aguardar core-api
-        run: |
-          for i in $(seq 1 60); do
-            curl -sf localhost:8000/readyz | grep -q '"ready":true' && exit 0
-            sleep 3
-          done
-          docker compose -f infra/docker-compose.yml --env-file .env logs
-          exit 1
-      - name: Migrations
-        run: make migrate
-      - name: Smoke
-        run: make smoke
       # Contraste, nome e papel de cada controle, nas telas com dados, nos
       # dois temas. Precisa do Age de pé: por isso mora aqui, e não no job
       # do front.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
-      - name: Acessibilidade (axe)
+      - name: Preparar o navegador
         working-directory: services/web
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-          npm run acessibilidade
-      - name: Logs em caso de falha
-        if: failure()
-        run: docker compose -f infra/docker-compose.yml --env-file .env logs
+      # Sobe o `age-smoke` com segredos próprios, migra, roda e apaga. Se
+      # falhar, mostra os logs dos serviços.
+      - name: Smoke e acessibilidade (axe)
+        run: bash infra/em-smoke.sh smoke acessibilidade

@@ -9,10 +9,8 @@
 # errada, deixa o RLS decorativo.
 set -uo pipefail
 
-# --env-file é obrigatório: o .env vive na raiz, mas o compose está em
-# infra/, e o Docker só carrega .env automaticamente do diretório do
-# arquivo compose. Sem isto, toda interpolação falha.
-COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
+# shellcheck source=infra/so-no-smoke.sh
+source "$(dirname "$0")/so-no-smoke.sh"
 PASS=0
 FAIL=0
 
@@ -32,19 +30,19 @@ done
 
 # ---------------------------------------------------------------
 head_ "2. Health e readiness"
-if curl -sf localhost:8000/healthz | grep -q '"status":"ok"'; then
+if curl -sf $API_BASE/healthz | grep -q '"status":"ok"'; then
   ok "core-api /healthz"
 else
   bad "core-api /healthz"
 fi
 
-if curl -sf localhost:8000/readyz | grep -q '"ready":true'; then
+if curl -sf $API_BASE/readyz | grep -q '"ready":true'; then
   ok "core-api /readyz (postgres + redis)"
 else
-  bad "core-api /readyz — veja: curl -s localhost:8000/readyz"
+  bad "core-api /readyz — veja: curl -s $API_BASE/readyz"
 fi
 
-if curl -sf localhost:3000/status | grep -q '"ready":true'; then
+if curl -sf $WEB_BASE/status | grep -q '"ready":true'; then
   ok "web alcança core-api server-side"
 else
   bad "web -> core-api (CORE_API_URL errado?)"
@@ -128,8 +126,8 @@ fi
 head_ "5. Caminho ponta a ponta (fila -> worker -> stream -> SSE)"
 # `Origin` como o navegador manda: o BFF recusa com 403 o POST que não
 # vem de uma página do Age (CSRF, `origemConfiavel`).
-RESP=$(curl -sf -X POST localhost:3000/api/echo \
-  -H 'Origin: http://localhost:3000' \
+RESP=$(curl -sf -X POST $WEB_BASE/api/echo \
+  -H "Origin: $WEB_BASE" \
   -H 'Content-Type: application/json' \
   -d '{"message":"smoke test"}' || true)
 
@@ -144,7 +142,7 @@ fi
 if [ -n "$TURN_ID" ]; then
   # -N desliga buffering do curl; sem isso o teste mede errado.
   STREAM=$(curl -sN --max-time 12 \
-    "localhost:3000/api/echo/$TURN_ID/stream" 2>/dev/null | head -c 2000 || true)
+    "$WEB_BASE/api/echo/$TURN_ID/stream" 2>/dev/null | head -c 2000 || true)
 
   echo "$STREAM" | grep -q 'event: tool_start' \
     && ok "evento tool_start chegou" \

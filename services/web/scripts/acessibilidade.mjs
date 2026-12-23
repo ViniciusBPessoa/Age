@@ -5,11 +5,10 @@
  * Contraste, nome acessível e papel de cada controle dependem do CSS e
  * do navegador, e o jsdom dos testes não calcula nenhum dos dois.
  *
- *   npm run acessibilidade                    # em cima da :3000
- *   BASE=http://localhost:3100 npm run acessibilidade
+ *   .\age.ps1 acessibilidade     (ou `make acessibilidade`)
  *
- * Cria a própria conta, com dados fictícios. O endereço precisa aceitar
- * cadastro e o provedor `mock`, que só existe fora de produção.
+ * Cria a própria conta, com dados fictícios: por isso só roda no projeto
+ * `age-smoke`, que o `infra/em-smoke.sh` sobe e apaga.
  */
 
 import { readFileSync } from "node:fs";
@@ -17,7 +16,11 @@ import { createRequire } from "node:module";
 
 import { chromium } from "playwright";
 
-const BASE = process.env.BASE ?? "http://localhost:3000";
+const BASE = process.env.BASE;
+if (process.env.AGE_PROJETO !== "age-smoke" || !BASE) {
+  console.error("Cria conta de teste. Rode `.\\age.ps1 acessibilidade`.");
+  process.exit(2);
+}
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
   "utf8",

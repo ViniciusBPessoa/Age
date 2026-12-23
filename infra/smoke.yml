@@ -1,0 +1,12 @@
+# Por cima do docker-compose.yml, só para o `infra/em-smoke.sh`: portas
+# próprias, para rodar com o desenvolvimento e a produção no ar, e nenhuma
+# para o banco nem para o e-mail.
+services:
+  postgres:
+    ports: !override []
+  core-api:
+    ports: !override ["127.0.0.1:${AGE_SMOKE_API:?}:8000"]
+  web:
+    ports: !override ["127.0.0.1:${AGE_SMOKE_WEB:?}:3000"]
+  mailpit:
+    ports: !override []

@@ -8,8 +8,10 @@
 # formato dos eventos é o mesmo de um provedor de verdade, então o que
 # passa aqui passa com DeepSeek.
 set -uo pipefail
+# shellcheck source=infra/so-no-smoke.sh
+source "$(dirname "$0")/so-no-smoke.sh"
 
-API="http://localhost:8000/api/v1"
+API="$API_BASE/api/v1"
 
 # As chaves de rate limit por IP são zeradas no início (§2219): rodada
 # em sequência com os outros smokes, a bateria cria ~11 contas e faz
@@ -17,7 +19,6 @@ API="http://localhost:8000/api/v1"
 # bloquearia a si mesma. Zerar o contador é melhor que desligar o
 # limite, porque a rota exercitada continua sendo a real, com o
 # `enforce` no lugar — se o limite quebrar, o `smoke-ui.sh` acusa.
-COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 rl_reset_() {
   $COMPOSE exec -T redis sh -c     'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning --scan --pattern "rl:*:ip:*"      | xargs -r redis-cli -a "$REDIS_PASSWORD" --no-auth-warning DEL' >/dev/null 2>&1 || true
 }

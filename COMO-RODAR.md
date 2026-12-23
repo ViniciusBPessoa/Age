@@ -91,11 +91,11 @@ Plano aprovado pela conversa antes desta versão entrou só como evento. Para
 ver quais podem virar sessão de estudo, sem gravar nada:
 
 ```powershell
-.\age.ps1 convert-study -Prod
+.\age.ps1 convert-study
 ```
 
 Para converter um deles, com backup antes:
-`.\age.ps1 convert-study gravar <id do plano> -Prod`. O que ficou em dúvida
+`.\age.ps1 convert-study gravar <id do plano>`. O que ficou em dúvida
 continua como evento.
 
 ### Para mexer no código
@@ -111,8 +111,10 @@ alteração aparece sem rebuild.
 Aqui os e-mails (o link de "esqueci a senha") não saem para a internet:
 caem no Mailpit, em **http://localhost:8025**.
 
-> `up` e `prod` usam o mesmo banco: trocar de um para o outro não perde
-> nada. Rodam um de cada vez; cada comando derruba o que sobrou do outro.
+> **O banco daqui não é o de uso.** O desenvolvimento (projeto `age-dev`)
+> começa vazio: crie uma conta nele. Os seus dados estão na produção
+> (projeto `age`), e nada do `up` os alcança. Os dois podem ficar no ar ao
+> mesmo tempo.
 
 ### Da primeira vez numa máquina nova
 
@@ -154,7 +156,8 @@ Antes de trocar de máquina, `Push origin`; ao chegar na outra,
 ## Conferir se está no ar
 
 ```powershell
-.\age.ps1 ps
+.\age.ps1 ps -Prod    # produção
+.\age.ps1 ps          # desenvolvimento
 ```
 
 Com tudo de pé você vê estes serviços em `running`:
@@ -171,15 +174,13 @@ Com tudo de pé você vê estes serviços em `running`:
 | `redis` | fila e cache | — | — |
 | `mailpit` | caixa de e-mail falsa | porta 8025 | não sobe |
 
-Use `.\age.ps1 ps -Prod` para ver os do modo `prod`.
-
 No modo `up`, as portas só respondem nesta máquina (`127.0.0.1`): outro
 aparelho da mesma rede não alcança o banco nem a API.
 
 Algo estranho na tela? Veja o que os serviços estão dizendo:
 
 ```powershell
-.\age.ps1 logs
+.\age.ps1 logs -Prod  # sem -Prod, os do desenvolvimento
 ```
 
 Sai com `Ctrl+C` — isso para de **acompanhar** os logs, não para os
@@ -190,12 +191,13 @@ serviços.
 ## Encerrar
 
 ```powershell
-.\age.ps1 down
+.\age.ps1 down -Prod  # a produção
+.\age.ps1 down        # o desenvolvimento
 ```
 
-Para todos os containers e **mantém seus dados**: tarefas, eventos,
-conversas e a chave da DeepSeek continuam lá. No próximo `up` ou `prod`
-tudo volta como estava.
+Para os containers e **mantém seus dados**: tarefas, eventos, conversas e a
+chave da DeepSeek continuam lá. No próximo `prod` (ou `up`) tudo volta como
+estava.
 
 É este o comando para o fim do dia.
 
@@ -213,7 +215,7 @@ rodando. Para fechar ele junto: ícone da baleia na bandeja do Windows →
 .\age.ps1 backup
 ```
 
-Grava o banco inteiro em `backups\age-<data>.dump.enc`, cifrado com a
+Grava o banco da produção inteiro em `backups\age-<data>.dump.enc`, cifrado com a
 `BACKUP_PASSPHRASE` do `.env`. Para conferir que um backup abre, sem
 mexer nos dados de verdade, restaure num banco separado:
 
@@ -237,32 +239,35 @@ Faça se desconfiar que ela vazou. Nada se perde, e o Age pode ficar no ar:
 
 1. No `.env`, copie a chave atual para `MASTER_KEY_PREVIOUS` e ponha uma
    nova, de 32 caracteres ou mais, em `MASTER_KEY`.
-2. Suba de novo: `.\age.ps1 prod` (ou `up`). A partir daqui o Age lê com
+2. Suba de novo: `.\age.ps1 prod`. A partir daqui o Age lê com
    as duas e grava com a nova.
-3. Rode `.\age.ps1 rotate-key -Prod` (sem `-Prod` se estiver no `up`). Ele
+3. Rode `.\age.ps1 rotate-key`, que age na produção. Ele
    faz um backup, regrava tudo e mostra a contagem por tabela. Se for
    interrompido, rode de novo: continua de onde parou.
 4. Quando ele disser "Tudo na chave atual", apague o valor de
    `MASTER_KEY_PREVIOUS` e suba de novo.
 
-Para só contar, sem gravar: `.\age.ps1 rotate-key conferir -Prod`.
+Para só contar, sem gravar: `.\age.ps1 rotate-key conferir`.
+
+O desenvolvimento usa o mesmo `.env`: depois da troca, as chaves de API e as
+conversas de teste salvas nele deixam de abrir. Rode `.\age.ps1 reset`.
 
 Guarde a chave antiga enquanto existir backup feito com ela: o backup
 não é regravado.
 
 ---
 
-## Apagar tudo e recomeçar
+## Apagar o desenvolvimento e recomeçar
 
 ```powershell
 .\age.ps1 reset
 ```
 
-**Apaga o banco e o Redis.** Perde tarefas, eventos, conversas e as
-credenciais salvas. Ele pede confirmação (`y`) antes. Depois, suba de
-novo com `.\age.ps1 up`.
+**Apaga o banco e o Redis do desenvolvimento.** Ele pede confirmação (`y`)
+antes. Depois, suba de novo com `.\age.ps1 up`.
 
-Use só quando quiser um ambiente limpo de propósito.
+A produção não é tocada, e `reset -Prod` é recusado. Só o `restore` sem nome
+de banco troca os seus dados, e ele pede confirmação.
 
 ---
 
@@ -276,7 +281,7 @@ Use só quando quiser um ambiente limpo de propósito.
 | Navegador diz "conexão não é particular" em age.localhost | `.\age.ps1 trust-cert` e reabra o navegador |
 | Mudei o código e a tela não mudou | No modo `prod` o front é um build: `.\age.ps1 prod` de novo. No modo `up`, reinicie o container do web (e o `ai-worker`, se mexeu nele) |
 | "Pedido recusado: ele não veio de uma página do Age" | Um script fez POST sem o cabeçalho `Origin`. Mande `Origin: <endereço do Age>`, como o navegador faz |
-| `core-api não ficou pronto` | `.\age.ps1 logs` e olhe as linhas do `core-api` |
+| `core-api não ficou pronto` | `.\age.ps1 logs` (`-Prod` na produção) e olhe as linhas do `core-api` |
 
 ---
 
@@ -286,13 +291,19 @@ Use só quando quiser um ambiente limpo de propósito.
 .\age.ps1 help
 ```
 
-Além dos de cima, tem `test` (suíte completa), `lint`, `fmt`, `migrate`,
-`smoke` (valida o ambiente), `shell-db` (abre o psql) e `gen-types`.
-Eles falam com o modo `up`. No `prod`, só `ps`, `logs`, `migrate` e
-`shell-db` fazem sentido, com `-Prod` no fim (`.\age.ps1 migrate -Prod`):
-a imagem de produção não tem as ferramentas de teste, e a API não fica
-aberta para o `smoke`.
+Cada comando mostra na tela o projeto em que age:
 
-No Linux ou no Mac os mesmos comandos existem como `make up`, `make down`
-e assim por diante — o `Makefile` é a referência, e o `age.ps1` existe
-porque o Windows não traz `make`.
+- **Produção (`age`), sempre:** `prod`, `trust-cert`, `backup`, `restore`,
+  `rotate-key` e `convert-study`.
+- **Desenvolvimento (`age-dev`), sempre:** `up`, `rebuild`, `migration`,
+  `lint`, `fmt`, `gen-types` e `reset`.
+- **Desenvolvimento, ou produção com `-Prod`:** `down`, `ps`, `logs`,
+  `migrate`, `shell-db` e `shell-redis`.
+- **Testes (`age-smoke`), sempre:** `smoke`, `test`, `check` e
+  `acessibilidade`. Não precisam de nada no ar: criam um ambiente próprio e o
+  apagam no fim, mesmo se falharem. A primeira vez demora, porque constrói as
+  imagens. Se faltar luz no meio, `bash infra/em-smoke.sh apagar` limpa.
+
+No Linux ou no Mac os comandos do dia a dia existem no `make` (`make up`,
+`make down`), com `PROD=1` no lugar de `-Prod`. Os de cuidar da produção
+(`prod`, `backup` e companhia) só existem no `age.ps1`.

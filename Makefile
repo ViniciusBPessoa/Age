@@ -3,14 +3,30 @@
 
 # --env-file: o .env está na raiz e o compose em infra/ — o Docker só
 # carrega .env automaticamente do diretório do arquivo compose.
-COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
-PY_SERVICES := core-api ai-worker
+#
+# Três projetos do Docker, que não dividem banco: `age` é a produção,
+# `age-dev` o desenvolvimento e `age-smoke` o dos testes, criado e apagado a
+# cada vez (infra/em-smoke.sh). `-p` vale mais que COMPOSE_PROJECT_NAME.
+COMPOSE := docker compose -p age-dev -f infra/docker-compose.yml --env-file .env
+ALVO := $(COMPOSE)
+NOME := age-dev (desenvolvimento)
+
+# `make logs PROD=1`: só estes agem na produção.
+COM_PROD := help down ps logs migrate shell-db shell-redis
+ifdef PROD
+  ifneq ($(filter-out $(COM_PROD),$(or $(MAKECMDGOALS),help)),)
+    $(error '$(filter-out $(COM_PROD),$(MAKECMDGOALS))' nunca age na produção. Nada foi feito)
+  endif
+  ALVO := docker compose -p age -f infra/docker-compose.prod.yml --env-file .env
+  NOME := age (PRODUÇÃO)
+endif
+MOSTRA = @echo "→ projeto $(NOME)"
 
 .DEFAULT_GOAL := help
 .PHONY: help env up down logs ps migrate migration gen-types test check \
-        test-contract lint fmt shell-db shell-redis reset smoke
+        test-contract lint fmt shell-db shell-redis reset smoke acessibilidade
 
-help: ## Lista os comandos
+help: ## Lista os comandos (PROD=1 em down, ps, logs, migrate e shell-*: produção)
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
@@ -29,7 +45,8 @@ env: ## Gera .env com segredos aleatórios (não sobrescreve existente)
 	@echo ".env gerado com segredos aleatórios."
 	@echo "AVISO: perder MASTER_KEY = perder as credenciais salvas."
 
-up: ## Sobe tudo e aplica as migrations
+up: ## Desenvolvimento: sobe tudo e aplica as migrations
+	$(MOSTRA)
 	$(COMPOSE) up -d --build
 	@echo "aguardando core-api ficar pronto…"
 	@until $(COMPOSE) ps core-api | grep -q healthy; do sleep 2; done
@@ -40,41 +57,46 @@ up: ## Sobe tudo e aplica as migrations
 	@echo ""
 
 down: ## Para os serviços (mantém os dados)
-	$(COMPOSE) down
+	$(MOSTRA)
+	$(ALVO) down
 
 ps: ## Estado dos containers
-	$(COMPOSE) ps
+	$(MOSTRA)
+	$(ALVO) ps
 
 logs: ## Segue os logs dos três serviços
-	$(COMPOSE) logs -f core-api ai-worker ai-worker-api web
+	$(MOSTRA)
+	$(ALVO) logs -f core-api ai-worker ai-worker-api web
 
 migrate: ## Aplica as migrations dos dois schemas, na ordem
+	$(MOSTRA)
 	@echo "→ migrando schema core"
-	$(COMPOSE) run --rm -T migrate-core
+	$(ALVO) run --rm -T migrate-core
 	@echo "→ migrando schema ai"
-	$(COMPOSE) run --rm -T migrate-ai
+	$(ALVO) run --rm -T migrate-ai
 
 migration: ## Cria migration no core-api: make migration m="descrição"
 	@test -n "$(m)" || (echo 'uso: make migration m="descrição"'; exit 1)
+	$(MOSTRA)
 	$(COMPOSE) run --rm migrate-core alembic revision --autogenerate -m "$(m)"
 
 gen-types: ## OpenAPI do core-api -> tipos TypeScript (§2.5)
+	$(MOSTRA)
 	@$(COMPOSE) run --rm -T --no-deps core-api \
 	  python -m app.jobs.exporta_openapi > services/web/tests/api/openapi.json
 	@cd services/web && npm run -s tipos && npm run -s typecheck
 
-test: ## Suíte completa
-	$(COMPOSE) run --rm -T test-core
-	$(COMPOSE) exec -T ai-worker pytest -q
+test: ## Suíte do core-api e do ai-worker, no age-smoke
+	@bash infra/em-smoke.sh test
 
 test-contract: ## Só as suítes de contrato das portas (§10.1)
-	$(COMPOSE) run --rm -T test-core pytest -q tests/contract
-	$(COMPOSE) exec -T ai-worker pytest -q tests/contract
+	@bash infra/em-smoke.sh contrato
 
-check: lint test ## Lint, tipos e testes dos três serviços
-	cd services/web && npm test
+check: ## Lint, tipos e testes dos três serviços, no age-smoke
+	@bash infra/em-smoke.sh check
 
 lint: ## Ruff, mypy e tsc
+	$(MOSTRA)
 	$(COMPOSE) exec -T core-api ruff check .
 	$(COMPOSE) exec -T ai-worker ruff check .
 	$(COMPOSE) exec -T core-api mypy
@@ -82,19 +104,26 @@ lint: ## Ruff, mypy e tsc
 	cd services/web && npm run typecheck
 
 fmt: ## Formata
+	$(MOSTRA)
 	$(COMPOSE) exec -T core-api ruff format .
 	$(COMPOSE) exec -T ai-worker ruff format .
 
-shell-db: ## psql como age_owner
-	$(COMPOSE) exec postgres psql -U age_super -d age
+shell-db: ## psql
+	$(MOSTRA)
+	$(ALVO) exec postgres psql -U age_super -d age
 
 shell-redis: ## redis-cli autenticado
-	$(COMPOSE) exec redis sh -c 'redis-cli -a "$$REDIS_PASSWORD"'
+	$(MOSTRA)
+	$(ALVO) exec redis sh -c 'redis-cli -a "$$REDIS_PASSWORD"'
 
-smoke: ## Valida o M0 ponta a ponta
-	@bash infra/smoke.sh
+smoke: ## Valida o M0 ponta a ponta, no age-smoke
+	@bash infra/em-smoke.sh smoke
 
-reset: ## APAGA os volumes e recomeça do zero
-	@printf "Isto apaga o banco e o Redis. Confirma? [y/N] " && read ans && [ "$$ans" = "y" ]
+acessibilidade: ## axe nas telas com dados, no age-smoke
+	@bash infra/em-smoke.sh acessibilidade
+
+reset: ## APAGA os volumes do desenvolvimento e recomeça do zero
+	$(MOSTRA)
+	@printf "Isto apaga o banco e o Redis do desenvolvimento. Confirma? [y/N] " && read ans && [ "$$ans" = "y" ]
 	$(COMPOSE) down -v
 	@echo "volumes removidos. rode make up"

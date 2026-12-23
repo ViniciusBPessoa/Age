@@ -3,9 +3,15 @@
 # O Makefile é a referência (ARQUITETURA.md §11.4), mas `make` não vem no
 # Windows nem no Git Bash. Este script expõe os mesmos comandos.
 #
-#   .\age.ps1 up        sobe tudo e migra
-#   .\age.ps1 smoke     valida a integridade
+#   .\age.ps1 up        desenvolvimento
+#   .\age.ps1 prod      produção, a de uso
 #   .\age.ps1 help      lista tudo
+#
+# Três projetos do Docker, que não dividem banco:
+#
+#   age        produção
+#   age-dev    desenvolvimento
+#   age-smoke  testes: criado e apagado a cada vez (infra/em-smoke.sh)
 
 [CmdletBinding()]
 param(
@@ -15,8 +21,8 @@ param(
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
     [string[]]$Rest,
 
-    # Usado pelo `prod` ao chamar `migrate`: aponta para o compose de
-    # produção em vez do de dev.
+    # Em `down`, `ps`, `logs`, `migrate`, `shell-db` e `shell-redis`: age na
+    # produção em vez do desenvolvimento.
     [switch]$Prod,
 
     # `prod -SemMigrar`: sobe a versão nova sem tocar no banco. Só serve
@@ -29,16 +35,41 @@ Set-Location $PSScriptRoot
 
 # --env-file: o .env está na raiz e o compose em infra/ — o Docker só
 # carrega .env automaticamente do diretório do arquivo compose.
-$Compose = @(
-    "compose", "-f", "infra/docker-compose.yml", "--env-file", ".env"
+#
+# `-p` vale mais que o `name` do arquivo e que a variável
+# COMPOSE_PROJECT_NAME: nada de fora troca o banco em que se mexe.
+$ComposeDev = @(
+    "compose", "-p", "age-dev", "-f", "infra/docker-compose.yml", "--env-file", ".env"
 )
 
 # Produção: arquivo independente, nunca somado ao de dev (ver o
 # cabeçalho de infra/docker-compose.prod.yml).
 $ComposeProd = @(
-    "compose", "-f", "infra/docker-compose.prod.yml", "--env-file", ".env"
+    "compose", "-p", "age", "-f", "infra/docker-compose.prod.yml", "--env-file", ".env"
 )
-if ($Prod) { $Compose = $ComposeProd }
+
+# Onde cada comando age. Comando novo entra aqui.
+$SoDev = @("up", "rebuild", "migration", "lint", "fmt", "gen-types", "reset")
+$SoProd = @("prod", "trust-cert", "backup", "restore", "rotate-key", "convert-study")
+$SoSmoke = @("smoke", "test", "check", "acessibilidade")
+$Command = $Command.ToLower()
+
+if ($Prod -and (($SoDev + $SoSmoke) -contains $Command)) {
+    Write-Host "'$Command' nunca age na producao. Nada foi feito." -ForegroundColor Red
+    if (@("up", "rebuild") -contains $Command) {
+        Write-Host "Para subir a producao: .\age.ps1 prod" -ForegroundColor Yellow
+    }
+    exit 1
+}
+if ($SoProd -contains $Command) { $Prod = $true }
+$Compose = if ($Prod) { $ComposeProd } else { $ComposeDev }
+# O que por no fim de um comando sugerido na tela.
+$NaProd = if ($Prod) { " -Prod" } else { "" }
+
+if (-not (@("help", "env") + $SoSmoke -contains $Command)) {
+    if ($Prod) { Write-Host "-> projeto age (PRODUCAO)" -ForegroundColor Magenta }
+    else { Write-Host "-> projeto age-dev (desenvolvimento)" -ForegroundColor Cyan }
+}
 
 function Get-EnvValue {
     # Lê uma variável do .env sem carregar o arquivo inteiro no ambiente.
@@ -93,6 +124,18 @@ function Get-GitBash {
     return $null
 }
 
+function Invoke-Smoke {
+    # Quem mostra o projeto na tela, sobe e apaga e o `em-smoke.sh`.
+    param([string[]]$Etapas)
+    $bash = Get-GitBash
+    if (-not $bash) {
+        Write-Host "Git Bash não encontrado (instale o Git for Windows)." -ForegroundColor Red
+        exit 1
+    }
+    & $bash "infra/em-smoke.sh" @Etapas
+    exit $LASTEXITCODE
+}
+
 function Assert-Env {
     if (-not (Test-Path ".env")) {
         Write-Host ".env não existe. Rode: .\age.ps1 env" -ForegroundColor Red
@@ -118,7 +161,7 @@ function Wait-CoreApi {
         Start-Sleep -Seconds 3
     }
     Write-Host ""
-    throw "core-api não ficou pronto em ${TimeoutSeconds}s. Veja: .\age.ps1 logs"
+    throw "core-api não ficou pronto em ${TimeoutSeconds}s. Veja: .\age.ps1 logs$NaProd"
 }
 
 function Wait-Web {
@@ -144,41 +187,55 @@ function Wait-Web {
     Write-Host "web não respondeu em ${TimeoutSeconds}s — veja os logs" -ForegroundColor Yellow
 }
 
-switch ($Command.ToLower()) {
+switch ($Command) {
 
     "help" {
         Write-Host ""
         Write-Host "  Age — comandos" -ForegroundColor Cyan
         Write-Host ""
-        $rows = @(
-            @("env", "gera .env com segredos aleatórios"),
-            @("up", "sobe os serviços e aplica as migrations"),
-            @("prod", "produção com HTTPS (https://age.localhost)"),
-            @("trust-cert", "confia na CA local do Caddy (uma vez)"),
-            @("rebuild", "reconstrói as imagens do zero e sobe"),
-            @("down", "para os serviços (mantém os dados)"),
-            @("ps", "estado dos containers"),
-            @("logs", "segue os logs dos três serviços"),
-            @("smoke", "valida a integridade do ambiente"),
-            @("migrate", "aplica migrations dos dois schemas"),
-            @("migration", 'cria migration: .\age.ps1 migration "descrição"'),
-            @("test", "suíte completa"),
-            @("check", "lint, tipos e testes dos três serviços"),
-            @("lint", "ruff e mypy nos dois serviços + tsc no web"),
-            @("fmt", "formata o código"),
-            @("gen-types", "OpenAPI -> tipos TypeScript"),
-            @("backup", "pg_dump cifrado em backups\"),
-            @("rotate-key", "troca a MASTER_KEY (antes, leia COMO-RODAR.md)"),
-            @("convert-study", "planos de estudo antigos viram sessão (só mostra)"),
-            @("restore", 'restaura: .\age.ps1 restore <arquivo> [banco]'),
-            @("shell-db", "abre psql"),
-            @("shell-redis", "abre redis-cli"),
-            @("reset", "APAGA os volumes e recomeça")
+        $grupos = @(
+            @("Produção (projeto age)", @(
+                @("prod", "sobe com HTTPS (https://age.localhost)"),
+                @("trust-cert", "confia na CA local do Caddy (uma vez)"),
+                @("backup", "pg_dump cifrado em backups\"),
+                @("restore", 'restaura: .\age.ps1 restore <arquivo> [banco]'),
+                @("rotate-key", "troca a MASTER_KEY (antes, leia COMO-RODAR.md)"),
+                @("convert-study", "planos de estudo antigos viram sessão (só mostra)")
+            )),
+            @("Desenvolvimento (projeto age-dev)", @(
+                @("up", "sobe os serviços e aplica as migrations"),
+                @("rebuild", "reconstrói as imagens do zero e sobe"),
+                @("migration", 'cria migration: .\age.ps1 migration "descrição"'),
+                @("lint", "ruff e mypy nos dois serviços + tsc no web"),
+                @("fmt", "formata o código"),
+                @("gen-types", "OpenAPI -> tipos TypeScript"),
+                @("reset", "APAGA os volumes do desenvolvimento e recomeça")
+            )),
+            @("Desenvolvimento, ou produção com -Prod no fim", @(
+                @("down", "para os serviços (mantém os dados)"),
+                @("ps", "estado dos containers"),
+                @("logs", "segue os logs dos três serviços"),
+                @("migrate", "aplica migrations dos dois schemas"),
+                @("shell-db", "abre psql"),
+                @("shell-redis", "abre redis-cli")
+            )),
+            @("Testes (projeto age-smoke, criado e apagado na hora)", @(
+                @("smoke", "infraestrutura; ou m1 a m5, ui, todos"),
+                @("test", "suíte do core-api e do ai-worker"),
+                @("check", "lint, tipos e testes dos três serviços"),
+                @("acessibilidade", "axe nas telas com dados")
+            )),
+            @("Nenhum projeto", @(
+                , @("env", "gera .env com segredos aleatórios")
+            ))
         )
-        foreach ($r in $rows) {
-            Write-Host ("    {0,-12} {1}" -f $r[0], $r[1])
+        foreach ($g in $grupos) {
+            Write-Host "  $($g[0])" -ForegroundColor Cyan
+            foreach ($r in $g[1]) {
+                Write-Host ("    {0,-15} {1}" -f $r[0], $r[1])
+            }
+            Write-Host ""
         }
-        Write-Host ""
     }
 
     "env" {
@@ -209,13 +266,11 @@ switch ($Command.ToLower()) {
         # mesmo com as imagens já construídas aqui. Nesse caso sobe com
         # o que existe: é dev, e a alternativa é não trabalhar.
         try {
-            # `--remove-orphans`: ao voltar do `prod`, tira o Caddy,
-            # que ficaria segurando 80/443 sem ter para quem repassar.
             Invoke-Compose -ComposeArgs @("up", "-d", "--build", "--remove-orphans")
         }
         catch {
             $locais = & docker images --format "{{.Repository}}" |
-                Where-Object { $_ -like "age-*" } |
+                Where-Object { $_ -like "age-dev-*" } |
                 Select-Object -Unique
             if ($locais.Count -lt 4) {
                 Write-Host ""
@@ -247,7 +302,6 @@ switch ($Command.ToLower()) {
         # compose mescla listas de `ports` entre arquivos, entao um
         # override nao conseguiria tirar a 5432 nem a 8000.
         Assert-Env
-        $script:Compose = $ComposeProd
         Write-Host "construindo as imagens de producao (leva ~1 min)..."
         # `--remove-orphans`: tira o `web-prod` do modo antigo (antes do
         # Caddy), que seguraria a porta 3000 sem motivo.
@@ -271,7 +325,6 @@ switch ($Command.ToLower()) {
         # `prod`. Importar a raiz no repositorio do USUARIO, nao da
         # maquina: nao pede administrador, e afeta so esta conta.
         Assert-Env
-        $script:Compose = $ComposeProd
         $destino = Join-Path $env:TEMP "age-caddy-root.crt"
         & docker @Compose cp "caddy:/data/caddy/pki/authorities/local/root.crt" $destino
         if ($LASTEXITCODE -ne 0) {
@@ -286,9 +339,11 @@ switch ($Command.ToLower()) {
 
     "down" {
         Assert-Env
-        # `--remove-orphans` tira o Caddy do `prod`: sem isso ele
-        # ficaria de pe segurando 80/443 depois do down.
         Invoke-Compose -ComposeArgs @("down", "--remove-orphans")
+        # `down` ja parou a producao, quando os dois eram o mesmo projeto.
+        if (-not $Prod -and (& docker ps -q --filter "label=com.docker.compose.project=age")) {
+            Write-Host "A producao continua no ar. Para parar: .\age.ps1 down -Prod" -ForegroundColor Yellow
+        }
     }
 
     "rebuild" {
@@ -328,12 +383,12 @@ switch ($Command.ToLower()) {
         Assert-Env
         if (-not (Get-EnvValue "MASTER_KEY_PREVIOUS" "")) {
             Write-Host "No .env, ponha a chave antiga em MASTER_KEY_PREVIOUS e a nova em MASTER_KEY." -ForegroundColor Red
-            Write-Host "Depois suba o Age de novo (.\age.ps1 up, ou prod) e repita este comando." -ForegroundColor Red
+            Write-Host "Depois suba o Age de novo (.\age.ps1 prod) e repita este comando." -ForegroundColor Red
             exit 1
         }
         $soConferir = $Rest -contains "conferir"
         if (-not $soConferir) {
-            if ($Prod) { & $PSCommandPath backup -Prod } else { & $PSCommandPath backup }
+            & $PSCommandPath backup
             if ($LASTEXITCODE -ne 0) {
                 Write-Host "O backup falhou; nada foi regravado." -ForegroundColor Red
                 exit 1
@@ -355,7 +410,7 @@ switch ($Command.ToLower()) {
                 Write-Host "Os ids aparecem em .\age.ps1 convert-study" -ForegroundColor Red
                 exit 1
             }
-            if ($Prod) { & $PSCommandPath backup -Prod } else { & $PSCommandPath backup }
+            & $PSCommandPath backup
             if ($LASTEXITCODE -ne 0) {
                 Write-Host "O backup falhou; nada foi gravado." -ForegroundColor Red
                 exit 1
@@ -377,34 +432,13 @@ switch ($Command.ToLower()) {
         )
     }
 
-    "smoke" {
-        Assert-Env
-        $bash = Get-GitBash
-        if (-not $bash) {
-            Write-Host "Git Bash não encontrado (instale o Git for Windows)." -ForegroundColor Red
-            exit 1
-        }
-        & $bash "infra/smoke.sh"
-        exit $LASTEXITCODE
-    }
+    "smoke" { Invoke-Smoke $(if ($Rest) { $Rest } else { "smoke" }) }
 
-    "test" {
-        Assert-Env
-        Invoke-Compose -ComposeArgs @("run", "--rm", "-T", "test-core")
-        Invoke-Compose -ComposeArgs @("exec", "-T", "ai-worker", "pytest", "-q")
-    }
+    "test" { Invoke-Smoke "test" }
 
-    "check" {
-        & $PSCommandPath lint
-        & $PSCommandPath test
-        Push-Location "services/web"
-        try {
-            & npm test
-            if ($LASTEXITCODE -ne 0) { throw "testes do web falharam (exit $LASTEXITCODE)" }
-        }
-        finally { Pop-Location }
-        Write-Host "tudo certo" -ForegroundColor Green
-    }
+    "check" { Invoke-Smoke "check" }
+
+    "acessibilidade" { Invoke-Smoke "acessibilidade" }
 
     "lint" {
         Assert-Env
@@ -509,7 +543,7 @@ switch ($Command.ToLower()) {
             exit 1
         }
         if ($banco -eq "age") {
-            Write-Host "Isto SUBSTITUI os dados atuais pelo backup. Pare a aplicacao antes (.\age.ps1 down e suba so o postgres)." -ForegroundColor Yellow
+            Write-Host "Isto SUBSTITUI os dados atuais pelo backup. Pare a aplicacao antes (.\age.ps1 down -Prod e suba so o postgres)." -ForegroundColor Yellow
             $ans = Read-Host "Confirma? [y/N]"
             if ($ans -ne "y") { Write-Host "cancelado."; exit 0 }
         }
@@ -543,7 +577,7 @@ switch ($Command.ToLower()) {
 
     "reset" {
         Assert-Env
-        Write-Host "Isto apaga o banco e o Redis." -ForegroundColor Yellow
+        Write-Host "Isto apaga o banco e o Redis do desenvolvimento. A producao fica como esta." -ForegroundColor Yellow
         $ans = Read-Host "Confirma? [y/N]"
         if ($ans -ne "y") { Write-Host "cancelado."; exit 0 }
         Invoke-Compose -ComposeArgs @("down", "-v")

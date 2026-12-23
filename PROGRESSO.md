@@ -1288,9 +1288,9 @@ testes de componente terem passado de 10 para 29.
 
 ## Estado atual
 
-**Os sete marcos estão concluídos e validados**: 290 verificações de
-smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1277
-testes no backend (872 no core-api, 405 no ai-worker) e 558 no front,
+**Os sete marcos estão concluídos e validados**: 293 verificações de
+smoke contra containers reais (25 + 35 + 27 + 30 + 38 + 56 + 82), 1279
+testes no backend (874 no core-api, 405 no ai-worker) e 558 no front,
 lint limpo nos três serviços, `tsc --noEmit` e `prettier --check` sem
 erros, e `next build` passando.
 
@@ -1505,8 +1505,12 @@ Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/cont
       as 38 tabelas de dados com as mesmas linhas e o mesmo conteúdo
 - [x] `pending_sessions` recebe o instante do service: com o `now()` do Postgres,
       `test_a_api_responde_como_antes` falhava desde 23/12/2026
-- [ ] O mesmo teste ainda vence em 12/01/2027: `app.api.tasks`,
-      `app.domain.plan_diff` e `app.services.plan_store` leem o relógio de verdade
+- [x] O mesmo teste venceria em 12/01/2027 por três módulos fora do relógio parado
+- [ ] A acessibilidade acusa, às vezes, papéis de tabela no mês e na semana: a
+      grade os tira quando nós a redesenhamos, e a biblioteca parece se redesenhar
+      depois. Muda de tela a cada rodada; apareceu com a máquina lenta
+- [x] Desenvolvimento no projeto `age-dev` e testes no `age-smoke`: antes, os dois
+      gravavam no banco da produção
 
 As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
 aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um

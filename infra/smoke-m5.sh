@@ -9,8 +9,10 @@
 # que ocupa a agenda, aderência sem streak, relatório que procura
 # padrão em vez de só somar, e reação passiva a mudança externa.
 set -uo pipefail
+# shellcheck source=infra/so-no-smoke.sh
+source "$(dirname "$0")/so-no-smoke.sh"
 
-API="http://localhost:8000/api/v1"
+API="$API_BASE/api/v1"
 PASS=0
 FAIL=0
 EMAIL="smoke-m5-$RANDOM@exemplo.com"
@@ -22,7 +24,6 @@ head_() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 jq_() { python -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
-COMPOSE="${COMPOSE:-docker compose -f infra/docker-compose.yml --env-file .env}"
 # As chaves de rate limit por IP são zeradas no início (§2219): este
 # script cria várias contas e faz dezenas de logins do MESMO IP, o que
 # sob os limites de produção o bloquearia a si mesmo. Zerar o contador é
@@ -337,7 +338,7 @@ psql_ "INSERT INTO core.local_events
   VALUES ('$USERID','$CAL','Algebra Linear - Transformacoes',
           '2026-11-17 14:00-03','2026-11-17 16:00-03','flexible',true);" >/dev/null
 
-curl -s -o /dev/null -X POST "http://localhost:8000/internal/routines/external-change" \
+curl -s -o /dev/null -X POST "$API_BASE/internal/routines/external-change" \
   -H "Authorization: Bearer $SVC" \
   -H 'Content-Type: application/json' \
   -d '{"change_kind":"created","title":"Reuniao de orientacao",
