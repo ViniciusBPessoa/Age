@@ -5,10 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.erros import ConteudoRecusado, NaoEncontrado
+from app.domain.pomodoro import dias_inteiros
 from app.domain.routines import (
     Adherence,
     Occurrence,
@@ -149,7 +151,13 @@ async def period_report(
         timezone_name=timezone_name,
     )
 
-    focado = await segundos_no_periodo(db, user_id, period_start, period_end)
+    # O foco é do dia em que começou: conta o dia inteiro, não a partir da
+    # hora em que a pessoa abriu o relatório (§7.4).
+    focado = await segundos_no_periodo(
+        db,
+        user_id,
+        *dias_inteiros(period_start, period_end, ZoneInfo(timezone_name)),
+    )
 
     return PeriodReport(
         period_start=period_start,

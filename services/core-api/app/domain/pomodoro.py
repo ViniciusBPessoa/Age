@@ -140,6 +140,22 @@ def montar_itens(
     ]
 
 
+def dias_inteiros(
+    inicio: datetime, fim: datetime, tz: ZoneInfo
+) -> tuple[datetime, datetime]:
+    """O período esticado até as bordas dos dias que ele toca.
+
+    O foco é do dia em que começou: "últimos 7 dias" pedido às 15h não
+    pode deixar de fora a manhã do primeiro.
+    """
+    primeiro = inicio.astimezone(tz).date()
+    ultimo = (fim - timedelta(microseconds=1)).astimezone(tz).date()
+    return (
+        datetime.combine(primeiro, time(), tzinfo=tz),
+        datetime.combine(ultimo + timedelta(days=1), time(), tzinfo=tz),
+    )
+
+
 def prazo_de(tarefa: Task, tz: ZoneInfo) -> datetime | None:
     """Prazo só com dia vale até o fim dele, no fuso da conta."""
     if tarefa.due_at is not None:

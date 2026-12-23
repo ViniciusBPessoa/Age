@@ -11,6 +11,7 @@ import pytest
 from app.domain.pomodoro import (
     Sessao,
     TipoDeItem,
+    dias_inteiros,
     entra_no_dia,
     minutos_reais,
     montar_itens,
@@ -91,6 +92,19 @@ def test_o_que_nao_se_aplica_vem_vazio() -> None:
     # Prazo só com dia vale até o fim dele, no fuso da conta.
     assert item.prazo is not None
     assert item.prazo.isoformat() == "2027-01-15T23:59:59-03:00"
+
+
+def _dia(dia: int, hora: int = 0, minuto: int = 0) -> datetime:
+    return datetime(2027, 1, dia, hora, minuto, tzinfo=SP)
+
+
+def test_o_periodo_do_relatorio_vai_ate_a_borda_dos_dias() -> None:
+    assert dias_inteiros(_dia(8, 15), _dia(15, 15), SP) == (_dia(8), _dia(16))
+    # Já nas bordas, não cresce.
+    assert dias_inteiros(_dia(15), _dia(16), SP) == (_dia(15), _dia(16))
+    # Quem abre às 22h em São Paulo já está no dia seguinte em UTC.
+    noite = _dia(15, 22).astimezone(UTC)
+    assert dias_inteiros(noite - timedelta(days=1), noite, SP) == (_dia(14), _dia(16))
 
 
 @pytest.mark.parametrize(

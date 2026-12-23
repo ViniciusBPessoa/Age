@@ -72,6 +72,11 @@ class Conta:
             headers=self.pomo,
         )
 
+    async def le(self, url, **params):
+        r = await self.c.get(V1 + url, headers=self.auth, params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
     async def conclui(self, tipo, item_id, segundos=None):
         return await self.c.post(
             f"{POMO}/itens/{tipo}/{item_id}/concluir",
@@ -293,6 +298,24 @@ async def test_reenvio_vale_mesmo_se_o_item_ja_saiu(ana) -> None:
 )
 async def test_foco_incoerente(ana, mudanca) -> None:
     assert (await ana.foca(**mudanca)).status_code == 422
+
+
+async def test_foco_que_cruza_a_meia_noite_e_do_dia_em_que_comecou(ana) -> None:
+    r = await ana.foca(
+        inicio="2027-01-15T23:50:00-03:00", fim="2027-01-16T00:15:00-03:00"
+    )
+    assert r.status_code == 200, r.text
+
+    async def focado(start: str, end: str) -> int:
+        r = await ana.le("/reports/period", start=start, end=end)
+        return r["focus_minutes"]
+
+    meia_noite = "2027-01-{}T00:00:00-03:00".format
+    assert await focado(meia_noite(15), meia_noite(16)) == 25
+    assert await focado(meia_noite(16), meia_noite(17)) == 0
+    # A tela pede "agora menos 7 dias": o primeiro dia entra inteiro.
+    assert await focado("2027-01-15T23:55:00-03:00", "2027-01-22T23:55:00-03:00") == 25
+    assert await focado("2027-01-16T00:05:00-03:00", "2027-01-23T00:05:00-03:00") == 0
 
 
 # ---------------------------------------------------------------
