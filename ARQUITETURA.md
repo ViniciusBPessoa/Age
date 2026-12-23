@@ -2508,18 +2508,37 @@ E o `web` expõe suas rotas de página mais o BFF em `/api/[...path]`, que repas
 
 ### 7.4 O aplicativo Pomodoro
 
-Um aplicativo da própria pessoa, no computador dela, lê o dia e devolve o tempo de foco. É a única superfície de `/api` que não usa o login: quem entra é um token, e ele só abre três rotas.
+Um aplicativo da própria pessoa, no computador dela, lê o dia e devolve o tempo de foco. É a única superfície de `/api` que não usa o login: quem entra é um token, e ele só abre estas rotas.
 
 ```
 GET    /api/integracoes/pomodoro/v1/itens?inicio=&fim=       # até 31 dias
-PUT    /api/integracoes/pomodoro/v1/focos/{uuid}
+PUT | DELETE   /api/integracoes/pomodoro/v1/focos/{uuid}
 POST   /api/integracoes/pomodoro/v1/itens/{tipo}/{id}/concluir
 
 # A tela de Configurações, com o login de sempre:
 GET | POST | DELETE   /api/pomodoro/connection
 ```
 
-O contrato é público para o outro lado: nome de campo não muda sem trocar o `v1`. Campo que não se aplica ao tipo vem `null`, e todo horário traz fuso.
+O contrato está em [`docs/pomodoro-contrato-v1.json`](docs/pomodoro-contrato-v1.json), com um exemplo fictício de cada pedido, resposta e erro. Os testes montam o dia do exemplo e provocam cada erro: mudou um lado e não o outro, a CI para. O outro projeto foi escrito a partir dele, então nome de campo não muda sem trocar o `v1`; campo novo pode entrar, e quem lê ignora o que não conhece. Campo que não se aplica ao tipo vem `null`, e todo horário traz fuso.
+
+**A conta.** `conta_id` é o identificador da conta: não muda com nome, e-mail ou token novo, e é por ele que o aplicativo separa o que guardou de cada uma. `usuario` é só para mostrar.
+
+**Quem não tem hora.** `inicio`, `fim` e `prazo` continuam vindo como horário. Para não confundir meia-noite com "o dia todo", vêm também:
+
+- `dia_inteiro`, e nele `data_inicio` e `data_fim`, no fuso da conta. `data_fim` é o último dia do evento, inclusive: o fim gravado é a meia-noite do dia seguinte.
+- `prazo_data`, quando a pessoa deu só o dia. O Age guarda os dois casos em colunas diferentes (`due_date` e `due_at`), então 23:59 escolhido por ela é hora, e vem `null`.
+
+**Erros, pelo que o aplicativo faz com eles.**
+
+| Resposta | O que fazer |
+|---|---|
+| 400, 403, 413, 422 e 404 `not_found` | definitivo: não repetir igual. O 403 está reservado, nenhuma rota o devolve hoje |
+| 401 | pausar tudo até trocar o token |
+| 404 `item_not_found`, 409 `item_changed` | em foco, reenviar o mesmo uuid sem vínculo; em concluir, desistir e atualizar a lista |
+| 429 | esperar o `Retry-After` |
+| 5xx e falha de rede | temporário: tentar depois. O corpo pode não ser JSON |
+
+Hoje o 409 só sai de concluir. Não há rota de reabrir: o aplicativo segura a conclusão por alguns segundos para dar para desistir.
 
 **Token.** `agepomo_<conta>.<segredo>`, um por conta, mostrado uma vez. No banco fica o SHA-256 (`core.pomodoro_tokens`), e revogar apaga a linha. A conta vai no token pelo mesmo motivo do link de senha nova: achar o dono pelo hash exigiria abrir uma exceção no RLS. Não é um JWT, então as outras rotas o recusam sem precisar saber que ele existe. Encerrar a conta e trocar a senha pelo link também o revogam.
 
@@ -2544,11 +2563,15 @@ O contrato é público para o outro lado: nome de campo não muda sem trocar o `
 
 **Tempo de foco.** Tabela própria (`core.focus_sessions`), com chave `(user_id, id)`: o uuid vem do aplicativo, e repetir corrige o mesmo foco em vez de criar outro. Não tem chave estrangeira para o item: o foco é fato e continua valendo se a tarefa for apagada.
 
+**O foco é do dia em que começou**, no fuso da conta, mesmo cruzando a meia-noite. O Relatório conta os dias inteiros que o período toca (`dias_inteiros`): a tela pede "agora menos 7 dias", e a manhã do primeiro dia sumia dependendo da hora em que ela era aberta.
+
+**Apagar um foco** responde 204 sempre, tenha havido ou não o que apagar: outra resposta contaria que o uuid existe em outra conta. As somas da sessão, da tarefa e do Relatório são feitas na leitura, então caem na hora. O item concluído continua concluído, com o tempo que a conclusão registrou. Um `PUT` com o mesmo uuid o recria.
+
 **Concluir usa o maior, nunca a soma.** A soma dos focos e o `segundos_reais` medem a mesma coisa. O maior vira `actual_min` e alimenta a recalibração de §5.9.8. Concluir de novo não muda nada, e sessão pulada, remarcada ou apagada da agenda no Age responde 409. Concluir pela tela sem dizer o tempo também usa os focos.
 
-**Não é proposta.** Concluir pelo aplicativo é ação da própria pessoa (§8.0). Nenhuma das três rotas cria, move ou apaga evento.
+**Não é proposta.** Concluir pelo aplicativo é ação da própria pessoa (§8.0). Nenhuma das rotas cria, move ou apaga evento.
 
-**Prova.** `bash infra/e2e-pomodoro.sh` faz o caminho inteiro na imagem de produção, com HTTPS e banco descartável: pede na conversa, aprova, foca, conclui e confere o tempo em Estudo e no Relatório.
+**Prova.** `bash infra/e2e-pomodoro.sh` faz o caminho inteiro na imagem de produção, com HTTPS e banco descartável: pede na conversa, aprova, foca, conclui e confere o tempo em Estudo e no Relatório. Com `ligar`, o mesmo ambiente fica no ar em `https://age-teste.localhost:18443`, só nesta máquina e com dados fictícios, para testar o aplicativo de verdade; `desligar` apaga tudo. O nome é outro porque cookie não separa por porta: com `age.localhost`, entrar no teste derrubaria o login do Age em uso.
 
 ### 7.1 Streaming através de três serviços
 

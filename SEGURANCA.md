@@ -450,6 +450,7 @@ fora do navegador (ARQUITETURA.md §7.4). O que ela não pode virar:
 | Token revogado, cortado, ou segredo de outra conta | 401 | `test_token_revogado`, `test_token_errado` |
 | Item da conta A com o token da conta B | 404, igual a um id que não existe | `test_autorizacao.py`, `test_conta_b_nao_alcanca_a_conta_a` |
 | O uuid de foco de outra conta | cada conta grava o seu | `test_o_mesmo_uuid_em_duas_contas` |
+| Apagar o foco de outra conta | 204, igual a um uuid que não existe, e nada apagado | `test_apagar_foco_de_outra_conta_responde_igual_e_nao_apaga` |
 | Ler o banco para achar o token | só o hash está lá | `test_token_aparece_uma_vez_e_so_o_hash_fica` |
 | Rajada de pedidos | 429 com `Retry-After`, sem afetar outra conta | `test_limite_por_token` |
 | Caminho com `..` ou fora do contrato | 404 no BFF, nada chega ao core-api | `bff-pomodoro.test.ts` |

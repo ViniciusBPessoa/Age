@@ -1289,8 +1289,8 @@ testes de componente terem passado de 10 para 29.
 ## Estado atual
 
 **Os sete marcos estão concluídos e validados**: 290 verificações de
-smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1256
-testes no backend (851 no core-api, 405 no ai-worker) e 552 no front,
+smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1276
+testes no backend (871 no core-api, 405 no ai-worker) e 558 no front,
 lint limpo nos três serviços, `tsc --noEmit` e `prettier --check` sem
 erros, e `next build` passando.
 
@@ -1478,7 +1478,7 @@ foco no botão de fechar.
 
 ## Integração com o Pomodoro
 
-Branches `integracao/pomodoro` e `integracao/pomodoro-ajustes`. O contrato e as regras estão em
+Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/contrato-pomodoro`. O contrato e as regras estão em
 [ARQUITETURA.md §7.4](ARQUITETURA.md).
 
 - [x] Token do Pomodoro em Configurações > Conexões: criar, ver o último uso, revogar
@@ -1497,6 +1497,15 @@ Branches `integracao/pomodoro` e `integracao/pomodoro-ajustes`. O contrato e as 
 - [x] `infra/e2e-pomodoro.sh`: da conversa ao Relatório, por HTTPS
 - [x] Mover pela conversa para mais de um dia de distância não apaga mais
       descrição, local e cor do evento
+- [x] `conta_id`, dia inteiro, prazo sem hora e `DELETE /focos/{uuid}`
+- [x] O foco conta no dia em que começou, com o primeiro dia do Relatório inteiro
+- [x] `docs/pomodoro-contrato-v1.json`, comparado com o código pelos testes
+- [x] `infra/e2e-pomodoro.sh ligar`: ambiente fictício para o aplicativo real
+- [x] `0017` e `0018` ensaiadas numa cópia restaurada do backup de 22/12/2026:
+      as 38 tabelas de dados com as mesmas linhas e o mesmo conteúdo
+- [ ] `test_a_api_responde_como_antes` falha desde 23/12/2026: o roteiro para o
+      relógio do Python em 22/12, mas `pending_sessions` compara com o `now()`
+      do Postgres, e a revisão de 23/12 já passou. É do teste, não da API
 
 As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
 aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um

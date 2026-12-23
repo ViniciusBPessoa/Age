@@ -51,8 +51,8 @@ O que funciona, ponta a ponta, contra containers reais:
   instalação no celular.
 
 Validado: **290 verificações de smoke** (22 + 35 + 27 + 30 + 38 + 56 +
-82) contra containers reais, **1256 testes** no backend (851 no core-api,
-405 no ai-worker) e **552** no front. Lint limpo nos três serviços, `tsc --noEmit` e
+82) contra containers reais, **1276 testes** no backend (871 no core-api,
+405 no ai-worker) e **558** no front. Lint limpo nos três serviços, `tsc --noEmit` e
 `prettier --check` sem erros, `next build` passando.
 
 Abra <http://localhost:3000> (desenvolvimento, `.\age.ps1 up`) ou
@@ -109,7 +109,7 @@ bash infra/smoke-m3.sh     # estudo
 bash infra/smoke-m4.sh     # tarefas
 bash infra/smoke-m5.sh     # rotinas
 bash infra/smoke-ui.sh     # interface
-bash infra/e2e-pomodoro.sh # da conversa ao Pomodoro, com HTTPS
+bash infra/e2e-pomodoro.sh # da conversa ao Pomodoro, com HTTPS (`ligar` deixa no ar)
 ```
 
 Os dois expõem os mesmos comandos; `.\age.ps1 help` ou `make help` lista
