@@ -1,0 +1,346 @@
+{
+  "sobre": "Contrato entre o Age e o Pomodoro, com dados fictícios. As regras estão em ARQUITETURA.md §7.4. O teste tests/contract/test_pomodoro_contrato.py do core-api compara este arquivo com o código.",
+  "versao": "v1",
+  "base": "/api/integracoes/pomodoro/v1",
+  "autenticacao": "Authorization: Bearer <token>",
+  "exemplos": {
+    "ler_o_dia": {
+      "pedido": {
+        "metodo": "GET",
+        "rota": "/itens",
+        "query": {
+          "inicio": "2027-01-15T00:00:00-03:00",
+          "fim": "2027-01-16T00:00:00-03:00"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "conta_id": "5f0c1d2e-0000-4000-8000-00000000000a",
+          "usuario": "Ana",
+          "fuso": "America/Sao_Paulo",
+          "itens": [
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000001",
+              "tipo": "evento",
+              "titulo": "Semana acadêmica",
+              "inicio": "2027-01-14T00:00:00-03:00",
+              "fim": "2027-01-17T00:00:00-03:00",
+              "prazo": null,
+              "duracao_prevista_min": null,
+              "concluido": null,
+              "dia_inteiro": true,
+              "data_inicio": "2027-01-14",
+              "data_fim": "2027-01-16",
+              "prazo_data": null
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000002",
+              "tipo": "evento",
+              "titulo": "Aniversário da Bia",
+              "inicio": "2027-01-15T00:00:00-03:00",
+              "fim": "2027-01-16T00:00:00-03:00",
+              "prazo": null,
+              "duracao_prevista_min": null,
+              "concluido": null,
+              "dia_inteiro": true,
+              "data_inicio": "2027-01-15",
+              "data_fim": "2027-01-15",
+              "prazo_data": null
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000003",
+              "tipo": "evento",
+              "titulo": "Dentista",
+              "inicio": "2027-01-15T10:00:00-03:00",
+              "fim": "2027-01-15T10:30:00-03:00",
+              "prazo": null,
+              "duracao_prevista_min": 30,
+              "concluido": null,
+              "dia_inteiro": false,
+              "data_inicio": null,
+              "data_fim": null,
+              "prazo_data": null
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000004",
+              "tipo": "sessao_estudo",
+              "titulo": "Cálculo II: Integrais",
+              "inicio": "2027-01-15T14:00:00-03:00",
+              "fim": "2027-01-15T15:00:00-03:00",
+              "prazo": null,
+              "duracao_prevista_min": 60,
+              "concluido": false,
+              "dia_inteiro": false,
+              "data_inicio": null,
+              "data_fim": null,
+              "prazo_data": null
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000005",
+              "tipo": "tarefa",
+              "titulo": "Renovar o livro (atrasada)",
+              "inicio": null,
+              "fim": null,
+              "prazo": "2027-01-12T23:59:59-03:00",
+              "duracao_prevista_min": null,
+              "concluido": false,
+              "dia_inteiro": false,
+              "data_inicio": null,
+              "data_fim": null,
+              "prazo_data": "2027-01-12"
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000006",
+              "tipo": "tarefa",
+              "titulo": "Entregar a lista 3 (prazo só com o dia)",
+              "inicio": null,
+              "fim": null,
+              "prazo": "2027-01-15T23:59:59-03:00",
+              "duracao_prevista_min": 40,
+              "concluido": false,
+              "dia_inteiro": false,
+              "data_inicio": null,
+              "data_fim": null,
+              "prazo_data": "2027-01-15"
+            },
+            {
+              "id": "5f0c1d2e-0000-4000-8000-000000000007",
+              "tipo": "tarefa",
+              "titulo": "Enviar o relatório (prazo com hora)",
+              "inicio": null,
+              "fim": null,
+              "prazo": "2027-01-15T18:00:00-03:00",
+              "duracao_prevista_min": null,
+              "concluido": false,
+              "dia_inteiro": false,
+              "data_inicio": null,
+              "data_fim": null,
+              "prazo_data": null
+            }
+          ]
+        }
+      }
+    },
+    "registrar_foco": {
+      "pedido": {
+        "metodo": "PUT",
+        "rota": "/focos/5f0c1d2e-0000-4000-8000-0000000000f1",
+        "corpo": {
+          "item_id": "5f0c1d2e-0000-4000-8000-000000000004",
+          "item_tipo": "sessao_estudo",
+          "inicio": "2027-01-15T14:00:00-03:00",
+          "fim": "2027-01-15T14:27:10-03:00",
+          "segundos": 1500,
+          "completo": true
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": { "id": "5f0c1d2e-0000-4000-8000-0000000000f1" }
+      }
+    },
+    "registrar_foco_sem_vinculo": {
+      "pedido": {
+        "metodo": "PUT",
+        "rota": "/focos/5f0c1d2e-0000-4000-8000-0000000000f2",
+        "corpo": {
+          "item_id": null,
+          "item_tipo": null,
+          "inicio": "2027-01-15T23:50:00-03:00",
+          "fim": "2027-01-16T00:15:00-03:00",
+          "segundos": 1500,
+          "completo": false
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": { "id": "5f0c1d2e-0000-4000-8000-0000000000f2" }
+      }
+    },
+    "apagar_foco": {
+      "pedido": {
+        "metodo": "DELETE",
+        "rota": "/focos/5f0c1d2e-0000-4000-8000-0000000000f1"
+      },
+      "resposta": { "status": 204, "corpo": null }
+    },
+    "concluir_sessao": {
+      "pedido": {
+        "metodo": "POST",
+        "rota": "/itens/sessao_estudo/5f0c1d2e-0000-4000-8000-000000000004/concluir",
+        "corpo": { "segundos_reais": 3000 }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "id": "5f0c1d2e-0000-4000-8000-000000000004",
+          "tipo": "sessao_estudo",
+          "concluido": true
+        }
+      }
+    },
+    "concluir_tarefa": {
+      "pedido": {
+        "metodo": "POST",
+        "rota": "/itens/tarefa/5f0c1d2e-0000-4000-8000-000000000006/concluir",
+        "corpo": { "segundos_reais": null }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "id": "5f0c1d2e-0000-4000-8000-000000000006",
+          "tipo": "tarefa",
+          "concluido": true
+        }
+      }
+    }
+  },
+  "classes_de_erro": {
+    "definitivo": {
+      "quando": "400, 403, 413, 422 e 404 com code not_found",
+      "acao": "Não repetir o mesmo pedido. O 403 está reservado: hoje nenhuma rota o devolve."
+    },
+    "token": {
+      "quando": "401",
+      "acao": "Pausar tudo, guardar a fila e pedir um token novo."
+    },
+    "item": {
+      "quando": "404 com code item_not_found e 409 com code item_changed",
+      "acao": "Em foco: reenviar o mesmo uuid com item_id e item_tipo null. Em concluir: desistir e atualizar a lista."
+    },
+    "limite": {
+      "quando": "429",
+      "acao": "Esperar os segundos do Retry-After."
+    },
+    "temporario": {
+      "quando": "5xx e falha de rede",
+      "acao": "Tentar depois, com espera crescente. O corpo pode não ser JSON."
+    }
+  },
+  "erros": {
+    "periodo_invalido": {
+      "classe": "definitivo",
+      "status": 400,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "invalid_window",
+            "message": "O período máximo é de 31 dias."
+          }
+        }
+      }
+    },
+    "token_invalido": {
+      "classe": "token",
+      "status": 401,
+      "cabecalhos": { "WWW-Authenticate": "Bearer" },
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "invalid_token",
+            "message": "Token inválido ou revogado. Crie outro no Age, em Configurações, Conexões."
+          }
+        }
+      }
+    },
+    "item_nao_existe": {
+      "classe": "item",
+      "status": 404,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "item_not_found",
+            "message": "Esse item não existe no Age."
+          }
+        }
+      }
+    },
+    "rota_desconhecida": {
+      "classe": "definitivo",
+      "status": 404,
+      "corpo": {
+        "detail": {
+          "error": { "code": "not_found", "message": "Rota não encontrada." }
+        }
+      }
+    },
+    "item_mudou": {
+      "classe": "item",
+      "status": 409,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "item_changed",
+            "message": "Essa sessão foi pulada, remarcada ou apagada no Age. Atualize a lista."
+          }
+        }
+      }
+    },
+    "corpo_grande": {
+      "classe": "definitivo",
+      "status": 413,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "payload_too_large",
+            "message": "Conteúdo grande demais."
+          }
+        }
+      }
+    },
+    "campo_invalido": {
+      "classe": "definitivo",
+      "status": 422,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "invalid_input",
+            "message": "Alguma informação não foi aceita. Confira e tente de novo.",
+            "details": {
+              "fields": [{ "field": "fim", "reason": "Field required" }]
+            }
+          }
+        }
+      }
+    },
+    "limite": {
+      "classe": "limite",
+      "status": 429,
+      "cabecalhos": { "Retry-After": "42" },
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "rate_limited",
+            "message": "Muitos pedidos do Pomodoro. Espere um pouco.",
+            "details": { "retry_after_seconds": 42 }
+          }
+        }
+      }
+    },
+    "erro_interno": {
+      "classe": "temporario",
+      "status": 500,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "internal_error",
+            "message": "Algo falhou do nosso lado. Tente de novo."
+          }
+        }
+      }
+    },
+    "fora_do_ar": {
+      "classe": "temporario",
+      "status": 503,
+      "corpo": {
+        "detail": {
+          "error": {
+            "code": "upstream_unavailable",
+            "message": "O Age está indisponível. Tente de novo."
+          }
+        }
+      }
+    }
+  }
+}

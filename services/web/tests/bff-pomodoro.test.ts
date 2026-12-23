@@ -4,6 +4,9 @@
  * pergunta é o que CHEGA a ele.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -12,6 +15,9 @@ import * as pomodoro from "@/app/api/integracoes/pomodoro/v1/[...path]/route";
 
 const TOKEN = "Bearer agepomo_11111111-1111-4111-8111-111111111111.segredo-de-teste";
 const COOKIE = "age_access=jwt-da-pessoa; age_refresh=refresh-da-pessoa";
+const CONTRATO = JSON.parse(
+  readFileSync(resolve(__dirname, "../../../docs/pomodoro-contrato-v1.json"), "utf8"),
+) as { erros: Record<string, { status: number; corpo: unknown }> };
 const FOCO = ["focos", "22222222-2222-4222-8222-222222222222"];
 
 let core: ReturnType<typeof vi.fn>;
@@ -144,6 +150,24 @@ it("apagar devolve 204 sem corpo, e não entra só com o cookie", async () => {
   const semToken = await pede(pomodoro, "DELETE", FOCO, { cookie: COOKIE });
   expect(semToken.status).toBe(401);
   expect(core).not.toHaveBeenCalled();
+});
+
+it("os erros que nascem aqui são os do contrato", async () => {
+  const quem = { authorization: TOKEN };
+  const provocados = {
+    rota_desconhecida: await pede(pomodoro, "GET", ["conversations"], quem),
+    corpo_grande: await pede(pomodoro, "PUT", FOCO, quem, { body: "x".repeat(20_000) }),
+    fora_do_ar: await (() => {
+      resposta = () => {
+        throw new TypeError("fora do ar");
+      };
+      return pede(pomodoro, "GET", ["itens"], quem);
+    })(),
+  };
+  for (const [nome, r] of Object.entries(provocados)) {
+    const exemplo = CONTRATO.erros[nome]!;
+    expect([r.status, await r.json()], nome).toEqual([exemplo.status, exemplo.corpo]);
+  }
 });
 
 it("HEAD não abre pedido nenhum", () => {

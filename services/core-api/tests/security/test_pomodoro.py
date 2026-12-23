@@ -14,11 +14,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.db import user_session
 from app.main import app
+from tests.contract.test_pomodoro_contrato import CONTRATO
 from tests.security.test_autorizacao import (  # noqa: F401
     ROTAS,
     V1,
@@ -653,6 +655,62 @@ async def test_limite_por_token(ana, banco, monkeypatch) -> None:  # noqa: F811
         assert r.status_code == 429
         assert 0 < int(r.headers["Retry-After"]) <= 60
         await bia.itens()  # o limite de uma conta não pega a outra
+
+
+async def test_os_erros_do_contrato_sao_estes(ana, monkeypatch) -> None:
+    """Provoca cada um e compara com o arquivo que o outro lado recebeu."""
+    longo = {"inicio": DIA["inicio"], "fim": "2027-03-15T00:00:00-03:00"}
+    await ana.c.post(
+        f"{V1}/study/sessions/{ana.sessao}/mark",
+        json={"status": "skipped"},
+        headers=ana.auth,
+    )
+    ler = f"{POMO}/itens"
+    provocados = {
+        "periodo_invalido": await ana.c.get(ler, params=longo, headers=ana.pomo),
+        "token_invalido": await ana.c.get(ler, params=DIA),
+        "item_nao_existe": await ana.foca(
+            item_id=str(uuid.uuid4()), item_tipo="tarefa"
+        ),
+        "item_mudou": await ana.conclui("sessao_estudo", ana.sessao),
+        "campo_invalido": await ana.c.get(
+            ler, params={"inicio": DIA["inicio"]}, headers=ana.pomo
+        ),
+        "corpo_grande": await ana.c.put(
+            f"{POMO}/focos/{uuid.uuid4()}",
+            content=b"x" * (512 * 1024 + 1),
+            headers=ana.pomo,
+        ),
+    }
+    monkeypatch.setattr(get_settings(), "rate_limit_pomodoro_per_token", "1/60")
+    provocados["limite"] = await ana.c.get(ler, params=DIA, headers=ana.pomo)
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("de propósito")
+
+    monkeypatch.setattr(get_settings(), "rate_limit_pomodoro_per_token", "999/60")
+    monkeypatch.setattr("app.api.pomodoro.pomodoro.itens", quebra)
+    transporte = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transporte, base_url="http://teste") as c:
+        provocados["erro_interno"] = await c.get(ler, params=DIA, headers=ana.pomo)
+
+    # Os dois que faltam são do BFF: `bff-pomodoro.test.ts`.
+    assert set(CONTRATO["erros"]) - set(provocados) == {
+        "rota_desconhecida",
+        "fora_do_ar",
+    }
+    for nome, r in provocados.items():
+        exemplo = CONTRATO["erros"][nome]
+        assert r.status_code == exemplo["status"], (nome, r.text)
+        corpo = r.json()
+        if nome == "limite":
+            espera = int(r.headers["Retry-After"])
+            detalhes = corpo["detail"]["error"]["details"]
+            assert detalhes.pop("retry_after_seconds") == espera > 0
+            detalhes["retry_after_seconds"] = 42
+        assert corpo == exemplo["corpo"], nome
+        for cabecalho in exemplo.get("cabecalhos", {}):
+            assert cabecalho in r.headers, nome
 
 
 # ---------------------------------------------------------------

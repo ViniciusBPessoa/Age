@@ -188,6 +188,8 @@ services:
       - ../packages/age-cofre:/age/packages/age-cofre:cached
       # `tests/test_infra.py` confere os arquivos do compose.
       - .:/infra:ro
+      # O contrato do Pomodoro, comparado com o código.
+      - ../docs:/docs:ro
 
   # Consumidor da fila. Sem porta: só trabalha o que vem do Redis.
   ai-worker:
