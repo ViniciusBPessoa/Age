@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import http.cookiejar
 import json
+import os
 import ssl
 import sys
 import time
@@ -18,7 +19,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-AGE = "https://age.localhost"
+AGE = os.environ.get("AGE_URL", "https://age.localhost")
 POMO = "/api/integracoes/pomodoro/v1"
 # O certificado é conferido de verdade, contra a autoridade local do Caddy.
 TLS = ssl.create_default_context(cafile="/caddy/caddy/pki/authorities/local/root.crt")

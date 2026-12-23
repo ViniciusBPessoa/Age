@@ -27,6 +27,9 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 
+# Token e certificado do ambiente de teste (`infra/e2e-pomodoro.sh ligar`)
+infra/e2e/no-ar/
+
 # Capturas do `scripts/telas.mjs`
 services/web/telas/
 

@@ -1,0 +1,22 @@
+# Por cima dos outros dois, só em `infra/e2e-pomodoro.sh ligar`: abre a
+# porta para um aplicativo de fora do Docker e cria os dados de teste.
+services:
+  caddy:
+    # Só nesta máquina, e nunca na 443 do Age em uso.
+    ports: !override ["127.0.0.1:${AGE_TESTE_PORTA:?}:443"]
+
+  dados:
+    profiles: ["cliente"]
+    image: ${COMPOSE_PROJECT_NAME}-core-api
+    pull_policy: never
+    command: ["python", "/e2e/dados.py"]
+    environment:
+      AGE_URL: https://${AGE_DOMAIN:?}
+      AGE_POR_FORA: https://${AGE_DOMAIN}:${AGE_TESTE_PORTA}
+    volumes:
+      - ./e2e:/e2e:ro
+      - ./e2e/no-ar:/saida
+      - caddydata:/caddy:ro
+    # Lê a autoridade do Caddy, que só o root alcança.
+    user: "0"
+    networks: [borda]
