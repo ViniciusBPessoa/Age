@@ -259,13 +259,18 @@ async def _roteiro(f: Retrato, i: dict[str, str]) -> None:
     await f("POST", "/privacy/delete-account", json={"confirm_email": "a@b.c"})
 
 
-# Aderência, próxima ocorrência e atraso contam a partir de agora: com o
-# relógio de verdade, o retrato valia só até o dia seguinte. As sessões e o
-# login ficam de fora, porque o token tem de valer na hora do teste.
-AGORA = datetime(2026, 12, 22, 7, 46, tzinfo=UTC)
+# Aderência, próxima ocorrência, atraso e "já passou" contam a partir de agora:
+# com o relógio de verdade, o retrato valia só até a data do roteiro passar. As
+# sessões e o login ficam de fora, porque o token tem de valer na hora do teste.
+#
+# O microssegundo é o que faz `_neutro` reconhecer este relógio como "agora".
+AGORA = datetime(2026, 12, 22, 7, 46, 0, 1, tzinfo=UTC)
 COM_RELOGIO = (
+    "app.api.tasks",
     "app.api.routines",
     "app.api.internal.routines",
+    "app.domain.plan_diff",
+    "app.services.plan_store",
     "app.services.study",
     "app.services.tasks",
 )
