@@ -1289,8 +1289,8 @@ testes de componente terem passado de 10 para 29.
 ## Estado atual
 
 **Os sete marcos estão concluídos e validados**: 290 verificações de
-smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1276
-testes no backend (871 no core-api, 405 no ai-worker) e 558 no front,
+smoke contra containers reais (22 + 35 + 27 + 30 + 38 + 56 + 82), 1277
+testes no backend (872 no core-api, 405 no ai-worker) e 558 no front,
 lint limpo nos três serviços, `tsc --noEmit` e `prettier --check` sem
 erros, e `next build` passando.
 
@@ -1503,9 +1503,10 @@ Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/cont
 - [x] `infra/e2e-pomodoro.sh ligar`: ambiente fictício para o aplicativo real
 - [x] `0017` e `0018` ensaiadas numa cópia restaurada do backup de 22/12/2026:
       as 38 tabelas de dados com as mesmas linhas e o mesmo conteúdo
-- [ ] `test_a_api_responde_como_antes` falha desde 23/12/2026: o roteiro para o
-      relógio do Python em 22/12, mas `pending_sessions` compara com o `now()`
-      do Postgres, e a revisão de 23/12 já passou. É do teste, não da API
+- [x] `pending_sessions` recebe o instante do service: com o `now()` do Postgres,
+      `test_a_api_responde_como_antes` falhava desde 23/12/2026
+- [ ] O mesmo teste ainda vence em 12/01/2027: `app.api.tasks`,
+      `app.domain.plan_diff` e `app.services.plan_store` leem o relógio de verdade
 
 As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
 aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um

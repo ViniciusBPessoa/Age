@@ -572,7 +572,7 @@ async def list_subjects(db: AsyncSession, user_id: UUID) -> list[dict]:
 
 
 async def pending_sessions(
-    db: AsyncSession, user_id: UUID, *, limit: int = 20
+    db: AsyncSession, user_id: UUID, *, agora: datetime, limit: int
 ) -> list[dict]:
     """Sessões que já passaram e ainda não foram marcadas.
 
@@ -593,13 +593,13 @@ async def pending_sessions(
             JOIN core.study_subjects sub ON sub.id = t.subject_id
             WHERE s.user_id = :uid
               AND s.status = 'planned'
-              AND s.scheduled_end < now()
+              AND s.scheduled_end < :agora
               AND {de_pe('s')}
             ORDER BY s.scheduled_start DESC
             LIMIT :lim
             """
         ),
-        {"uid": str(user_id), "lim": limit},
+        {"uid": str(user_id), "agora": agora, "lim": limit},
     )
     return [
         {

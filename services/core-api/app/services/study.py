@@ -19,6 +19,7 @@ from app.domain.planner import (
     describe_shortfall,
 )
 from app.ports.calendar import BlocoDeEstudo
+from app.repositories import study as repo
 from app.repositories.plans import load_plan
 from app.repositories.study import (
     ajustes_de_estimativa,
@@ -26,7 +27,6 @@ from app.repositories.study import (
     link_sessions_to_events,
     list_subjects,
     mark_session,
-    pending_sessions,
     persist_study_plan,
     save_learned_preference,
     subject_progress,
@@ -46,6 +46,15 @@ __all__ = [
 ]
 
 log = logging.getLogger("core-api.study")
+
+
+async def pending_sessions(
+    db: AsyncSession, user_id: UUID, *, limit: int = 20
+) -> list[dict]:
+    """O que já passou, contado a partir de agora, e ninguém marcou."""
+    return await repo.pending_sessions(
+        db, user_id, agora=datetime.now(UTC), limit=limit
+    )
 
 
 async def montar_plano(
