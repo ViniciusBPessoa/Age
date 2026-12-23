@@ -221,6 +221,13 @@ async def gravar_foco(
     )
 
 
+async def apagar_foco(db: AsyncSession, user_id: UUID, foco_id: UUID) -> None:
+    await db.execute(
+        text("DELETE FROM core.focus_sessions WHERE user_id = :uid AND id = :id"),
+        {"uid": str(user_id), "id": str(foco_id)},
+    )
+
+
 async def segundos_no_item(
     db: AsyncSession, user_id: UUID, tipo: TipoDeItem, item_id: str
 ) -> int:

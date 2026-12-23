@@ -72,6 +72,9 @@ class Conta:
             headers=self.pomo,
         )
 
+    async def apaga(self, foco_id):
+        return await self.c.delete(f"{POMO}/focos/{foco_id}", headers=self.pomo)
+
     async def le(self, url, **params):
         r = await self.c.get(V1 + url, headers=self.auth, params=params)
         assert r.status_code == 200, r.text
@@ -181,6 +184,7 @@ async def test_itens_no_formato_do_contrato(ana) -> None:
     r = await ana.c.get(f"{POMO}/itens", params=DIA, headers=ana.pomo)
     assert r.status_code == 200, r.text
     assert r.json() == {
+        "conta_id": str(ana.uid),
         "usuario": "Seg",
         "fuso": "America/Sao_Paulo",
         "itens": [
@@ -193,6 +197,10 @@ async def test_itens_no_formato_do_contrato(ana) -> None:
                 "prazo": None,
                 "duracao_prevista_min": 30,
                 "concluido": None,
+                "dia_inteiro": False,
+                "data_inicio": None,
+                "data_fim": None,
+                "prazo_data": None,
             },
             {
                 "id": ana.sessao,
@@ -203,6 +211,10 @@ async def test_itens_no_formato_do_contrato(ana) -> None:
                 "prazo": None,
                 "duracao_prevista_min": 60,
                 "concluido": False,
+                "dia_inteiro": False,
+                "data_inicio": None,
+                "data_fim": None,
+                "prazo_data": None,
             },
             {
                 "id": ana.tarefa,
@@ -213,6 +225,10 @@ async def test_itens_no_formato_do_contrato(ana) -> None:
                 "prazo": "2027-01-15T18:00:00-03:00",
                 "duracao_prevista_min": 40,
                 "concluido": False,
+                "dia_inteiro": False,
+                "data_inicio": None,
+                "data_fim": None,
+                "prazo_data": None,
             },
         ],
     }
@@ -248,9 +264,147 @@ async def test_sessao_segue_o_bloco_movido_na_agenda(ana) -> None:
     ]
 
 
+async def test_conta_id_nao_muda_com_o_nome_nem_com_o_email(ana, banco) -> None:  # noqa: F811
+    async def cabecalho(conta) -> tuple[str, str]:
+        r = await conta.c.get(f"{POMO}/itens", params=DIA, headers=conta.pomo)
+        return r.json()["conta_id"], r.json()["usuario"]
+
+    antes, _ = await cabecalho(ana)
+    async with user_session(ana.uid) as db:
+        await db.execute(
+            text("UPDATE core.users SET name = 'Outro nome', email = :e"),
+            {"e": f"{uuid.uuid4().hex}@exemplo.com"},
+        )
+    assert await cabecalho(ana) == (antes, "Outro nome")
+    # Nem com um token novo.
+    await ana.c.delete(f"{V1}/pomodoro/connection", headers=ana.auth)
+    ana.pomo = await _conecta(ana.c, ana.auth)
+    assert (await cabecalho(ana))[0] == antes
+    async with _cliente() as c:
+        assert (await cabecalho(await _pronta(c, banco)))[0] != antes
+
+
+async def test_dia_inteiro_e_prazo_sem_hora(ana) -> None:
+    async def cria(url, **corpo) -> str:
+        r = await ana.c.post(V1 + url, headers=ana.auth, json=corpo)
+        assert r.status_code < 300, r.text
+        return r.json()["id"]
+
+    def dia(de: str, ate: str) -> dict:
+        return {
+            "all_day": True,
+            "start": f"{de}T00:00:00-03:00",
+            "end": f"{ate}T00:00:00-03:00",
+        }
+
+    um = await cria(
+        "/calendar/events", title="Feriado", **dia("2027-01-15", "2027-01-16")
+    )
+    varios = await cria(
+        "/calendar/events", title="Viagem", **dia("2027-01-14", "2027-01-17")
+    )
+    so_dia = await cria("/tasks", title="Ler", due_date="2027-01-15")
+
+    itens = {i["id"]: i for i in await ana.itens()}
+    datas = ("dia_inteiro", "data_inicio", "data_fim", "prazo_data")
+    assert {i: tuple(itens[i][c] for c in datas) for i in itens} == {
+        um: (True, "2027-01-15", "2027-01-15", None),
+        varios: (True, "2027-01-14", "2027-01-16", None),
+        so_dia: (False, None, None, "2027-01-15"),
+        ana.evento: (False, None, None, None),
+        ana.sessao: (False, None, None, None),
+        ana.tarefa: (False, None, None, None),
+    }
+    assert itens[so_dia]["prazo"] == "2027-01-15T23:59:59-03:00"
+
+
 # ---------------------------------------------------------------
-# PUT /focos
+# PUT e DELETE /focos
 # ---------------------------------------------------------------
+async def test_apagar_o_foco_tira_o_tempo_de_todo_lugar(ana) -> None:
+    na_sessao = {"item_id": ana.sessao, "item_tipo": "sessao_estudo"}
+    na_tarefa = {"item_id": ana.tarefa, "item_tipo": "tarefa"}
+    fica, sai, da_tarefa = (uuid.uuid4() for _ in range(3))
+    await ana.foca(fica, **na_sessao, segundos=600)
+    await ana.foca(sai, **na_sessao)
+    await ana.foca(da_tarefa, **na_tarefa)
+    (assunto,) = await ana.le("/study/subjects")
+
+    async def tempos() -> tuple[int, int, int]:
+        (tarefa,) = await ana.le("/tasks")
+        relatorio = await ana.le("/reports/period", start=DIA["inicio"], end=DIA["fim"])
+        return (
+            (await ana.le(f"/study/subjects/{assunto['id']}"))["focused_min"],
+            tarefa["focused_minutes"],
+            relatorio["focus_minutes"],
+        )
+
+    assert await tempos() == (35, 25, 60)
+    for foco in (sai, da_tarefa):
+        for _ in range(2):  # repetir responde igual
+            r = await ana.apaga(foco)
+            assert (r.status_code, r.content) == (204, b"")
+    assert await tempos() == (10, 0, 10)
+
+    # O desfazer do aplicativo: o mesmo uuid volta.
+    assert (await ana.foca(sai, **na_sessao)).status_code == 200
+    assert await tempos() == (35, 0, 35)
+
+
+async def test_apagar_o_foco_nao_reabre_nem_muda_o_tempo_da_conclusao(ana) -> None:
+    focos = {
+        ana.sessao: ("sessao_estudo", uuid.uuid4()),
+        ana.tarefa: ("tarefa", uuid.uuid4()),
+    }
+    for item, (tipo, foco) in focos.items():
+        await ana.foca(foco, item_id=item, item_tipo=tipo)
+        assert (await ana.conclui(tipo, item)).status_code == 200
+    antes = await ana.linha(_SESSAO, id=ana.sessao)
+    assert tuple(antes)[:2] == ("done", 25)
+    for _tipo, foco in focos.values():
+        assert (await ana.apaga(foco)).status_code == 204
+    assert await ana.linha(_SESSAO, id=ana.sessao) == antes
+    concluidos = {i["id"]: i["concluido"] for i in await ana.itens()}
+    assert concluidos[ana.sessao] is concluidos[ana.tarefa] is True
+
+
+async def test_apagar_foco_de_outra_conta_responde_igual_e_nao_apaga(
+    ana,
+    banco,  # noqa: F811
+) -> None:
+    foco = uuid.uuid4()
+    await ana.foca(foco)
+    antes = await banco.tudo_de(str(ana.uid))
+    async with _cliente() as c:
+        bia = await _pronta(c, banco)
+        respostas = [await bia.apaga(foco), await bia.apaga(uuid.uuid4())]
+        assert [(r.status_code, r.content) for r in respostas] == [(204, b"")] * 2
+        assert {*respostas[0].headers} == {*respostas[1].headers}
+        # Com o mesmo uuid nas duas contas, some só o de quem pediu.
+        await bia.foca(foco, segundos=60)
+        assert (await bia.apaga(foco)).status_code == 204
+        assert (await bia.linha("SELECT count(*) FROM core.focus_sessions"))[0] == 0
+    assert await banco.tudo_de(str(ana.uid)) == antes
+
+
+async def test_foco_que_cruza_a_meia_noite_e_do_dia_em_que_comecou(ana) -> None:
+    r = await ana.foca(
+        inicio="2027-01-15T23:50:00-03:00", fim="2027-01-16T00:15:00-03:00"
+    )
+    assert r.status_code == 200, r.text
+
+    async def focado(start: str, end: str) -> int:
+        r = await ana.le("/reports/period", start=start, end=end)
+        return r["focus_minutes"]
+
+    meia_noite = "2027-01-{}T00:00:00-03:00".format
+    assert await focado(meia_noite(15), meia_noite(16)) == 25
+    assert await focado(meia_noite(16), meia_noite(17)) == 0
+    # A tela pede "agora menos 7 dias": o primeiro dia entra inteiro.
+    assert await focado("2027-01-15T23:55:00-03:00", "2027-01-22T23:55:00-03:00") == 25
+    assert await focado("2027-01-16T00:05:00-03:00", "2027-01-23T00:05:00-03:00") == 0
+
+
 async def test_o_mesmo_uuid_nao_duplica(ana) -> None:
     foco = uuid.uuid4()
     na_tarefa = {"item_id": ana.tarefa, "item_tipo": "tarefa"}
@@ -298,24 +452,6 @@ async def test_reenvio_vale_mesmo_se_o_item_ja_saiu(ana) -> None:
 )
 async def test_foco_incoerente(ana, mudanca) -> None:
     assert (await ana.foca(**mudanca)).status_code == 422
-
-
-async def test_foco_que_cruza_a_meia_noite_e_do_dia_em_que_comecou(ana) -> None:
-    r = await ana.foca(
-        inicio="2027-01-15T23:50:00-03:00", fim="2027-01-16T00:15:00-03:00"
-    )
-    assert r.status_code == 200, r.text
-
-    async def focado(start: str, end: str) -> int:
-        r = await ana.le("/reports/period", start=start, end=end)
-        return r["focus_minutes"]
-
-    meia_noite = "2027-01-{}T00:00:00-03:00".format
-    assert await focado(meia_noite(15), meia_noite(16)) == 25
-    assert await focado(meia_noite(16), meia_noite(17)) == 0
-    # A tela pede "agora menos 7 dias": o primeiro dia entra inteiro.
-    assert await focado("2027-01-15T23:55:00-03:00", "2027-01-22T23:55:00-03:00") == 25
-    assert await focado("2027-01-16T00:05:00-03:00", "2027-01-23T00:05:00-03:00") == 0
 
 
 # ---------------------------------------------------------------
@@ -420,14 +556,16 @@ async def _recusado(ana, pomo) -> bool:
     respostas = [
         await ana.c.get(f"{POMO}/itens", params=DIA, headers=pomo),
         await ana.c.put(f"{POMO}/focos/{uuid.uuid4()}", json=FOCO, headers=pomo),
+        await ana.c.delete(f"{POMO}/focos/{uuid.uuid4()}", headers=pomo),
         await ana.c.post(
             f"{POMO}/itens/tarefa/{ana.tarefa}/concluir",
             json={"segundos_reais": 1},
             headers=pomo,
         ),
     ]
-    assert len({r.status_code for r in respostas}) == 1, respostas
-    return respostas[0].status_code == 401
+    recusas = {r.status_code == 401 for r in respostas}
+    assert len(recusas) == 1, respostas
+    return recusas.pop()
 
 
 async def test_token_revogado(ana) -> None:

@@ -22,6 +22,7 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 import jwt
 import pytest
@@ -205,6 +206,7 @@ ROTAS: dict[str, object] = {
             "completo": True,
         }
     ),
+    f"DELETE {POMODORO}/focos/{{foco_id}}": _SEM_CORPO,
     f"POST {POMODORO}/itens/{{tipo}}/{{item_id}}/concluir": _corpo(segundos_reais=60),
     # Diagnóstico, sem dado de ninguém. Não existe em produção:
     # `test_echo_nao_existe_em_producao`.
@@ -432,7 +434,9 @@ async def banco():
 async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     """Uma conta com um de cada, e os ids de tudo."""
     from app.core.db import user_session
+    from app.domain.pomodoro import TipoDeItem
     from app.services.plan_store import build_plan_from_items
+    from app.services.pomodoro import registrar_foco
 
     async def ok(metodo, url, **kw):
         r = await c.request(metodo, f"{V1}{url}", headers=auth, **kw)
@@ -459,6 +463,18 @@ async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     )
     # O contrato do Pomodoro chama de `item_id`; aqui, a sessão de estudo.
     i["foco_id"] = str(uuid.uuid4())
+    async with user_session(uuid.UUID(i["user_id"])) as db:
+        await registrar_foco(
+            db,
+            uuid.UUID(i["user_id"]),
+            uuid.UUID(i["foco_id"]),
+            item_tipo=TipoDeItem.SESSAO,
+            item_id=i["session_id"],
+            inicio=datetime.fromisoformat(HORARIO["start"]),
+            fim=datetime.fromisoformat(HORARIO["end"]),
+            segundos=60,
+            completo=True,
+        )
     i["login_session_id"] = await banco.um(
         i["user_id"], "SELECT id FROM core.sessions LIMIT 1"
     )

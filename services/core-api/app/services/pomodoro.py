@@ -93,6 +93,7 @@ async def entrar(db: AsyncSession, user_id: UUID, token: str) -> bool:
 # ---------------------------------------------------------------
 @dataclass(frozen=True)
 class Dia:
+    conta_id: str
     usuario: str
     fuso: str
     itens: list[Item]
@@ -130,6 +131,7 @@ async def itens(
         if t.ref_kind == LOCAL_TASKS and entra_no_dia(t.task, inicio, fim, agora, tz)
     ]
     return Dia(
+        conta_id=str(user_id),
         usuario=await repo.titular(db, user_id),
         fuso=fuso,
         itens=montar_itens(eventos, sessoes, tarefas, tz),
@@ -166,6 +168,15 @@ async def registrar_foco(
         segundos=segundos,
         completo=completo,
     )
+
+
+async def apagar_foco(db: AsyncSession, user_id: UUID, foco_id: UUID) -> None:
+    """Some com o foco, se ele for desta conta.
+
+    Não diz se havia algo a apagar: contar isso revelaria o uuid alheio.
+    O tempo que uma conclusão já registrou fica como está.
+    """
+    await repo.apagar_foco(db, user_id, foco_id)
 
 
 async def concluir(

@@ -9,7 +9,7 @@ as outras rotas o recusam sozinhas.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -122,9 +122,14 @@ class ItemOut(BaseModel):
     prazo: datetime | None
     duracao_prevista_min: int | None
     concluido: bool | None
+    dia_inteiro: bool
+    data_inicio: date | None
+    data_fim: date | None
+    prazo_data: date | None
 
 
 class ItensOut(BaseModel):
+    conta_id: str
     usuario: str
     fuso: str
     itens: list[ItemOut]
@@ -171,6 +176,11 @@ class FocoOut(BaseModel):
 async def registrar_foco(foco_id: UUID, corpo: FocoIn, app: App) -> FocoOut:
     await pomodoro.registrar_foco(app.db, app.user_id, foco_id, **corpo.model_dump())
     return FocoOut(id=foco_id)
+
+
+@integracao.delete("/focos/{foco_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def apagar_foco(foco_id: UUID, app: App) -> None:
+    await pomodoro.apagar_foco(app.db, app.user_id, foco_id)
 
 
 class ConcluirIn(BaseModel):

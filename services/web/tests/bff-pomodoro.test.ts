@@ -69,6 +69,7 @@ it("repassa o Bearer e a busca, e ignora o cookie", async () => {
 
 it.each([
   ["PUT", FOCO],
+  ["DELETE", FOCO],
   ["POST", ["itens", "tarefa", "x", "concluir"]],
 ])("%s passa sem Origin: o aplicativo não é uma página", async (metodo, path) => {
   const r = await pede(pomodoro, metodo, path, { authorization: TOKEN });
@@ -94,6 +95,9 @@ it.each([
   ["PUT", ["itens", "tarefa", "x", "concluir"]],
   ["GET", ["itens", "..", "..", "v1", "auth", "me"]],
   ["PUT", ["focos", "../../../../v1/preferences"]],
+  ["DELETE", ["itens", "tarefa", "x"]],
+  ["DELETE", ["focos"]],
+  ["DELETE", ["focos", "../../../../v1/tasks/x"]],
 ])("%s %j está fora do contrato", async (metodo, path) => {
   const r = await pede(pomodoro, metodo, path, { authorization: TOKEN });
   expect(r.status).toBe(404);
@@ -128,6 +132,18 @@ it("corpo grande e servidor fora do ar têm resposta própria", async () => {
   };
   const fora = await pede(pomodoro, "GET", ["itens"], { authorization: TOKEN });
   expect(fora.status).toBe(503);
+});
+
+it("apagar devolve 204 sem corpo, e não entra só com o cookie", async () => {
+  resposta = () => new Response(null, { status: 204 });
+  const r = await pede(pomodoro, "DELETE", FOCO, { authorization: TOKEN });
+  expect([r.status, await r.text()]).toEqual([204, ""]);
+  expect((core.mock.calls[0]![1] as RequestInit).method).toBe("DELETE");
+
+  core.mockClear();
+  const semToken = await pede(pomodoro, "DELETE", FOCO, { cookie: COOKIE });
+  expect(semToken.status).toBe(401);
+  expect(core).not.toHaveBeenCalled();
 });
 
 it("HEAD não abre pedido nenhum", () => {

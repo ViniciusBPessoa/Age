@@ -36,6 +36,7 @@ const DEVOLVIDOS = ["content-type", "retry-after", "www-authenticate"];
 const ROTAS: Record<string, RegExp> = {
   GET: /^itens$/,
   PUT: /^focos\/[^/]+$/,
+  DELETE: /^focos\/[^/]+$/,
   POST: /^itens\/[^/]+\/[^/]+\/concluir$/,
 };
 
@@ -94,9 +95,13 @@ async function repassar(req: NextRequest, ctx: Ctx): Promise<Response> {
 
 export const GET = repassar;
 export const PUT = repassar;
+export const DELETE = repassar;
 export const POST = repassar;
 
 /** Sem isto, o Next atenderia HEAD com o `GET`. */
 export function HEAD(): Response {
-  return new Response(null, { status: 405, headers: { Allow: "GET, PUT, POST" } });
+  return new Response(null, {
+    status: 405,
+    headers: { Allow: "GET, PUT, POST, DELETE" },
+  });
 }

@@ -32,7 +32,8 @@ export interface paths {
         /** Registrar Foco */
         put: operations["registrar_foco_api_integracoes_pomodoro_v1_focos__foco_id__put"];
         post?: never;
-        delete?: never;
+        /** Apagar Foco */
+        delete: operations["apagar_foco_api_integracoes_pomodoro_v1_focos__foco_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2848,6 +2849,12 @@ export interface components {
         ItemOut: {
             /** Concluido */
             concluido: boolean | null;
+            /** Data Fim */
+            data_fim: string | null;
+            /** Data Inicio */
+            data_inicio: string | null;
+            /** Dia Inteiro */
+            dia_inteiro: boolean;
             /** Duracao Prevista Min */
             duracao_prevista_min: number | null;
             /** Fim */
@@ -2858,6 +2865,8 @@ export interface components {
             inicio: string | null;
             /** Prazo */
             prazo: string | null;
+            /** Prazo Data */
+            prazo_data: string | null;
             tipo: components["schemas"]["TipoDeItem"];
             /** Titulo */
             titulo: string;
@@ -2880,6 +2889,8 @@ export interface components {
         };
         /** ItensOut */
         ItensOut: {
+            /** Conta Id */
+            conta_id: string;
             /** Fuso */
             fuso: string;
             /** Itens */
@@ -3920,6 +3931,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FocoOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apagar_foco_api_integracoes_pomodoro_v1_focos__foco_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                foco_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -1756,6 +1756,34 @@
       ],
       "title": "Concluido"
      },
+     "data_fim": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Fim"
+     },
+     "data_inicio": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Inicio"
+     },
+     "dia_inteiro": {
+      "title": "Dia Inteiro",
+      "type": "boolean"
+     },
      "duracao_prevista_min": {
       "anyOf": [
        {
@@ -1807,6 +1835,18 @@
       ],
       "title": "Prazo"
      },
+     "prazo_data": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prazo Data"
+     },
      "tipo": {
       "$ref": "#/components/schemas/TipoDeItem"
      },
@@ -1823,7 +1863,11 @@
      "fim",
      "prazo",
      "duracao_prevista_min",
-     "concluido"
+     "concluido",
+     "dia_inteiro",
+     "data_inicio",
+     "data_fim",
+     "prazo_data"
     ],
     "title": "ItemOut",
     "type": "object"
@@ -1851,6 +1895,10 @@
    },
    "ItensOut": {
     "properties": {
+     "conta_id": {
+      "title": "Conta Id",
+      "type": "string"
+     },
      "fuso": {
       "title": "Fuso",
       "type": "string"
@@ -1868,6 +1916,7 @@
      }
     },
     "required": [
+     "conta_id",
      "usuario",
      "fuso",
      "itens"
@@ -4915,6 +4964,40 @@
    }
   },
   "/api/integracoes/pomodoro/v1/focos/{foco_id}": {
+   "delete": {
+    "operationId": "apagar_foco_api_integracoes_pomodoro_v1_focos__foco_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "foco_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Foco Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Apagar Foco",
+    "tags": [
+     "integracoes"
+    ]
+   },
    "put": {
     "operationId": "registrar_foco_api_integracoes_pomodoro_v1_focos__foco_id__put",
     "parameters": [

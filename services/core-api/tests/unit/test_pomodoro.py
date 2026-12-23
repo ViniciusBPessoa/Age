@@ -98,6 +98,70 @@ def _dia(dia: int, hora: int = 0, minuto: int = 0) -> datetime:
     return datetime(2027, 1, dia, hora, minuto, tzinfo=SP)
 
 
+@pytest.mark.parametrize(
+    ("inicio", "fim", "dias"),
+    [
+        (_dia(15), _dia(16), (15, 15)),
+        (_dia(15), _dia(18), (15, 17)),
+        # O mesmo, gravado até o último minuto em vez da meia-noite.
+        (_dia(15), _dia(15, 23, 59), (15, 15)),
+        (_dia(15), _dia(17, 23, 59), (15, 17)),
+        (_dia(15), _dia(15), (15, 15)),
+        # Meia-noite em São Paulo é 3h em UTC: o dia é o da conta.
+        (_dia(15).astimezone(UTC), _dia(16).astimezone(UTC), (15, 15)),
+    ],
+)
+def test_dia_inteiro_traz_as_datas_com_a_ultima_inclusa(inicio, fim, dias) -> None:
+    dia = Event(
+        id="d", calendar_id="c", title="Viagem", start=inicio, end=fim, all_day=True
+    )
+    (item,) = montar_itens([dia], [], [], SP)
+    assert item.dia_inteiro is True
+    assert (item.data_inicio, item.data_fim) == tuple(date(2027, 1, d) for d in dias)
+    # O que já existia continua igual.
+    assert (item.inicio, item.fim) == (inicio, fim)
+
+
+def test_as_datas_sao_do_fuso_da_conta() -> None:
+    """Em Tóquio, a meia-noite do dia 15 ainda é dia 14 em UTC."""
+    toquio = ZoneInfo("Asia/Tokyo")
+    zero = datetime(2027, 1, 15, tzinfo=toquio)
+    dia = Event(
+        id="d",
+        calendar_id="c",
+        title="Viagem",
+        start=zero.astimezone(UTC),
+        end=(zero + timedelta(days=1)).astimezone(UTC),
+        all_day=True,
+    )
+    (item,) = montar_itens([dia], [], [], toquio)
+    assert item.data_inicio == item.data_fim == date(2027, 1, 15)
+
+
+def test_quem_tem_hora_nao_tem_data() -> None:
+    (sessao,) = montar_itens([_evento()], [SESSAO], [], SP)
+    (evento,) = montar_itens([_evento()], [], [], SP)
+    for item in (sessao, evento):
+        assert item.dia_inteiro is False
+        assert (item.data_inicio, item.data_fim, item.prazo_data) == (None,) * 3
+
+
+def test_sessao_num_bloco_de_dia_inteiro() -> None:
+    bloco = replace(_evento(), start=_dia(15), end=_dia(16), all_day=True)
+    (item,) = montar_itens([bloco], [SESSAO], [], SP)
+    assert (item.tipo, item.dia_inteiro) == (TipoDeItem.SESSAO, True)
+    assert item.data_inicio == item.data_fim == date(2027, 1, 15)
+
+
+def test_prazo_data_so_quando_a_pessoa_nao_deu_hora() -> None:
+    so_dia = Task(id="t", list_id="l", title="x", due_date=date(2027, 1, 15))
+    # 23:59 escolhido por ela é hora, não é falta de hora.
+    com_hora = Task(id="u", list_id="l", title="x", due_at=_dia(15, 23, 59))
+    sem_prazo = Task(id="v", list_id="l", title="x")
+    itens = montar_itens([], [], [so_dia, com_hora, sem_prazo], SP)
+    assert [i.prazo_data for i in itens] == [date(2027, 1, 15), None, None]
+
+
 def test_o_periodo_do_relatorio_vai_ate_a_borda_dos_dias() -> None:
     assert dias_inteiros(_dia(8, 15), _dia(15, 15), SP) == (_dia(8), _dia(16))
     # Já nas bordas, não cresce.
@@ -168,7 +232,5 @@ def test_atrasada_concluida_nao_volta() -> None:
 
 def test_venceu_hoje_antes_do_periodo_pedido() -> None:
     """O aplicativo pede de agora em diante, e ela venceu de manhã."""
-    manha = Task(
-        id="t", list_id="l", title="Lista 3", due_at=DUAS - timedelta(hours=4)
-    )
+    manha = Task(id="t", list_id="l", title="Lista 3", due_at=DUAS - timedelta(hours=4))
     assert entra_no_dia(manha, DUAS, DUAS + timedelta(hours=6), DUAS, SP)

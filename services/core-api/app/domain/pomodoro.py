@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.domain.planner import PlannedSession, SessionKind
@@ -61,6 +62,10 @@ class Item:
     prazo: datetime | None = None
     duracao_prevista_min: int | None = None
     concluido: bool | None = None
+    dia_inteiro: bool = False
+    data_inicio: date | None = None
+    data_fim: date | None = None
+    prazo_data: date | None = None
 
 
 def _e_a_mesma(sessao: Sessao, evento: Event) -> bool:
@@ -110,6 +115,7 @@ def montar_itens(
                 fim=fim.astimezone(tz),
                 duracao_prevista_min=_minutos(inicio, fim),
                 concluido=sessao.status == "done",
+                **(_dias(bloco, tz) if bloco else {}),
             )
         )
 
@@ -122,6 +128,7 @@ def montar_itens(
             fim=e.end.astimezone(tz),
             # "1440 minutos" para um feriado não é duração de nada.
             duracao_prevista_min=None if e.all_day else _minutos(e.start, e.end),
+            **_dias(e, tz),
         )
         for e in soltos
     ]
@@ -135,9 +142,26 @@ def montar_itens(
             prazo=prazo_de(t, tz),
             duracao_prevista_min=t.estimated_min,
             concluido=t.is_done,
+            prazo_data=None if t.has_due_time else t.due_date,
         )
         for t in tarefas
     ]
+
+
+def _dias(evento: Event, tz: ZoneInfo) -> dict[str, Any]:
+    """Os dias de um evento de dia inteiro, no fuso da conta.
+
+    O último é inclusivo. O fim gravado costuma ser a meia-noite do dia
+    seguinte, que não faz parte dele; 23:59 do próprio dia dá no mesmo.
+    """
+    if not evento.all_day:
+        return {}
+    ultimo = max(evento.start, evento.end - timedelta(microseconds=1))
+    return {
+        "dia_inteiro": True,
+        "data_inicio": evento.start.astimezone(tz).date(),
+        "data_fim": ultimo.astimezone(tz).date(),
+    }
 
 
 def dias_inteiros(
