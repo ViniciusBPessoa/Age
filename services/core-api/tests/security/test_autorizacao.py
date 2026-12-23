@@ -434,9 +434,7 @@ async def banco():
 async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     """Uma conta com um de cada, e os ids de tudo."""
     from app.core.db import user_session
-    from app.domain.pomodoro import TipoDeItem
     from app.services.plan_store import build_plan_from_items
-    from app.services.pomodoro import registrar_foco
 
     async def ok(metodo, url, **kw):
         r = await c.request(metodo, f"{V1}{url}", headers=auth, **kw)
@@ -463,18 +461,6 @@ async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     )
     # O contrato do Pomodoro chama de `item_id`; aqui, a sessão de estudo.
     i["foco_id"] = str(uuid.uuid4())
-    async with user_session(uuid.UUID(i["user_id"])) as db:
-        await registrar_foco(
-            db,
-            uuid.UUID(i["user_id"]),
-            uuid.UUID(i["foco_id"]),
-            item_tipo=TipoDeItem.SESSAO,
-            item_id=i["session_id"],
-            inicio=datetime.fromisoformat(HORARIO["start"]),
-            fim=datetime.fromisoformat(HORARIO["end"]),
-            segundos=60,
-            completo=True,
-        )
     i["login_session_id"] = await banco.um(
         i["user_id"], "SELECT id FROM core.sessions LIMIT 1"
     )
@@ -552,13 +538,39 @@ def _neutro(r, ids: dict[str, str]) -> tuple[int, str]:
     return r.status_code, corpo
 
 
+async def _povoa_com_foco(c, auth, banco: Banco) -> dict[str, str]:
+    """A conta de `_povoa` com um foco gravado.
+
+    Fica fora de `_povoa` porque o retrato da API parte dela, e um foco
+    mudaria as respostas que ele guarda.
+    """
+    from app.core.db import user_session
+    from app.domain.pomodoro import TipoDeItem
+    from app.services.pomodoro import registrar_foco
+
+    i = await _povoa(c, auth, banco)
+    async with user_session(uuid.UUID(i["user_id"])) as db:
+        await registrar_foco(
+            db,
+            uuid.UUID(i["user_id"]),
+            uuid.UUID(i["foco_id"]),
+            item_tipo=TipoDeItem.SESSAO,
+            item_id=i["session_id"],
+            inicio=datetime.fromisoformat(HORARIO["start"]),
+            fim=datetime.fromisoformat(HORARIO["end"]),
+            segundos=60,
+            completo=True,
+        )
+    return i
+
+
 async def test_ids_de_outra_conta_nao_valem_em_rota_nenhuma(
     banco, fila_parada
 ) -> None:
     async with _cliente() as c:
         auth_a, auth_b = await _conta(c), await _conta(c)
-        a = await _povoa(c, auth_a, banco)
-        b = await _povoa(c, auth_b, banco)
+        a = await _povoa_com_foco(c, auth_a, banco)
+        b = await _povoa_com_foco(c, auth_b, banco)
         credencial = await _credenciais(c, auth_b, b["user_id"])
         antes = await banco.tudo_de(a["user_id"])
         assert MARCA in json.dumps(antes)
@@ -599,7 +611,7 @@ async def _aponta_para(banco: Banco, b: dict, a: dict) -> set[str]:
 async def test_nenhuma_leitura_de_b_traz_algo_de_a(banco, fila_parada) -> None:
     async with _cliente() as c:
         auth_a, auth_b = await _conta(c), await _conta(c)
-        a = await _povoa(c, auth_a, banco)
+        a = await _povoa_com_foco(c, auth_a, banco)
         id_b = (await c.get(f"{V1}/auth/me", headers=auth_b)).json()["id"]
         query = {**JANELA, "duration_min": 30, "from": JANELA["start"]}
         query["to"] = JANELA["end"]
@@ -626,8 +638,8 @@ async def test_ids_aninhados_de_a_dentro_do_que_e_de_b(banco, fila_parada) -> No
 
     async with _cliente() as c:
         auth_a, auth_b = await _conta(c), await _conta(c)
-        a = await _povoa(c, auth_a, banco)
-        b = await _povoa(c, auth_b, banco)
+        a = await _povoa_com_foco(c, auth_a, banco)
+        b = await _povoa_com_foco(c, auth_b, banco)
         antes = await banco.tudo_de(a["user_id"])
         conv_b = f"{V1}/conversations/{b['conversation_id']}"
 
