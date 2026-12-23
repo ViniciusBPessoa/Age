@@ -27,6 +27,9 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 
+# E-mails das pessoas que usam o Age, para separar conta real de conta de teste
+contas-reais.txt
+
 # Token e certificado do ambiente de teste (`infra/e2e-pomodoro.sh ligar`)
 infra/e2e/no-ar/
 
