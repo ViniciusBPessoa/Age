@@ -9,7 +9,7 @@
  * marca, porque 85 utilitarios de opacidade eram descartados em
  * silencio.
  *
- * Uso:
+ * Uso, com AGE_EMAIL e AGE_SENHA de uma conta que ja exista:
  *   node scripts/telas.mjs                      # em cima da :3000
  *   SAIDA=/tmp/antes node scripts/telas.mjs     # para comparar depois
  *
@@ -24,8 +24,12 @@ import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SAIDA = process.env.SAIDA ?? "telas";
-const EMAIL = process.env.AGE_EMAIL ?? "vinicius@age.dev.br";
-const SENHA = process.env.AGE_SENHA ?? "age-dev-123456";
+const EMAIL = process.env.AGE_EMAIL;
+const SENHA = process.env.AGE_SENHA;
+if (!EMAIL || !SENHA) {
+  console.error("Diga com que conta entrar: AGE_EMAIL e AGE_SENHA.");
+  process.exit(2);
+}
 
 const ROTAS = [
   ["chat", "/chat"],
