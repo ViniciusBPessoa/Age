@@ -6,7 +6,7 @@ Tudo roda em Docker: você não precisa de Python nem de Node instalados.
 Abra o **PowerShell** na raiz do projeto:
 
 ```powershell
-cd C:\Users\Pichau\Desktop\Faculdade\Projects\Age
+cd caminho\para\Age
 ```
 
 Todos os comandos abaixo partem daí. O `.\` na frente é obrigatório no

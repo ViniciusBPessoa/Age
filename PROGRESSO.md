@@ -1512,9 +1512,8 @@ Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/cont
 - [x] Desenvolvimento no projeto `age-dev` e testes no `age-smoke`: antes, os dois
       gravavam no banco da produção
 
-As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` ainda não foram
-aplicadas nos dados de uso: `.\age.ps1 prod` aplica ao subir, depois de um
-`.\age.ps1 backup`.
+As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` são aplicadas
+pelo `.\age.ps1 prod` ao subir. Faça um `.\age.ps1 backup` antes.
 
 ---
 

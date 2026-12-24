@@ -206,6 +206,7 @@ services/
 packages/
   age-contracts/  payloads de fila, eventos e token de serviço
   age-cofre/      a cifra em repouso
+docs/             o contrato da integração com o Pomodoro
 infra/            composes, Dockerfiles, Caddy, init-db e smokes
 age.ps1           comandos no Windows (no Linux e no Mac, Makefile)
 ```

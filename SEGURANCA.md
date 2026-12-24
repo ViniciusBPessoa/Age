@@ -19,11 +19,11 @@ do dono do projeto.
 | 4 | BFF repassava todo cabeçalho do cliente ao core-api | Média | Corrigido |
 | 5 | Nenhum cabeçalho de segurança (CSP, anti-iframe, nosniff...) e `X-Powered-By` anunciando a stack | Média | Corrigido |
 | 6 | Corpo de requisição sem teto no BFF e upload lido inteiro na memória | Média | Corrigido |
-| 7 | Prompt injection: conteúdo da web sem marcação de origem; `save_preference` grava sem aprovação e sem forma | Média | Mitigado |
+| 7 | Prompt injection: conteúdo da web sem marcação de origem; `save_preference` grava sem aprovação e sem forma | Média | Corrigido (completado na rodada 3) |
 | 8 | Evento podia ser criado dentro do calendário de outra conta | Baixa | Corrigido |
 | 9 | `/docs` e `/openapi.json` expostos (alcançáveis pelo furo 2) | Baixa | Corrigido |
-| 10 | Rate limit libera tudo se o Redis cair (*fail-open*) | Info | Mantido (decisão de projeto) |
-| 11 | Postgres (5432) e core-api (8000) publicados no compose de dev | Info | Mantido (só dev) |
+| 10 | Rate limit libera tudo se o Redis cair (*fail-open*) | Info | Corrigido no login (rodada 3) |
+| 11 | Postgres (5432) e core-api (8000) publicados no compose de dev | Info | Só em 127.0.0.1 (rodada 3) |
 
 ## O que já estava bem feito
 
@@ -116,9 +116,8 @@ Configurados em `next.config.ts`:
 - **HSTS** em produção;
 - `poweredByHeader: false`, para não anunciar a stack.
 
-> A CSP aceita `'unsafe-inline'` em script porque o Next injeta o estado
-> de hidratação inline. O próximo passo é CSP com *nonce* via middleware,
-> que obriga renderização dinâmica em todas as páginas.
+> Nesta rodada a CSP ainda aceitava `'unsafe-inline'` em script, porque o
+> Next injeta o estado de hidratação inline. A rodada 3 trocou por *nonce*.
 
 ### 6. Corpo sem teto
 
@@ -152,9 +151,10 @@ turno futuro. Uma página poderia plantar ali uma instrução persistente.
 
 O PDF já era delimitado (`_pdf_como_texto`).
 
-> **Mitigado, não resolvido:** nenhuma regra de prompt é garantia contra
-> injeção. A garantia real é a aprovação humana, que segue obrigatória
-> para tudo que mexe na agenda e nas tarefas.
+> Nenhuma regra de prompt é garantia contra injeção. A garantia é a
+> aprovação humana, obrigatória para tudo que mexe na agenda e nas tarefas.
+> Desde a rodada 3 ela vale também para as três ferramentas acima, quando o
+> turno leu conteúdo de fora, e a regra é do código.
 
 ### 8. Evento no calendário alheio
 
@@ -172,13 +172,13 @@ Resultado: **400**.
 `/docs`, `/redoc` e `/openapi.json` passam a existir só fora de
 produção (`ENVIRONMENT != production`).
 
-### 10 e 11. Mantidos de propósito
+### 10 e 11. Mantidos nesta rodada, resolvidos na 3
 
-- **Rate limit *fail-open*:** se o Redis cair, o login fica sem limite
-  em vez de fora do ar. A troca é consciente e registrada em log
+- **Rate limit *fail-open*:** se o Redis caísse, o login ficava sem limite
+  em vez de fora do ar. Hoje a contagem continua na memória
   (`core/rate_limit.py`).
-- **Portas de dev:** o compose de desenvolvimento publica 5432 e 8000
-  para inspeção. O de produção não publica.
+- **Portas de dev:** o compose de desenvolvimento publica 5432 e 8000 para
+  inspeção, só em 127.0.0.1. O de produção não publica.
 
 ## Testes novos
 
@@ -289,9 +289,9 @@ Decisões:
 - **Busca na aplicação.** O índice GIN de texto saiu com a coluna. A
   busca decifra as últimas 5.000 mensagens da conta (medido: 15 µs cada,
   ~80 ms no total).
-- **O cofre continua duplicado** nos dois serviços (ARQUITETURA §2.5).
-  Um vetor fixo, igual nos testes dos dois, falha se os formatos
-  divergirem.
+- **O cofre** estava duplicado nos dois serviços; na rodada 3 virou o pacote
+  `age-cofre`. Um vetor fixo, igual nos testes dos dois, falha se os
+  formatos divergirem.
 - **Ficam em claro:** títulos de conversa, evento, tarefa e rotina, e o
   e-mail. O planejador e o detector de conflito consultam esses campos
   no SQL.
@@ -375,12 +375,10 @@ roda no `age-smoke`, com segredos sorteados. O que impede a volta:
    anexos; títulos seguem em claro, ver acima).
 2. ~~CSP com *nonce*~~ (rodada 3).
 3. ~~Teto local em memória no login quando o Redis cair~~ (rodada 3).
-4. Detecção de anomalia no login: muitos e-mails diferentes a partir de
-   um mesmo IP.
-5. ~~`npm audit` e `pip-audit` na CI~~ (rodada 2).
-6. Verificação de e-mail, 2FA (TOTP) e tabela `audit_log`: ficaram fora
+4. ~~`npm audit` e `pip-audit` na CI~~ (rodada 2).
+5. Verificação de e-mail, 2FA (TOTP) e tabela `audit_log`: ficaram fora
    da rodada 2 por decisão do dono do projeto.
-7. ~~Rotação da `MASTER_KEY`~~ (rodada 3).
+6. ~~Rotação da `MASTER_KEY`~~ (rodada 3).
 
 # Rodada 3: o que um usuário, um provedor ou um serviço comprometido alcança
 

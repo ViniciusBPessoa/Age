@@ -313,6 +313,7 @@ age/
 │   ├── age-contracts/            # payloads de fila, eventos, token de serviço
 │   └── age-cofre/                # a cifra em repouso (§4.3)
 │
+├── docs/                         # contrato do Pomodoro (§7.4)
 ├── infra/                        # composes, Dockerfiles, Caddy, smokes
 ├── age.ps1  Makefile             # up, test, migrate, gen-types
 └── ARQUITETURA.md
