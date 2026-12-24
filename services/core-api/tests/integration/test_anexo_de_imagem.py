@@ -19,7 +19,7 @@ import pytest
 from app.core.crypto import cifrar_texto
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("DATABASE_URL"),
+    not os.getenv("MIGRATION_DATABASE_URL"),
     reason="precisa do Postgres do compose",
 )
 

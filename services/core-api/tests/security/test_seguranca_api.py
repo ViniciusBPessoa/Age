@@ -29,7 +29,7 @@ import jwt
 import pytest
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("DATABASE_URL"),
+    not os.getenv("MIGRATION_DATABASE_URL"),
     reason="precisa do Postgres e do Redis (make up)",
 )
 

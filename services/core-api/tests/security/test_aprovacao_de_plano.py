@@ -20,7 +20,7 @@ from tests.security.test_seguranca_api import (  # noqa: F401  (fixture)
 )
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("DATABASE_URL"), reason="precisa do Postgres (make up)"
+    not os.getenv("MIGRATION_DATABASE_URL"), reason="precisa do Postgres (make up)"
 )
 DIA = {"start": "2027-01-11T00:00:00-03:00", "end": "2027-01-16T00:00:00-03:00"}
 

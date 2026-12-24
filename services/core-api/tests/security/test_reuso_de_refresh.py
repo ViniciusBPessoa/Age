@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from uuid import uuid4
 
 import httpx
@@ -10,7 +11,13 @@ import pytest
 from app.main import app
 from app.services import auth as servico
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [
+    pytest.mark.asyncio,
+    pytest.mark.skipif(
+        not os.getenv("MIGRATION_DATABASE_URL"),
+        reason="precisa do Postgres e do Redis (make up)",
+    ),
+]
 
 
 @pytest.fixture(autouse=True)

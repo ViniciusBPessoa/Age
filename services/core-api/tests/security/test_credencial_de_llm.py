@@ -17,7 +17,8 @@ from tests.security.test_seguranca_api import (  # noqa: F401  (fixture)
 )
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("DATABASE_URL"), reason="precisa do Postgres e do worker (make up)"
+    not os.getenv("MIGRATION_DATABASE_URL"),
+    reason="precisa do Postgres e do worker (make up)",
 )
 CHAVE = "sk-teste-0001"
 

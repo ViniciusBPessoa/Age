@@ -8,6 +8,10 @@ import { defineConfig } from "vitest/config";
 // testa.
 const alias = { "@": resolve(__dirname, ".") };
 
+// O campo de data e hora usa a hora do aparelho (`lib/format.ts`). Aqui o
+// aparelho está em São Paulo, também na CI, que roda em UTC.
+process.env.TZ = "America/Sao_Paulo";
+
 export default defineConfig({
   test: {
     // Dois projetos, porque os dois tipos de teste pedem ambientes

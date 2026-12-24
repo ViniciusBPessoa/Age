@@ -143,5 +143,7 @@ jobs:
           npx playwright install --with-deps chromium
       # Sobe o `age-smoke` com segredos próprios, migra, roda e apaga. Se
       # falhar, mostra os logs dos serviços.
-      - name: Smoke e acessibilidade (axe)
-        run: bash infra/em-smoke.sh smoke acessibilidade
+      # `test` está aqui porque o job `backend` não tem banco: sem isto, os
+      # testes de integração e de segurança seriam pulados na CI inteira.
+      - name: Smoke, testes com banco e acessibilidade (axe)
+        run: bash infra/em-smoke.sh smoke test acessibilidade
