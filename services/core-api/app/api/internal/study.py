@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.internal.auth import WorkerUser
 from app.core.db import user_session
 from app.core.limites import Id, JsonPequeno, MapaPequeno
-from app.services import study
+from app.services import provas, study
 
 # ---------------------------------------------------------------
 # Interno: o worker chama por aqui
@@ -75,6 +75,25 @@ async def internal_progress(
 
         pending = await study.pending_sessions(db, user_id, limit=10)
         return {"subjects": enriched, "pending_sessions": pending}
+
+
+@internal.get("/exams")
+async def internal_exams(user_id: WorkerUser) -> dict:
+    async with user_session(user_id) as db:
+        return {
+            "exams": [
+                {
+                    "event_id": p.prova.evento,
+                    "subject": p.prova.assunto,
+                    "start": p.prova.inicio.isoformat(),
+                    "all_day": p.prova.dia_inteiro,
+                    "weight": p.prova.peso,
+                    "days_left": p.dias,
+                    "why_this_position": p.motivo,
+                }
+                for p in await provas.listar(db, user_id)
+            ]
+        }
 
 
 class InternalMarkIn(BaseModel):

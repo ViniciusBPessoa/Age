@@ -14,6 +14,7 @@ from app.crypto import (
 )
 from app.domain.tools import (
     calendar_tools,  # noqa: F401
+    faculdade_tools,  # noqa: F401
     routine_tools,  # noqa: F401
     study_tools,  # noqa: F401
     task_tools,  # noqa: F401

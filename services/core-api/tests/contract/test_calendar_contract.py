@@ -4,9 +4,9 @@ ARQUITETURA.md §10.1. A mesma suíte roda contra todo adaptador. Um
 adaptador novo só é aceito se passar aqui — é assim que "pode trocar o
 provedor" deixa de ser promessa e passa a ser fato verificado.
 
-No M2 roda contra `InMemoryCalendar`. `LocalCalendar` precisa de banco e
-é coberto pelos testes de integração; `GoogleCalendar` entra quando o
-adaptador existir, e a suíte já está escrita para recebê-lo.
+Roda contra `InMemoryCalendar` e contra o `GoogleCalendar` falando com um
+Google de mentira (`tests/google_falso.py`). `LocalCalendar` precisa de
+banco e é coberto pelos testes de integração.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 # Importar registra cada adaptador no registry (§3.2).
-from app.adapters.calendar import in_memory, local  # noqa: F401
+from app.adapters.calendar import google, in_memory, local  # noqa: F401
 from app.adapters.calendar.registry import (
     available_calendar_providers,
     is_registered,
@@ -33,6 +33,7 @@ from app.ports.calendar import (
     SyncCapability,
     SyncCursor,
 )
+from tests.google_falso import GoogleFalso, google_de_teste
 
 SP = ZoneInfo("America/Sao_Paulo")
 
@@ -41,7 +42,12 @@ def offline_providers() -> list[CalendarProvider]:
     """Provedores que rodam sem rede nem banco."""
     from app.adapters.calendar.in_memory import InMemoryCalendar
 
-    return [InMemoryCalendar()]
+    return [InMemoryCalendar(), google_de_teste()]
+
+
+@pytest.fixture(autouse=True)
+def _google_falso(monkeypatch):
+    monkeypatch.setattr(google, "transporte", GoogleFalso().transporte)
 
 
 def sample_event(
@@ -66,7 +72,7 @@ def sample_event(
 # Registry
 # ---------------------------------------------------------------
 def test_expected_providers_registered() -> None:
-    for key in ("in_memory", "local"):
+    for key in ("google", "in_memory", "local"):
         assert is_registered(key), f"provedor '{key}' não registrado"
 
 
@@ -358,6 +364,21 @@ class TestCalendarProviderContract:
                 )
             )
             assert created.recurrence is not None
+            # Guardar a regra não é suportar: por meses a série aparecia só
+            # no primeiro dia, e este teste passava olhando a regra.
+            async def da_serie(de: datetime, ate: datetime) -> list[int]:
+                achados = await provider.list_events(["primary"], de, ate)
+                return [
+                    e.start.weekday()
+                    for e in achados
+                    if e.recurring_event_id == created.recurring_event_id
+                ]
+
+            semana = datetime(2026, 11, 2, tzinfo=SP), datetime(2026, 11, 9, tzinfo=SP)
+            assert created.recurring_event_id is not None
+            assert await da_serie(*semana) == [0, 2, 4]
+            assert await provider.delete_series(created.id or "") > 3
+            assert await da_serie(*semana) == []
 
         if caps.sync != SyncCapability.PUSH:
             with pytest.raises(NotSupported):

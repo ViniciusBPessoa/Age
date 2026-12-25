@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adapters.calendar.google import FUTURO, PASSADO
 from app.adapters.calendar.local import LocalCalendar
 from app.core.erros import NaoEncontrado, PedidoInvalido
 from app.domain.scheduler import (
@@ -21,7 +22,12 @@ from app.domain.scheduler import (
     summarize_workload,
 )
 from app.ports.calendar import CalendarRef, Event, Flexibility
-from app.repositories.calendar import buscar_por_titulo, definir_flexibilidade
+from app.repositories.calendar import (
+    buscar_por_titulo,
+    definir_flexibilidade,
+    serie_do_evento,
+)
+from app.repositories.conexoes import periodo_lido
 from app.repositories.tasks import resolve_events
 from app.services import sessoes_do_plano
 from app.services.calendar_access import (
@@ -38,6 +44,13 @@ def _janela_invalida(exc: ValueError) -> PedidoInvalido:
     return PedidoInvalido("invalid_window", str(exc))
 
 
+def _de_fora() -> NaoEncontrado:
+    return NaoEncontrado(
+        "event_not_local",
+        "Esse compromisso veio de um calendário externo. Mude no app de origem.",
+    )
+
+
 async def calendarios(db: AsyncSession, user_id: UUID) -> list[CalendarRef]:
     """Cria o nativo no primeiro acesso (§3.2.1).
 
@@ -48,12 +61,34 @@ async def calendarios(db: AsyncSession, user_id: UUID) -> list[CalendarRef]:
 
 
 async def eventos(
-    db: AsyncSession, user_id: UUID, start: datetime, end: datetime
+    db: AsyncSession,
+    user_id: UUID,
+    start: datetime,
+    end: datetime,
+    *,
+    para_modelo: bool = False,
 ) -> list[Event]:
     try:
-        return await read_events(db, user_id, start, end)
+        return await read_events(db, user_id, start, end, para_modelo=para_modelo)
     except ValueError as exc:
         raise _janela_invalida(exc) from exc
+
+
+async def periodo_externo_lido(
+    db: AsyncSession, user_id: UUID, start: datetime, end: datetime
+) -> bool:
+    """Se tudo que há no Google, neste período, já está aqui.
+
+    Sem isto a agenda mostraria como livre um horário que ninguém leu.
+    """
+    lido = await periodo_lido(db, user_id)
+    if lido is None or not lido.ligadas:
+        return True
+    return (
+        not lido.faltam
+        and start >= lido.inteira_em - PASSADO
+        and end <= lido.inteira_em + FUTURO
+    )
 
 
 async def procurar(
@@ -161,10 +196,7 @@ async def editar_evento(
             "event_not_found", "Esse compromisso não está na sua agenda."
         )
     if achado.kind != "local_events":
-        raise NaoEncontrado(
-            "event_not_local",
-            ("Esse compromisso veio de um calendário externo. Edite no app de origem."),
-        )
+        raise _de_fora()
 
     atual = next(
         (
@@ -204,13 +236,36 @@ async def fixar_ou_soltar(
 ) -> Row:
     row = await definir_flexibilidade(db, user_id, event_id, flexibilidade)
     if row is None:
+        achado = next(iter(await resolve_events(db, user_id, [event_id])), None)
+        if achado is not None and achado.found:
+            raise _de_fora()
         raise NaoEncontrado("event_not_found", "Evento não encontrado.")
 
     return row
 
 
-async def apagar_evento(db: AsyncSession, user_id: UUID, event_id: str) -> None:
-    await LocalCalendar(db=db, user_id=user_id).delete_event("", event_id)
+async def apagar_evento(
+    db: AsyncSession, user_id: UUID, event_id: str, *, alcance: str = "este"
+) -> None:
+    """Só este, este e os seguintes, ou a série inteira (§5.5.1)."""
+    achado = next(iter(await resolve_events(db, user_id, [event_id])), None)
+    if achado is not None and achado.found and achado.kind != "local_events":
+        raise _de_fora()
+    local = LocalCalendar(db=db, user_id=user_id)
+    if alcance != "este":
+        serie = await serie_do_evento(db, user_id, event_id)
+        if serie is not None:
+            await local.delete_series(
+                serie.id, serie.inicio if alcance == "seguintes" else None
+            )
+            return
+    await local.delete_event("", event_id)
+
+
+async def restaurar_evento(db: AsyncSession, user_id: UUID, event_id: str) -> None:
+    """O "Desfazer" depois de apagar, com tudo que saiu junto."""
+    if not await LocalCalendar(db=db, user_id=user_id).restore_deleted(event_id):
+        raise NaoEncontrado("nothing_to_undo", "Não há nada para desfazer aqui.")
 
 
 async def horarios_livres(

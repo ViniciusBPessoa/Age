@@ -66,7 +66,7 @@ ps: ## Estado dos containers
 
 logs: ## Segue os logs dos três serviços
 	$(MOSTRA)
-	$(ALVO) logs -f core-api ai-worker ai-worker-api web
+	$(ALVO) logs -f core-api core-worker ai-worker ai-worker-api web
 
 migrate: ## Aplica as migrations dos dois schemas, na ordem
 	$(MOSTRA)

@@ -32,6 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ports.tasks import Priority, Task, TaskStatus
+from app.repositories.calendar import SEM_TITULO
 from app.repositories.resultado import linhas_afetadas
 
 log = logging.getLogger("core-api.task_store")
@@ -306,14 +307,14 @@ async def _read_links(
             """
             SELECT l.task_ref_kind, l.task_ref_id,
                    l.event_ref_kind, l.event_ref_id,
-                   COALESCE(e.title, s.title) AS title,
+                   CASE WHEN e.id IS NULL AND NOT sel.send_titles_to_llm
+                        THEN :sem_titulo
+                        ELSE COALESCE(e.title, s.title) END AS title,
                    COALESCE(e.start_at, s.start_at) AS start_at,
                    COALESCE(e.end_at, s.end_at) AS end_at
             FROM core.task_event_links l
-            -- `event_ref_id` é text porque pode ser uuid (local) ou id
-            -- opaco do provedor (shadow). Comparar pelo lado uuid
-            -- convertido para text evita o cast que estouraria num id
-            -- do Google, que não tem forma de uuid.
+            -- `event_ref_id` é text, e as duas tabelas têm uuid: comparar
+            -- pelo lado convertido evita o cast de um texto qualquer.
             LEFT JOIN core.local_events e
                    ON l.event_ref_kind = 'local_events'
                   AND CAST(e.id AS text) = l.event_ref_id
@@ -321,13 +322,16 @@ async def _read_links(
                   AND e.deleted_at IS NULL
             LEFT JOIN core.events_shadow s
                    ON l.event_ref_kind = 'events_shadow'
-                  AND s.external_event_id = l.event_ref_id
+                  AND CAST(s.id AS text) = l.event_ref_id
                   AND s.user_id = l.user_id
                   AND s.deleted_at IS NULL
+            LEFT JOIN core.calendar_selections sel
+                   ON sel.connection_id = s.connection_id
+                  AND sel.external_calendar_id = s.external_calendar_id
             WHERE l.user_id = :uid AND l.deleted_at IS NULL
             """
         ),
-        {"uid": str(user_id)},
+        {"uid": str(user_id), "sem_titulo": SEM_TITULO},
     )
 
     out: dict[tuple[str, str], list[ReservedBlock]] = {}
@@ -416,12 +420,12 @@ async def resolve_events(
               AND e.deleted_at IS NULL
               AND CAST(e.id AS text) = ANY(:ids)
             UNION ALL
-            -- O id do lado da sombra é o `external_event_id`, que é o
-            -- que `read_events` devolve como `Event.id` e portanto o
-            -- que o modelo viu. A PK uuid da tabela nunca sai daqui,
-            -- então procurar por ela encontraria nada.
-            SELECT s.external_event_id, 'events_shadow',
-                   s.title, s.start_at, s.end_at
+            -- O id é o da linha, o mesmo que `read_events` devolve: o do
+            -- Google se repete em duas agendas. E o título só sai daqui se
+            -- a pessoa liberou, porque quem pergunta é o assistente.
+            SELECT CAST(s.id AS text), 'events_shadow',
+                   CASE WHEN sel.send_titles_to_llm THEN s.title
+                        ELSE :sem_titulo END, s.start_at, s.end_at
             FROM core.events_shadow s
             JOIN core.calendar_selections sel
               ON sel.connection_id = s.connection_id
@@ -429,10 +433,10 @@ async def resolve_events(
             WHERE s.user_id = :uid
               AND s.deleted_at IS NULL
               AND sel.read_enabled = true
-              AND s.external_event_id = ANY(:ids)
+              AND CAST(s.id AS text) = ANY(:ids)
             """
         ),
-        {"uid": str(user_id), "ids": unicos},
+        {"uid": str(user_id), "ids": unicos, "sem_titulo": SEM_TITULO},
     )
 
     achados = {

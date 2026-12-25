@@ -18,7 +18,9 @@ from pathlib import PurePath
 _REGRAS: tuple[tuple[re.Pattern[str], str], ...] = (
     # O log de acesso traz a URL inteira, e a busca de conversas vai nela.
     (re.compile(r"(/[^\s\"'?]*)\?[^\s\"']+"), r"\1?…"),
-    (re.compile(r"\b[\w.+-]+@[\w-]+(\.[\w-]+)+"), "‹e-mail›"),
+    # Também com o arroba escapado: o id de uma agenda do Google é o e-mail
+    # de alguém, e vai no caminho do pedido.
+    (re.compile(r"\b[\w.+%-]+(?:@|%40)[\w-]+(\.[\w-]+)+"), "‹e-mail›"),
     (re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]+"), "‹token›"),
     (re.compile(r"(?i)\bbearer\s+[\w.~+/=-]+"), "Bearer ‹token›"),
     (re.compile(r"\bsk-[\w-]{4,}"), "‹chave›"),

@@ -11,7 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import decifrar_texto
 from app.core.erros import Conflito, ConteudoRecusado
+from app.repositories import conexoes as externas
 from app.repositories import privacy as repo
+from app.repositories import provas
+from app.services import conexoes
 
 log = logging.getLogger("core-api.privacy")
 
@@ -115,6 +118,9 @@ async def exportar(db: AsyncSession, user_id: UUID) -> dict:
         "tasks": [],
         "routines": [],
         "study": [],
+        "exams": [],
+        "google_connections": [],
+        "google_events": [],
         "focus": [],
         "limits": {
             "llm": LIMIT_LLM,
@@ -209,6 +215,42 @@ async def exportar(db: AsyncSession, user_id: UUID) -> dict:
         for r in study
     ]
 
+    out["exams"] = [
+        {
+            "subject": r.subject,
+            "weight": float(r.weight) if r.weight is not None else None,
+            "start": r.start_at.isoformat(),
+            "end": r.end_at.isoformat(),
+        }
+        for r in await provas.listar(db, user_id)
+    ]
+
+    # Sem a credencial, que não é dado da pessoa: é a chave da porta dela.
+    out["google_connections"] = [
+        {
+            "account": v.conexao.conta,
+            "calendars": [
+                {
+                    "name": a.name,
+                    "read": a.read_enabled,
+                    "titles_to_assistant": a.send_titles_to_llm,
+                }
+                for a in v.agendas
+            ],
+        }
+        for v in await conexoes.listar(db, user_id)
+    ]
+    out["google_events"] = [
+        {
+            "title": r.title,
+            "start": r.start_at.isoformat(),
+            "end": r.end_at.isoformat(),
+            "location": r.location,
+            "calendar": r.name,
+        }
+        for r in await externas.tudo_copiado(db, user_id)
+    ]
+
     out["focus"] = [
         {
             "item_type": r[0],
@@ -254,6 +296,8 @@ async def encerrar_conta(
             detalhes={"external_events_created": external},
         )
 
+    # Agora, e não no expurgo: conta encerrada não guarda chave do Google.
+    await conexoes.desconectar_tudo(db, user_id)
     await repo.encerrar_conta(db, user_id)
     log.info("conta %s marcada para exclusão", user_id)
     return external

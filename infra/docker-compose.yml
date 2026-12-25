@@ -93,6 +93,11 @@ services:
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
       AI_WORKER_INTERNAL_URL: http://ai-worker-api:8001
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+      # Google Agenda (§3.2.5). Só aqui e no core-worker: o ai-worker, que lê
+      # página da internet, não chega perto da credencial.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
       # Rate limit (§2219). Os defaults de produção vivem em
       # `config.py`; aqui só o que o ambiente precisa sobrepor. A
       # bateria de smoke cria ~11 contas e faz dezenas de logins do
@@ -117,6 +122,33 @@ services:
       <<: *health
     ports:
       - "127.0.0.1:8000:8000" # dev: acesso ao /docs. Em produção não publica.
+    volumes:
+      - ../services/core-api:/app:cached
+      - ../packages/age-contracts:/age/packages/age-contracts:cached
+      - ../packages/age-cofre:/age/packages/age-cofre:cached
+
+  # O que o core-api faz sem ninguém pedir: lembretes e a leitura do Google.
+  # Mesma imagem, outro processo, sem porta.
+  core-worker:
+    networks: [banco, fila]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.core-api
+      target: dev
+    command: ["arq", "app.worker.WorkerSettings"]
+    environment:
+      <<: *py-env
+      DATABASE_URL: postgresql+asyncpg://core_api:${CORE_API_DB_PASSWORD:?}@postgres:5432/age
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY obrigatório}
+      DB_POOL_SIZE: 4
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      DB_SCHEMA_OWN: core
+      DB_SCHEMA_READ: ai
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     volumes:
       - ../services/core-api:/app:cached
       - ../packages/age-contracts:/age/packages/age-contracts:cached

@@ -404,7 +404,7 @@ async def _revert(
             match record.op:
                 case Op.CREATE:
                     if record.applied_ref:
-                        await provider.delete_event("", record.applied_ref)
+                        await provider.delete_series(record.applied_ref)
 
                 case Op.MOVE | Op.UPDATE:
                     if isinstance(record.snapshot_before, Event):

@@ -136,7 +136,8 @@ async def desfazer_plano(db: AsyncSession, user_id: UUID, plan_id: UUID) -> Desf
                 elif target == "task":
                     await _undo_task(tasks, op, snapshot, applied_ref)
                 elif op == "CREATE" and applied_ref:
-                    await provider.delete_event("", applied_ref)
+                    # O id aplicado é o do primeiro: numa série, saem todos.
+                    await provider.delete_series(applied_ref)
                 elif op in ("MOVE", "UPDATE") and snapshot:
                     await provider.restore_from_snapshot(snapshot)
                     await sessoes_do_plano.seguir_evento(db, user_id, snapshot["id"])

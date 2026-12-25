@@ -120,7 +120,11 @@ async def get_period_report(ctx: ToolContext, args: dict) -> dict:
 async def get_external_changes(ctx: ToolContext, args: dict) -> dict:
     if ctx.read_calendar is None:
         return {"error": "sincronização não disponível neste turno"}
-    return await ctx.read_calendar("external_changes")
+    lido = await ctx.read_calendar("external_changes")
+    if lido.get("count"):
+        # O título pode ter sido escrito por quem mandou o convite.
+        ctx.leu_conteudo_externo = True
+    return lido
 
 
 # ---------------------------------------------------------------

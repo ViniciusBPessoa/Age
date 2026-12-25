@@ -315,6 +315,10 @@ def _to_out(plan) -> PlanOut:
             "start": side.start.isoformat(),
             "end": side.end.isoformat(),
             "flexibility": side.flexibility.value,
+            "all_day": side.all_day,
+            "location": side.location,
+            "serie": side.serie.para_json() if side.serie else None,
+            "exam": side.exam.para_json() if side.exam else None,
         }
 
     return PlanOut(

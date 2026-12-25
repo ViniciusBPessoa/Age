@@ -73,6 +73,8 @@ class CalendarClient:
                 return await self.build_study_plan(**kwargs)
             case "study_progress":
                 return await self.study_progress(kwargs.get("subject"))
+            case "exams":
+                return await self._get_at("/internal/study", "/exams", {})
             case "mark_session":
                 return await self.mark_session(**kwargs)
             case "save_preference":
@@ -142,9 +144,9 @@ class CalendarClient:
             )
         return response.json()
 
-    async def list_events(self, start: str, end: str) -> list[dict]:
-        data = await self._get("/events", {"start": start, "end": end})
-        return data["events"]
+    async def list_events(self, start: str, end: str) -> dict:
+        """`events`, e `third_party_text` se há título que não é da pessoa."""
+        return await self._get("/events", {"start": start, "end": end})
 
     async def pending_proposals(self, start: str, end: str) -> dict:
         """Propostas pendentes na janela.

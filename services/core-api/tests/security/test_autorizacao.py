@@ -22,7 +22,7 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -30,8 +30,12 @@ from age_contracts.servico import AI_WORKER, CORE_API, claims_de_servico
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.adapters import google_oauth
 from app.core.config import get_settings
 from app.main import app
+from app.ports.calendar import CalendarRef
+from app.repositories import conexoes
+from tests.security.aparelho import aparelho_de_teste
 from tests.security.test_aprovacao_de_plano import _item
 from tests.security.test_seguranca_api import (  # noqa: F401
     _cliente,
@@ -103,6 +107,14 @@ ROTAS: dict[str, object] = {
     f"PATCH {V1}/calendar/events/{{event_id}}": _corpo(title="invadido"),
     f"PATCH {V1}/calendar/events/{{event_id}}/flexibility": _corpo(flexibility="fixed"),
     f"DELETE {V1}/calendar/events/{{event_id}}": _SEM_CORPO,
+    f"POST {V1}/calendar/events/{{event_id}}/restore": _SEM_CORPO,
+    f"GET {V1}/calendar/connections": PROPRIA,
+    f"POST {V1}/calendar/connect/google/start": PROPRIA,
+    f"POST {V1}/calendar/connect/google/complete": PROPRIA,
+    f"PATCH {V1}/calendar/external/{{google_calendar_id}}": _corpo(read=False),
+    f"POST {V1}/calendar/connections/{{connection_id}}/sync": _SEM_CORPO,
+    f"PUT {V1}/calendar/connections/{{connection_id}}/mirror": _corpo(enabled=True),
+    f"DELETE {V1}/calendar/connections/{{connection_id}}": _SEM_CORPO,
     f"GET {V1}/calendar/free-slots": PROPRIA,
     f"GET {V1}/calendar/workload": PROPRIA,
     f"GET {V1}/calendar/external-changes": PROPRIA,
@@ -128,6 +140,15 @@ ROTAS: dict[str, object] = {
     ),
     f"GET {V1}/study/subjects/{{subject_id}}": _SEM_CORPO,
     f"GET {V1}/study/sessions/pending": PROPRIA,
+    f"GET {V1}/study/exams": PROPRIA,
+    f"GET {V1}/reminders": PROPRIA,
+    f"PUT {V1}/reminders": PROPRIA,
+    f"POST {V1}/reminders/devices": PROPRIA,
+    f"DELETE {V1}/reminders/devices/{{device_id}}": _SEM_CORPO,
+    f"POST {V1}/reminders/test": PROPRIA,
+    f"POST {V1}/study/exams": PROPRIA,
+    f"PATCH {V1}/study/exams/{{exam_id}}": _corpo(subject="invadida"),
+    f"DELETE {V1}/study/exams/{{exam_id}}": _SEM_CORPO,
     f"POST {V1}/study/sessions/{{session_id}}/mark": _corpo(status="done"),
     f"GET {V1}/study/preferences/learned": PROPRIA,
     f"PUT {V1}/study/preferences/learned": PROPRIA,
@@ -225,6 +246,7 @@ ROTAS: dict[str, object] = {
     "POST /internal/calendar/apply-proposals": PROPRIA,
     "POST /internal/study/plan": PROPRIA,
     "GET /internal/study/progress": PROPRIA,
+    "GET /internal/study/exams": PROPRIA,
     "POST /internal/study/mark": Alheia(
         corpo=lambda i: {"session_id": i["session_id"], "status": "done"}
     ),
@@ -459,6 +481,41 @@ async def _povoa(c, auth, banco: Banco) -> dict[str, str]:
     i["session_id"] = await banco.um(
         i["user_id"], "SELECT id FROM core.study_sessions LIMIT 1"
     )
+    ligado = await ok(
+        "POST",
+        "/reminders/devices",
+        json={**aparelho_de_teste(MARCA), "label": MARCA},
+    )
+    i["device_id"] = ligado["devices"][0]["id"]
+    dia = datetime.now(UTC) + timedelta(days=30)
+    prova = await ok(
+        "POST",
+        "/study/exams",
+        json={
+            "subject": MARCA,
+            "start": dia.isoformat(),
+            "end": (dia + timedelta(hours=2)).isoformat(),
+        },
+    )
+    i["exam_id"] = prova["id"]
+    async with user_session(uuid.UUID(i["user_id"])) as db:
+        conexao = await conexoes.gravar(
+            db,
+            uuid.UUID(i["user_id"]),
+            provedor="google",
+            conta=f"{MARCA}@exemplo.com",
+            credencial=b"x",
+            escopos=[google_oauth.ESPELHAR],
+        )
+        await conexoes.guardar_agendas(
+            db,
+            uuid.UUID(i["user_id"]),
+            conexao,
+            [CalendarRef(id="a", name=MARCA, timezone="UTC", is_primary=True)],
+        )
+        i["connection_id"] = str(conexao)
+        (agenda,) = await conexoes.selecoes(db, uuid.UUID(i["user_id"]))
+        i["google_calendar_id"] = str(agenda.id)
     # O contrato do Pomodoro chama de `item_id`; aqui, a sessão de estudo.
     i["foco_id"] = str(uuid.uuid4())
     i["login_session_id"] = await banco.um(

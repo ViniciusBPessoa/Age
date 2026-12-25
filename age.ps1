@@ -364,7 +364,7 @@ switch ($Command) {
 
     "logs" {
         Assert-Env
-        Invoke-Compose -ComposeArgs @("logs", "-f", "core-api", "ai-worker", "ai-worker-api", "web")
+        Invoke-Compose -ComposeArgs @("logs", "-f", "core-api", "core-worker", "ai-worker", "ai-worker-api", "web")
     }
 
     "migrate" {

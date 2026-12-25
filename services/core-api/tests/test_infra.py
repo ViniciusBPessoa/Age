@@ -94,6 +94,12 @@ _CONVERSAS = {
     ("ai-worker-api", "redis"),
     ("core-api", "redis"),
     ("core-api", "mailpit"),
+    ("core-worker", "postgres"),
+    ("core-worker", "redis"),
+    # Dividem a rede do banco e a da fila. O core-worker não abre porta.
+    ("core-api", "core-worker"),
+    ("ai-worker", "core-worker"),
+    ("ai-worker-api", "core-worker"),
 }
 
 
@@ -120,4 +126,10 @@ def test_em_producao_web_banco_e_fila_nao_tem_internet() -> None:
     com_saida = {
         n for n, s in dados["services"].items() if set(s["networks"]) & abertas
     }
-    assert com_saida == {"caddy", "core-api", "ai-worker", "ai-worker-api"}
+    assert com_saida == {
+        "caddy",
+        "core-api",
+        "core-worker",
+        "ai-worker",
+        "ai-worker-api",
+    }

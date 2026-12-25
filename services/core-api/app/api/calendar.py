@@ -50,6 +50,15 @@ router = APIRouter(prefix="/calendar", tags=["calendar"])
 # ---------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------
+class ExternalOut(BaseModel):
+    """De onde veio. Com isto preenchido, o compromisso não se edita aqui."""
+
+    provider: str
+    calendar: str
+    busy: bool
+    link: str | None = None
+
+
 class EventOut(BaseModel):
     id: str
     calendar_id: str
@@ -65,11 +74,17 @@ class EventOut(BaseModel):
     etag: str | None = None
     # Cor de categoria (um nome de `EVENT_COLORS`), ou nenhuma.
     color: str | None = None
+    # A série a que pertence, se ele se repete (§5.5.1).
+    series_id: str | None = None
+    external: ExternalOut | None = None
 
 
 class EventList(BaseModel):
     events: list[EventOut]
     count: int
+    # `false`: parte do período ainda não foi lida do Google. A tela avisa, em
+    # vez de mostrar como livre o que ninguém conferiu.
+    external_ready: bool = True
 
 
 class CalendarOut(BaseModel):
@@ -159,6 +174,15 @@ def _to_out(event: Event) -> EventOut:
         created_by_age=event.source == "age",
         etag=event.etag,
         color=event.color,
+        series_id=event.recurring_event_id,
+        external=ExternalOut(
+            provider=event.externo.provedor,
+            calendar=event.externo.agenda,
+            busy=event.externo.ocupa,
+            link=event.externo.link,
+        )
+        if event.externo
+        else None,
     )
 
 
@@ -197,7 +221,11 @@ async def list_events(
     end: Instante = Query(...),
 ) -> EventList:
     events = await calendar.eventos(db, user.id, start, end)
-    return EventList(events=[_to_out(e) for e in events], count=len(events))
+    return EventList(
+        events=[_to_out(e) for e in events],
+        count=len(events),
+        external_ready=await calendar.periodo_externo_lido(db, user.id, start, end),
+    )
 
 
 @router.get("/events/search")
@@ -272,9 +300,19 @@ async def update_event(
 
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_event(
-    event_id: Id, user: CurrentUser, db: DbSession
+    event_id: Id,
+    user: CurrentUser,
+    db: DbSession,
+    scope: Literal["este", "seguintes", "todos"] = Query(default="este"),
 ) -> None:
-    await calendar.apagar_evento(db, user.id, event_id)
+    """Num compromisso que se repete, `scope` diz até onde apagar."""
+    await calendar.apagar_evento(db, user.id, event_id, alcance=scope)
+
+
+@router.post("/events/{event_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
+async def restore_event(event_id: Id, user: CurrentUser, db: DbSession) -> None:
+    """Desfaz a última remoção deste compromisso."""
+    await calendar.restaurar_evento(db, user.id, event_id)
 
 
 @router.get("/free-slots")

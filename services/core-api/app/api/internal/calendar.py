@@ -28,7 +28,7 @@ async def internal_events(
     # Sessão própria com `app.user_id` do usuário dono do job: a leitura
     # cruzada também passa por RLS (§4.2.3).
     async with user_session(user_id) as db:
-        events = await calendar.eventos(db, user_id, start, end)
+        events = await calendar.eventos(db, user_id, start, end, para_modelo=True)
         return {
             "events": [
                 {
@@ -37,9 +37,17 @@ async def internal_events(
                     "start": e.start.isoformat(),
                     "end": e.end.isoformat(),
                     "flexibility": e.flexibility.value,
+                    **({"busy": False} if not e.ocupa else {}),
+                    # Do Google: o Age lê e não mexe.
+                    **({"external": True} if e.externo else {}),
                 }
                 for e in events
-            ]
+            ],
+            # Há título escrito por outra pessoa: o turno passa a valer como
+            # o que leu página ou arquivo, e só propõe (§9.4).
+            "third_party_text": any(
+                e.externo is not None and e.externo.de_outra_pessoa for e in events
+            ),
         }
 
 

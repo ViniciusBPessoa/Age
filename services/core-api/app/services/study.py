@@ -31,6 +31,7 @@ from app.repositories.study import (
     save_learned_preference,
     subject_progress,
 )
+from app.services import provas
 from app.services.calendar_access import MAX_WINDOW, load_policy, read_busy
 
 # Leituras e registros sem regra própria: a rota os usa como estão.
@@ -77,7 +78,11 @@ async def montar_plano(
         moment = datetime.fromisoformat(value)
         return moment if moment.tzinfo else moment.replace(tzinfo=tz)
 
-    deadline_at = parse(deadline)
+    # Prova cadastrada é prazo: quem pede "me ajuda com Cálculo" não
+    # precisa repetir a data (§5.11).
+    marcadas = await provas.listar(db, user_id)
+    prova = provas.da_materia(marcadas, subject)
+    deadline_at = parse(deadline) or (prova.inicio if prova else None)
     window_start = parse(start_from) or datetime.now(UTC)
 
     # Janela: até o prazo, ou 30 dias se não houver. Trinta porque é o
@@ -177,6 +182,17 @@ async def montar_plano(
             for name, d in plan.unplaced
         ],
         "shortfall": describe_shortfall(plan),
+        "deadline": deadline_at.isoformat() if deadline_at else None,
+        "deadline_from_exam": prova is not None and not deadline,
+        # As outras provas no caminho, já na ordem em que pedem estudo.
+        "exams_by_priority": [
+            {
+                "subject": p.prova.assunto,
+                "start": p.prova.inicio.isoformat(),
+                "why_this_position": p.motivo,
+            }
+            for p in marcadas[:5]
+        ],
         "adjusted_topics": [
             {
                 "topic": t.name,

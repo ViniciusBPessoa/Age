@@ -96,6 +96,20 @@ class Settings(BaseSettings):
     # dinheiro, que é a parte que revela a margem de quem opera.
     cost_display_enabled: bool = True
     rate_limit_llm_verify_per_user: str = "10/300"
+    rate_limit_push_test_per_user: str = "5/300"
+
+    # --- Google Agenda (§3.2.5) ---
+    # Do projeto criado no Google Cloud. Vazios, o botão de conectar some.
+    rate_limit_google_per_user: str = "20/300"
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Para onde o Google devolve a pessoa. Vazio, sai de `public_base_url`.
+    # Tem de ser igual ao cadastrado lá, letra por letra.
+    google_redirect_uri: str = ""
+
+    # Contato que o serviço de notificação recebe junto do aviso, para o caso
+    # de abuso (RFC 8292). Genérico: não é dado de ninguém.
+    push_contact: str = "mailto:operador@example.com"
 
     # --- Reset de senha ---
     # Por e-mail, apertado: cada pedido manda um e-mail de verdade para
@@ -167,6 +181,13 @@ class Settings(BaseSettings):
             self.service_jwt_secret,
             emissor=AI_WORKER,
             destino=CORE_API,
+        )
+
+    @property
+    def google_callback(self) -> str:
+        return (
+            self.google_redirect_uri
+            or f"{self.public_base_url.rstrip('/')}/oauth/callback/google"
         )
 
     @property

@@ -21,6 +21,7 @@ from app.repositories import conversations as repo
 from app.repositories.turn_sync import apply_title_suggestion, drain_turn_outputs
 from app.services.conversations.anexos import vincular_anexos
 from app.services.conversations.gestao import carregar, ler_cursor
+from app.services.conversations.turnos import sem_resposta
 from app.services.plan_store import promote_drafts
 
 
@@ -33,6 +34,14 @@ class MensagemLida:
     anexos: list[MessageAttachment]
 
 
+@dataclass(frozen=True)
+class PaginaDeMensagens:
+    itens: list[MensagemLida]
+    proximo: str | None
+    # O turno que ainda não respondeu a última mensagem, se houver.
+    turno_sem_resposta: UUID | None
+
+
 async def listar(
     db: AsyncSession,
     user_id: UUID,
@@ -40,8 +49,7 @@ async def listar(
     *,
     limite: int,
     cursor: str | None,
-) -> tuple[list[MensagemLida], str | None]:
-    """Uma página da conversa e o cursor da próxima."""
+) -> PaginaDeMensagens:
     await carregar(db, user_id, conversation_id)
 
     # Copia o que o worker produziu e aplica o título sugerido (§6.2.2).
@@ -86,7 +94,9 @@ async def listar(
     proximo = (
         pagina[-1].created_at.isoformat() if len(linhas) > limite and pagina else None
     )
-    return lidas, proximo
+    # Só a última página termina na última mensagem da conversa.
+    ultima = pagina[-1] if pagina and proximo is None else None
+    return PaginaDeMensagens(lidas, proximo, await sem_resposta(db, user_id, ultima))
 
 
 async def apagar(

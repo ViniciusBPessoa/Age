@@ -137,7 +137,10 @@ class StagingBuilder:
         duration_min: int,
         rrule: str,
         reason: str,
+        flexibility: str = "flexible",
+        location: str | None = None,
     ) -> str:
+        """Um item só, que ao ser aprovado vira um compromisso por data."""
         item = StagedItem(
             id=uuid4(),
             op="CREATE",
@@ -147,7 +150,38 @@ class StagingBuilder:
                 "start": first_start,
                 "duration_min": duration_min,
                 "rrule": rrule,
-                "flexibility": "flexible",
+                "flexibility": flexibility,
+                "location": location,
+            },
+            sequence=self._next(),
+        )
+        self.items.append(item)
+        return str(item.id)
+
+    def stage_exam(
+        self,
+        *,
+        subject: str,
+        weight: float | None,
+        start: str,
+        end: str,
+        all_day: bool,
+        location: str | None,
+        reason: str,
+    ) -> str:
+        """Uma prova: compromisso fixo que carrega matéria e peso (§5.11)."""
+        item = StagedItem(
+            id=uuid4(),
+            op="CREATE",
+            reason=reason,
+            payload={
+                "title": f"Prova de {subject}",
+                "start": start,
+                "end": end,
+                "all_day": all_day,
+                "location": location,
+                "flexibility": "fixed",
+                "exam": {"assunto": subject, "peso": weight},
             },
             sequence=self._next(),
         )

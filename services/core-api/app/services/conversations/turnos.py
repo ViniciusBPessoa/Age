@@ -6,20 +6,26 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import httpx
+from age_contracts.events import TurnStatus
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.erros import NaoEncontrado
 from app.core.redis import get_redis, turn_cancel_key, turn_stream_key
 from app.core.security import create_service_token
-from app.core.turnos import STREAM_VENCE_EM
+from app.core.turnos import STREAM_VENCE_EM, VAGA_VENCE_EM
+from app.models import Message
 from app.repositories import conversations as repo
 
 log = logging.getLogger("core-api.turnos")
+
+_TERMINADOS = {TurnStatus.DONE, TurnStatus.FAILED, TurnStatus.CANCELLED}
 
 
 def _desconhecido() -> NaoEncontrado:
@@ -71,6 +77,35 @@ async def eventos(
                 }
                 if event.get("type") in {"done", "error"}:
                     return
+
+
+async def sem_resposta(
+    db: AsyncSession, user_id: UUID, ultima: Message | None
+) -> UUID | None:
+    """O turno que a tela deve acompanhar ao abrir a conversa (§7.1).
+
+    Quem sai da conversa fecha o stream, e o turno continua. Sem isto, ao
+    voltar a tela mostrava a pergunta sozinha: nem os passos, nem o texto,
+    nem o erro.
+
+    Só conta quando a última mensagem é da pessoa. Turno que terminou ainda
+    vale enquanto o stream existir: reler entrega o erro que ela não viu.
+    """
+    if ultima is None or ultima.role != "user" or ultima.client_turn_id is None:
+        return None
+    turn_id = ultima.client_turn_id
+    linha = await repo.estado_do_turno(db, user_id, turn_id)
+    if linha is None or linha[0] not in _TERMINADOS:
+        # Sem linha: ainda na fila. Passado o prazo, o worker morreu no meio
+        # e ninguém vai publicar o fim.
+        idade = (datetime.now(UTC) - ultima.created_at).total_seconds()
+        return turn_id if idade < VAGA_VENCE_EM else None
+    try:
+        existe = await get_redis().exists(turn_stream_key(str(turn_id)))
+    except RedisError:
+        # O histórico não depende do Redis.
+        return None
+    return turn_id if existe else None
 
 
 async def estado(db: AsyncSession, user_id: UUID, turn_id: UUID) -> dict[str, Any]:

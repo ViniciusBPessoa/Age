@@ -3,25 +3,24 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ports.calendar import Event, Flexibility
+from app.ports.calendar import Event, Externo, Flexibility
 
 
 async def definir_flexibilidade(
     db: AsyncSession, user_id: UUID, event_id: str, flexibilidade: str
 ) -> Row | None:
-    """Grava a escolha do usuário. `None` se o evento não é dele.
+    """Grava a escolha do usuário. `None` se o evento não é dele, ou é de fora.
 
-    Procura primeiro no calendário nativo. No externo, a flexibilidade
-    vive na sombra (§6.3).
+    O de fora é sempre fixo: o Age não mexe nele (§3.2.5).
     """
-    parametros = {"eid": event_id, "uid": str(user_id), "flex": flexibilidade}
-    local = (
+    return (
         await db.execute(
             text(
                 """
@@ -29,34 +28,43 @@ async def definir_flexibilidade(
                 SET flexibility = :flex,
                     flexibility_source = 'definido pelo usuário',
                     version = version + 1, updated_at = now()
-                WHERE id = :eid AND user_id = :uid AND deleted_at IS NULL
+                WHERE id::text = :eid AND user_id = :uid AND deleted_at IS NULL
                 RETURNING id, local_calendar_id, title, start_at, end_at,
                           all_day, description, location, recurrence,
                           flexibility, created_by_age, version
                 """
             ),
-            parametros,
+            {"eid": event_id, "uid": str(user_id), "flex": flexibilidade},
         )
     ).first()
-    if local is not None:
-        return local
 
-    return (
+
+@dataclass(frozen=True)
+class SerieDoEvento:
+    id: str
+    inicio: datetime
+
+
+async def serie_do_evento(
+    db: AsyncSession, user_id: UUID, event_id: str
+) -> SerieDoEvento | None:
+    """A série de um compromisso, e quando este começa."""
+    row = (
         await db.execute(
             text(
                 """
-                UPDATE core.events_shadow
-                SET flexibility = :flex,
-                    flexibility_source = 'definido pelo usuário'
-                WHERE external_event_id = :eid AND user_id = :uid
-                RETURNING external_event_id, external_calendar_id, title,
-                          start_at, end_at, all_day, NULL, location,
-                          recurrence, flexibility, created_by_age, etag
+                SELECT recurrence_parent_id::text AS serie, start_at
+                FROM core.local_events
+                WHERE id::text = :eid AND user_id = :uid
+                  AND deleted_at IS NULL
                 """
             ),
-            parametros,
+            {"eid": event_id, "uid": str(user_id)},
         )
     ).first()
+    if row is None or row.serie is None:
+        return None
+    return SerieDoEvento(id=row.serie, inicio=row.start_at)
 
 
 async def preferencias_de_agenda(db: AsyncSession, user_id: UUID) -> Row | None:
@@ -79,20 +87,36 @@ async def preferencias_de_agenda(db: AsyncSession, user_id: UUID) -> Row | None:
     ).first()
 
 
+# O que aparece no lugar do título que a pessoa não liberou.
+SEM_TITULO = "Compromisso do Google Agenda"
+
+
 async def eventos_externos(
-    db: AsyncSession, user_id: UUID, start: datetime, end: datetime
+    db: AsyncSession,
+    user_id: UUID,
+    start: datetime,
+    end: datetime,
+    *,
+    para_modelo: bool = False,
 ) -> list[Event]:
+    """Os de fora. `para_modelo` esconde o que a pessoa não liberou (§9.3).
+
+    Esconder vale para o assistente, não para ela: na própria tela, o
+    compromisso tem o nome que tem.
+    """
     rows = await db.execute(
         text(
             """
-            SELECT s.external_event_id, s.external_calendar_id, s.title,
-                   s.start_at, s.end_at, s.all_day, s.location,
-                   s.recurrence, s.flexibility, s.created_by_age, s.etag,
-                   sel.send_titles_to_llm
+            SELECT s.id::text AS id, s.external_calendar_id, s.title,
+                   s.start_at, s.end_at, s.all_day, s.location, s.etag,
+                   s.busy, s.link, sel.name AS agenda, c.provider_key,
+                   s.by_someone_else OR sel.shared AS de_outra_pessoa,
+                   sel.send_titles_to_llm AS liberado
             FROM core.events_shadow s
             JOIN core.calendar_selections sel
               ON sel.connection_id = s.connection_id
              AND sel.external_calendar_id = s.external_calendar_id
+            JOIN core.calendar_connections c ON c.id = s.connection_id
             WHERE s.user_id = :uid
               AND s.deleted_at IS NULL
               AND sel.read_enabled = true
@@ -105,22 +129,27 @@ async def eventos_externos(
 
     out: list[Event] = []
     for r in rows.all():
-        # Calendário marcado como "não enviar títulos" conta como
-        # ocupado sem expor o que é (§9.3).
-        title = r[2] if r[11] else "(ocupado)"
+        escondido = para_modelo and not r.liberado
         out.append(
             Event(
-                id=r[0],
-                calendar_id=r[1],
-                title=title or "(sem título)",
-                start=r[3],
-                end=r[4],
-                all_day=r[5],
-                location=r[6] if r[11] else None,
-                recurrence=r[7],
-                flexibility=Flexibility(r[8]),
-                source="age" if r[9] else None,
-                etag=r[10],
+                id=r.id,
+                calendar_id=r.external_calendar_id,
+                title=SEM_TITULO if escondido else r.title or "(sem título)",
+                start=r.start_at,
+                end=r.end_at,
+                all_day=r.all_day,
+                location=None if escondido else r.location,
+                # O Age não mexe em compromisso de fora, em caso nenhum.
+                flexibility=Flexibility.FIXED,
+                etag=r.etag,
+                externo=Externo(
+                    provedor=r.provider_key,
+                    agenda=r.agenda or "",
+                    ocupa=r.busy,
+                    # Sem o título, não há texto de ninguém para desconfiar.
+                    de_outra_pessoa=r.de_outra_pessoa and not escondido,
+                    link=r.link,
+                ),
             )
         )
     return out
@@ -142,19 +171,19 @@ async def buscar_por_titulo(
             WITH meus AS (
                 SELECT id::text AS id, local_calendar_id::text AS cal, title,
                        start_at, end_at, all_day, flexibility, created_by_age,
-                       color
+                       color, NULL AS agenda, true AS ocupa, NULL AS link
                 FROM core.local_events
                 WHERE user_id = :uid AND deleted_at IS NULL
                 UNION ALL
-                SELECT s.external_event_id, s.external_calendar_id, s.title,
-                       s.start_at, s.end_at, s.all_day, s.flexibility,
-                       s.created_by_age, NULL
+                SELECT s.id::text, s.external_calendar_id, s.title,
+                       s.start_at, s.end_at, s.all_day, 'fixed',
+                       false, NULL, COALESCE(sel.name, ''), s.busy, s.link
                 FROM core.events_shadow s
                 JOIN core.calendar_selections sel
                   ON sel.connection_id = s.connection_id
                  AND sel.external_calendar_id = s.external_calendar_id
                 WHERE s.user_id = :uid AND s.deleted_at IS NULL
-                  AND sel.read_enabled AND sel.send_titles_to_llm
+                  AND sel.read_enabled
             )
             SELECT * FROM meus
             WHERE (
@@ -180,6 +209,9 @@ async def buscar_por_titulo(
             flexibility=Flexibility(r.flexibility),
             source="age" if r.created_by_age else None,
             color=r.color,
+            externo=Externo("google", r.agenda, ocupa=r.ocupa, link=r.link)
+            if r.agenda is not None
+            else None,
         )
         for r in rows.all()
     ]
@@ -198,7 +230,7 @@ async def ocupacao_externa(
              AND sel.external_calendar_id = s.external_calendar_id
             WHERE s.user_id = :uid
               AND s.deleted_at IS NULL
-              AND s.all_day = false
+              AND s.busy
               AND sel.read_enabled = true
               AND s.start_at < :end AND s.end_at > :start
             """

@@ -47,9 +47,14 @@ async def get_events(ctx: ToolContext, args: dict) -> dict:
     if ctx.read_calendar is None:
         return {"error": "agenda não disponível neste turno"}
 
-    events = await ctx.read_calendar(
+    lido = await ctx.read_calendar(
         "list_events", start=args["start"], end=args["end"]
     )
+    events = lido["events"]
+    if lido.get("third_party_text"):
+        # Convite é escrito por qualquer um que saiba o e-mail da pessoa: o
+        # turno passa a valer como o que leu uma página (§9.4).
+        ctx.leu_conteudo_externo = True
     return {
         "count": len(events),
         "events": [
@@ -61,6 +66,8 @@ async def get_events(ctx: ToolContext, args: dict) -> dict:
                 "flexibility": e["flexibility"],
                 # O modelo precisa saber o que NÃO pode mover (§5.6).
                 "movable": e["flexibility"] != "fixed",
+                **({"from_google": True} if e.get("external") else {}),
+                **({"busy": False} if e.get("busy") is False else {}),
             }
             for e in events
         ],
@@ -419,8 +426,10 @@ async def propose_delete(ctx: ToolContext, args: dict) -> dict:
 @register_tool(
     name="propose_recurring_event",
     description=(
-        "Propõe uma série recorrente (academia 3x por semana, por "
-        "exemplo). Use RRULE do padrão iCalendar. NÃO cria nada."
+        "Propõe um compromisso que se repete (reunião toda terça, por "
+        "exemplo). Use RRULE do padrão iCalendar; sem fim, vale por um ano. "
+        "Hábito com acompanhamento é `propose_routine`, e grade de aulas é "
+        "`propose_class_schedule`. NÃO cria nada."
     ),
     parameters={
         "type": "object",

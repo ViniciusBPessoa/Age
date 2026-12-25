@@ -152,12 +152,13 @@ async def read_events(
     start: datetime,
     end: datetime,
     *,
-    include_titles: bool = True,
+    para_modelo: bool = False,
 ) -> list[Event]:
     """Eventos de todas as fontes ativas do usuário.
 
-    `include_titles=False` é o modo privado (§9.3): conta como ocupado
-    sem expor o título.
+    `para_modelo=True` quando o resultado vai para o assistente, ou para um
+    texto que ele pode ler: compromisso externo só leva o título que a
+    pessoa liberou (§9.3).
     """
     _check_window(start, end)
 
@@ -169,15 +170,34 @@ async def read_events(
 
     # Eventos de provedores externos vêm da sombra, não de chamada ao
     # provedor: a sombra é o cache que o worker de sync mantém (§6.3).
-    shadow = await repo.eventos_externos(db, user_id, start, end)
-    all_events = [*events, *shadow]
+    shadow = await repo.eventos_externos(
+        db, user_id, start, end, para_modelo=para_modelo
+    )
+    return sorted([*events, *shadow], key=lambda e: e.start)
 
-    if not include_titles:
-        from dataclasses import replace
 
-        all_events = [replace(e, title="(ocupado)") for e in all_events]
+async def read_events_longo(
+    db: AsyncSession,
+    user_id: UUID,
+    start: datetime,
+    end: datetime,
+    *,
+    para_modelo: bool = False,
+) -> list[Event]:
+    """`read_events` para um semestre, em pedaços de `MAX_WINDOW`.
 
-    return sorted(all_events, key=lambda e: e.start)
+    Só para quem calculou o período. O limite existe contra pedido de fora.
+    """
+    achados: dict[tuple[str, str | None], Event] = {}
+    inicio = start
+    while inicio < end:
+        fim = min(inicio + MAX_WINDOW, end)
+        for e in await read_events(
+            db, user_id, inicio, fim, para_modelo=para_modelo
+        ):
+            achados[(e.calendar_id, e.id)] = e
+        inicio = fim
+    return sorted(achados.values(), key=lambda e: e.start)
 
 
 async def read_busy(

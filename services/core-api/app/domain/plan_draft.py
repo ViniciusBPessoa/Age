@@ -14,7 +14,7 @@ from app.domain.plan_diff import (
     Op,
     Target,
 )
-from app.ports.calendar import BlocoDeEstudo, Event, Flexibility
+from app.ports.calendar import BlocoDeEstudo, Event, Flexibility, Prova
 from app.ports.tasks import Priority, Task
 
 log = logging.getLogger("core-api.plan_store")
@@ -77,6 +77,8 @@ def build_item(
                     start=start,
                     end=end,
                     description=payload.get("description"),
+                    location=payload.get("location"),
+                    all_day=bool(payload.get("all_day", False)),
                     recurrence=payload.get("rrule"),
                     flexibility=Flexibility(payload.get("flexibility", "flexible")),
                     source="age",
@@ -85,6 +87,7 @@ def build_item(
                     # sem perder a aderência dela.
                     routine_id=payload.get("routine_id"),
                     study=BlocoDeEstudo.de_json(payload.get("study")),
+                    exam=Prova.de_json(payload.get("exam")),
                 ),
             )
 

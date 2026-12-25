@@ -23,11 +23,16 @@ from app.domain.plan_diff import (
     validate_plan,
 )
 from app.domain.plan_draft import build_item, relink
-from app.ports.calendar import Event, Flexibility
+from app.ports.calendar import BusyInterval, Event, Flexibility
 from app.ports.tasks import Task
 from app.repositories import plans as repo
 from app.repositories import preferences as preferencias
-from app.services.calendar_access import load_policy, read_busy, read_events
+from app.services import series
+from app.services.calendar_access import (
+    load_policy,
+    read_events,
+    read_events_longo,
+)
 from app.services.registros import montar as montar_registro
 
 log = logging.getLogger("core-api.plan_store")
@@ -215,9 +220,18 @@ async def _promote_one(
         window_start = now - timedelta(days=1)
         window_end = now + timedelta(days=7)
 
-    existing = await read_events(db, user_id, window_start, window_end)
-    by_id = {e.id: e for e in existing if e.id}
-    busy = await read_busy(db, user_id, window_start, window_end)
+    # `para_modelo`: o aviso de choque fica guardado na proposta, e a conversa
+    # o lê de volta ao confirmar.
+    existing = await read_events_longo(
+        db, user_id, window_start, window_end, para_modelo=True
+    )
+    # Compromisso de fora não pode ser movido nem apagado, nem por proposta.
+    by_id = {e.id: e for e in existing if e.id and e.externo is None}
+    # Dos mesmos eventos, e não de `read_busy`: aquela recusa período maior
+    # que 90 dias, e um plano com prova no fim do semestre se perdia.
+    busy = [
+        BusyInterval(start=e.start, end=e.end) for e in existing if e.ocupa
+    ]
 
     # A janela sai dos horários DO PLANO, e um item que só REFERENCIA um
     # evento (MOVE, DELETE) não traz horário nenhum — então não empurra
@@ -288,6 +302,7 @@ async def _promote_one(
     # meio par é pior que nenhum, e `linked_group` trataria um id
     # inexistente como grupo de um só.
     items = relink(items, raw_items, draft_to_item)
+    items, repetem = await series.conferir(db, user_id, items, policy.tz)
 
     # Plano sem NENHUM item não vira cartão.
     #
@@ -321,9 +336,10 @@ async def _promote_one(
     plan = validate_plan(
         plan,
         busy,
-        [e for e in existing if e.flexibility == Flexibility.FIXED],
+        [e for e in existing if e.flexibility == Flexibility.FIXED and e.ocupa],
         now=now,
         max_hours_per_day=policy.max_hours_per_day,
+        series=repetem,
     )
 
     await repo.persist_plan(db, plan)

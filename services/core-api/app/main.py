@@ -13,20 +13,23 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 
 # Importar registra os adaptadores de calendario no registry (secao 3.2).
-from app.adapters.calendar import in_memory, local  # noqa: F401
+from app.adapters.calendar import google, in_memory, local  # noqa: F401
 from app.api import (
     attachments,
     auth,
     calendar,
+    conexoes,
     conversations,
     echo,
     erros,
     health,
+    lembretes,
     llm,
     plans,
     pomodoro,
     preferences,
     privacy,
+    provas,
     routines,
     study,
     tasks,
@@ -112,9 +115,12 @@ v1.include_router(attachments.router)
 v1.include_router(auth.router)
 v1.include_router(llm.router)
 v1.include_router(preferences.router)
+v1.include_router(lembretes.router)
 v1.include_router(calendar.router)
+v1.include_router(conexoes.router)
 v1.include_router(plans.router)
 v1.include_router(study.router)
+v1.include_router(provas.router)
 v1.include_router(tasks.router)
 v1.include_router(routines.router)
 v1.include_router(routines.reports)

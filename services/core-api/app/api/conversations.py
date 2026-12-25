@@ -139,6 +139,8 @@ class MessageOut(BaseModel):
 class MessageList(BaseModel):
     items: list[MessageOut]
     next_cursor: str | None = None
+    # A última mensagem ainda espera resposta: a tela religa neste stream.
+    pending_turn_id: UUID | None = None
 
 
 class SendMessage(BaseModel):
@@ -284,7 +286,7 @@ async def list_messages(
     limit: int = Query(default=100, ge=1, le=200),
     cursor: Cursor | None = None,
 ) -> MessageList:
-    lidas, proximo = await mensagens.listar(
+    pagina = await mensagens.listar(
         db, user.id, conversation_id, limite=limit, cursor=cursor
     )
     return MessageList(
@@ -311,9 +313,10 @@ async def list_messages(
                 fontes=_fontes_de(m.tool_calls),
                 created_at=m.linha.created_at,
             )
-            for m in lidas
+            for m in pagina.itens
         ],
-        next_cursor=proximo,
+        next_cursor=pagina.proximo,
+        pending_turn_id=pagina.turno_sem_resposta,
     )
 
 

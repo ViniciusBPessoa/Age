@@ -21,7 +21,7 @@ from app.domain.plan_diff import (
     Target,
 )
 from app.domain.registro import Registro
-from app.ports.calendar import BlocoDeEstudo, Event, Flexibility
+from app.ports.calendar import BlocoDeEstudo, Event, Flexibility, Prova, Serie
 from app.ports.tasks import Priority, Task, TaskStatus
 
 
@@ -123,12 +123,15 @@ def _event_json(event: Event | None) -> dict | None:
         "description": event.description,
         "location": event.location,
         "recurrence": event.recurrence,
+        "recurring_event_id": event.recurring_event_id,
         "flexibility": event.flexibility.value,
         "etag": event.etag,
         "source": event.source,
         "routine_id": event.routine_id,
         "color": event.color,
         **({"study": event.study.para_json()} if event.study else {}),
+        **({"exam": event.exam.para_json()} if event.exam else {}),
+        **({"serie": event.serie.para_json()} if event.serie else {}),
     }
 
 
@@ -145,12 +148,15 @@ def _event_from_json(raw: dict | None) -> Event | None:
         description=raw.get("description"),
         location=raw.get("location"),
         recurrence=raw.get("recurrence"),
+        recurring_event_id=raw.get("recurring_event_id"),
         flexibility=Flexibility(raw.get("flexibility", "fixed")),
         etag=raw.get("etag"),
         source=raw.get("source"),
         routine_id=raw.get("routine_id"),
         color=raw.get("color"),
         study=BlocoDeEstudo.de_json(raw.get("study")),
+        exam=Prova.de_json(raw.get("exam")),
+        serie=Serie.de_json(raw.get("serie")),
     )
 
 
@@ -528,6 +534,8 @@ async def remarcar_item(
             WHERE id = :iid AND user_id = :uid
               AND status = 'pending' AND target = 'event'
               AND after IS NOT NULL
+              -- O dia de uma aula que se repete vem da regra dela.
+              AND CAST(after AS jsonb)->>'recurrence' IS NULL
             RETURNING id
             """
         ),

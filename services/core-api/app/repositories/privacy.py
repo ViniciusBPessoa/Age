@@ -49,9 +49,7 @@ async def eventos_criados_fora(db: AsyncSession, user_id: UUID) -> int:
         await db.execute(
             text(
                 """
-                SELECT count(*) FROM core.events_shadow
-                WHERE user_id = :uid AND created_by_age
-                  AND deleted_at IS NULL
+                SELECT count(*) FROM core.calendar_mirrors WHERE user_id = :uid
                 """
             ),
             {"uid": str(user_id)},
@@ -233,6 +231,11 @@ async def encerrar_conta(db: AsyncSession, user_id: UUID) -> None:
         text("DELETE FROM core.pomodoro_tokens WHERE user_id = :uid"),
         {"uid": str(user_id)},
     )
+    for tabela in ("reminder_settings", "push_devices"):
+        await db.execute(
+            text(f"DELETE FROM core.{tabela} WHERE user_id = :uid"),
+            {"uid": str(user_id)},
+        )
     # Revoga as sessões na hora: a conta está encerrada do ponto de
     # vista do usuário, mesmo que o expurgo só venha em 30 dias.
     await db.execute(

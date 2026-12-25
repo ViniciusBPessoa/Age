@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
@@ -656,8 +657,13 @@ def validate_plan(
     *,
     now: datetime | None = None,
     max_hours_per_day: timedelta | None = None,
+    series: Mapping[UUID, Conflict | None] | None = None,
 ) -> Plan:
     """Detecta conflitos e anexa a cada item.
+
+    `series`: os itens que se repetem, com o choque deles já calculado
+    sobre todas as datas (`domain/series.py`). Aqui só se olharia a
+    primeira, e o limite diário de estudo não se aplica a uma grade.
 
     Conflito não bloqueia por padrão: vira alerta destacado, e o usuário
     decide. Bloquear seria o sistema decidindo em nome dele — exceto
@@ -675,10 +681,11 @@ def validate_plan(
     ]
 
     # Carga por dia considerando o que o plano adiciona.
+    series = series or {}
     added_per_day: dict[object, timedelta] = {}
     for item in plan.items:
         occupied = item.occupies
-        if occupied is None:
+        if occupied is None or item.id in series:
             continue
         day = occupied.start.date()
         added_per_day[day] = added_per_day.get(day, timedelta()) + (
@@ -690,7 +697,11 @@ def validate_plan(
         conflicts: list[Conflict] = []
         occupied = item.occupies
 
-        if occupied is not None:
+        if item.id in series:
+            choque = series[item.id]
+            if choque is not None:
+                conflicts.append(choque)
+        elif occupied is not None:
             if occupied.start < reference - PAST_GRACE:
                 conflicts.append(
                     Conflict(

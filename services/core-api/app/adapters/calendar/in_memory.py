@@ -10,10 +10,12 @@ contra o qual os pobres são comparados.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.adapters.calendar.registry import register_calendar
+from app.domain.series import abrir_serie
 from app.ports.calendar import (
     BusyInterval,
     CalendarCapabilities,
@@ -98,6 +100,8 @@ class InMemoryCalendar(CalendarProvider):
         ]
 
     async def create_event(self, event: Event) -> Event:
+        if event.recurrence and event.recurring_event_id is None:
+            return await self._criar_serie(event)
         event_id = event.id or f"mem_{uuid4().hex[:12]}"
         self._revision += 1
         stored = Event(
@@ -119,6 +123,38 @@ class InMemoryCalendar(CalendarProvider):
         self._events[event_id] = stored
         self._event_revision[event_id] = self._revision
         return stored
+
+    async def _criar_serie(self, event: Event) -> Event:
+        serie = f"mem_{uuid4().hex[:12]}"
+        criados = [
+            await self.create_event(
+                replace(
+                    event,
+                    id=serie if n == 0 else None,
+                    start=vez.start,
+                    end=vez.end,
+                    recurring_event_id=serie,
+                )
+            )
+            for n, vez in enumerate(
+                abrir_serie(event.recurrence or "", event.start, event.end)
+            )
+        ]
+        return criados[0]
+
+    async def delete_series(
+        self, series_id: str, a_partir_de: datetime | None = None
+    ) -> int:
+        alvos = [
+            e.id
+            for e in self._events.values()
+            if (e.recurring_event_id == series_id or e.id == series_id)
+            and (a_partir_de is None or e.start >= a_partir_de)
+        ]
+        # Id desconhecido segue para o `delete_event`, que decide.
+        for alvo in alvos or [series_id]:
+            await self.delete_event("", alvo or "")
+        return len(alvos)
 
     async def update_event(
         self, event: Event, expected_etag: str | None = None

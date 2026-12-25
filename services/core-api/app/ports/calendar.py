@@ -59,6 +59,9 @@ class CalendarRef:
     is_primary: bool = False
     writable: bool = True
     color: str | None = None
+    # Da própria pessoa, e não compartilhada com ela: numa agenda dos
+    # outros, o texto é dos outros.
+    propria: bool = True
 
 
 class Flexibility(StrEnum):
@@ -126,6 +129,74 @@ class BlocoDeEstudo:
 
 
 @dataclass(frozen=True)
+class Externo:
+    """O que só um compromisso de outro provedor tem (§3.2.5).
+
+    O Age lê e mostra; não move, não edita e não apaga.
+    """
+
+    provedor: str
+    # O nome da agenda, para a tela dizer de onde veio.
+    agenda: str
+    # Marcado como "disponível", aniversário e local de trabalho não ocupam.
+    ocupa: bool = True
+    # Convite, ou agenda compartilhada: o texto não é da pessoa (§9.4).
+    de_outra_pessoa: bool = False
+    link: str | None = None
+
+
+@dataclass(frozen=True)
+class Serie:
+    """O resumo de uma repetição, para o cartão da proposta (§5.5.1)."""
+
+    vezes: int
+    ate: datetime
+    dias: tuple[int, ...]  # 0 = segunda
+
+    @classmethod
+    def de_json(cls, bruto: dict[str, Any] | None) -> Serie | None:
+        if not bruto:
+            return None
+        return cls(
+            vezes=bruto["vezes"],
+            ate=datetime.fromisoformat(bruto["ate"]),
+            dias=tuple(bruto["dias"]),
+        )
+
+    def para_json(self) -> dict[str, Any]:
+        return {
+            "vezes": self.vezes,
+            "ate": self.ate.isoformat(),
+            "dias": list(self.dias),
+        }
+
+
+@dataclass(frozen=True)
+class Prova:
+    """O que faz de um compromisso uma prova (§5.11).
+
+    Sem data: a prova é quando o compromisso é.
+    """
+
+    assunto: str
+    # Quanto vale na nota. A escala é da pessoa: só serve para comparar.
+    peso: float | None = None
+
+    @classmethod
+    def de_json(cls, bruto: dict[str, Any] | None) -> Prova | None:
+        return cls(**bruto) if bruto else None
+
+    def para_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.assunto.strip()) <= 200:
+            raise ValueError("prova sem matéria, ou com nome longo demais")
+        if self.peso is not None and not 0 < self.peso <= 100:
+            raise ValueError("o peso da prova vai de 0 a 100")
+
+
+@dataclass(frozen=True)
 class Event:
     """Um compromisso com hora marcada.
 
@@ -163,6 +234,11 @@ class Event:
     color: str | None = None
     # Só em proposta: aprovado, o vínculo mora em `study_sessions`.
     study: BlocoDeEstudo | None = None
+    # Também só em proposta: a prova aprovada mora em `core.exams`, e a
+    # série vira um compromisso por data.
+    exam: Prova | None = None
+    serie: Serie | None = None
+    externo: Externo | None = None
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None or self.end.tzinfo is None:
@@ -179,6 +255,15 @@ class Event:
     @property
     def duration(self) -> timedelta:
         return self.end - self.start
+
+    @property
+    def ocupa(self) -> bool:
+        """Se o horário deixa de estar livre.
+
+        Dia inteiro do Age é lembrete ("aniversário da Ana") e não ocupa. O
+        de fora diz ele mesmo: férias marcadas como "ocupado" ocupam.
+        """
+        return self.externo.ocupa if self.externo else not self.all_day
 
     @property
     def has_attendees(self) -> bool:
@@ -264,6 +349,8 @@ class CalendarCapabilities:
 class CalendarError(Exception):
     code = "calendar_error"
     retryable = False
+    # O status da resposta, quando houve uma.
+    http: int | None = None
 
     def __init__(self, message: str, *, provider: str | None = None) -> None:
         super().__init__(message)
@@ -359,6 +446,17 @@ class CalendarProvider(ABC):
         self, calendar_id: str, event_id: str, expected_etag: str | None = None
     ) -> None:
         """Remove. Idempotente: apagar o que não existe não é erro."""
+
+    async def delete_series(
+        self, series_id: str, a_partir_de: datetime | None = None
+    ) -> int:
+        """Remove a série, ou só o que vem a partir de um momento.
+
+        `series_id` é o id do primeiro compromisso, o que `create_event`
+        devolveu. Serve também para um compromisso sozinho.
+        """
+        await self.delete_event("", series_id)
+        return 1
 
     @abstractmethod
     async def sync(

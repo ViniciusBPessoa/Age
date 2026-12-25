@@ -19,13 +19,16 @@ front consulta a própria API.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.calendar.registry import register_calendar
+from app.domain.series import abrir_serie
 from app.ports.calendar import (
     BusyInterval,
     CalendarCapabilities,
@@ -49,6 +52,12 @@ _CAPS = CalendarCapabilities(
     sync=SyncCapability.INCREMENTAL,
     max_window_days=None,
 )
+
+
+# A ordem é a de `_to_event`, que lê por posição.
+_COLUNAS = """id, local_calendar_id, title, start_at, end_at, all_day,
+    description, location, recurrence, flexibility, created_by_age, version,
+    routine_id, color, recurrence_parent_id"""
 
 
 @register_calendar
@@ -161,11 +170,8 @@ class LocalCalendar(CalendarProvider):
 
         rows = await self._db.execute(
             text(
-                """
-                SELECT id, local_calendar_id, title, start_at, end_at,
-                       all_day, description, location, recurrence,
-                       flexibility, created_by_age, version, routine_id,
-                       color
+                f"""
+                SELECT {_COLUNAS}
                 FROM core.local_events
                 WHERE user_id = :uid
                   AND local_calendar_id = ANY(:cals)
@@ -236,22 +242,49 @@ class LocalCalendar(CalendarProvider):
         ).first()
         if dono is None:
             raise ValueError("Esse calendário não existe na sua conta.")
+        # Com `recurring_event_id`, é uma aula da série sendo recriada.
+        if event.recurrence and event.recurring_event_id is None:
+            return await self._criar_serie(event)
+        return await self._inserir(event)
 
+    async def _criar_serie(self, event: Event) -> Event:
+        """Um compromisso por data. Devolve o primeiro, que dá nome à série."""
+        fuso = await self._db.scalar(
+            text("SELECT timezone FROM core.users WHERE id = :uid"),
+            {"uid": str(self._user_id)},
+        )
+        tz = ZoneInfo(fuso or "America/Sao_Paulo")
+        vezes = abrir_serie(
+            event.recurrence or "",
+            event.start.astimezone(tz),
+            event.end.astimezone(tz),
+        )
+        serie = str(uuid4())
+        primeiro, *outros = [
+            replace(event, start=v.start, end=v.end, recurring_event_id=serie)
+            for v in vezes
+        ]
+        criado = await self._inserir(replace(primeiro, id=serie))
+        for outro in outros:
+            await self._inserir(outro)
+        return criado
+
+    async def _inserir(self, event: Event) -> Event:
         row = (
             await self._db.execute(
                 text(
-                    """
+                    f"""
                     INSERT INTO core.local_events
-                      (user_id, local_calendar_id, title, start_at, end_at,
-                       all_day, description, location, recurrence,
-                       flexibility, created_by_age, routine_id, color)
-                    VALUES (:uid, :cal, :title, :start, :end, :all_day,
+                      (id, user_id, local_calendar_id, title, start_at,
+                       end_at, all_day, description, location, recurrence,
+                       flexibility, created_by_age, routine_id, color,
+                       recurrence_parent_id)
+                    VALUES (COALESCE(CAST(:id AS uuid), ext.gen_random_uuid()),
+                            :uid, :cal, :title, :start, :end, :all_day,
                             :descr, :loc, :rrule, :flex, :by_age,
-                            CAST(:routine AS uuid), :color)
-                    RETURNING id, local_calendar_id, title, start_at, end_at,
-                              all_day, description, location, recurrence,
-                              flexibility, created_by_age, version,
-                              routine_id, color
+                            CAST(:routine AS uuid), :color,
+                            CAST(:serie AS uuid))
+                    RETURNING {_COLUNAS}
                     """
                 ),
                 {
@@ -268,6 +301,12 @@ class LocalCalendar(CalendarProvider):
                     "by_age": event.source == "age",
                     "routine": event.routine_id,
                     "color": event.color,
+                    # Só a série escolhe o próprio id. Um `id` vindo de fora
+                    # (evento recriado) é ignorado, como sempre foi.
+                    "id": event.id
+                    if event.id == event.recurring_event_id
+                    else None,
+                    "serie": event.recurring_event_id,
                 },
             )
         ).first()
@@ -293,7 +332,7 @@ class LocalCalendar(CalendarProvider):
         row = (
             await self._db.execute(
                 text(
-                    """
+                    f"""
                     UPDATE core.local_events
                     SET title = :title, start_at = :start, end_at = :end,
                         all_day = :all_day, description = :descr,
@@ -303,10 +342,7 @@ class LocalCalendar(CalendarProvider):
                     WHERE id = :eid AND user_id = :uid AND deleted_at IS NULL
                       AND (CAST(:expected AS integer) IS NULL
                        OR version = CAST(:expected AS integer))
-                    RETURNING id, local_calendar_id, title, start_at, end_at,
-                              all_day, description, location, recurrence,
-                              flexibility, created_by_age, version,
-                              routine_id, color
+                    RETURNING {_COLUNAS}
                     """
                 ),
                 {
@@ -378,6 +414,26 @@ class LocalCalendar(CalendarProvider):
         )
         # Sem erro se não existia: delete é idempotente por contrato.
 
+    async def delete_series(
+        self, series_id: str, a_partir_de: datetime | None = None
+    ) -> int:
+        apagados = await self._db.execute(
+            text(
+                """
+                UPDATE core.local_events
+                SET deleted_at = now(), version = version + 1
+                WHERE user_id = :uid AND deleted_at IS NULL
+                  AND (id = CAST(:serie AS uuid)
+                       OR recurrence_parent_id = CAST(:serie AS uuid))
+                  AND (CAST(:desde AS timestamptz) IS NULL
+                       OR start_at >= CAST(:desde AS timestamptz))
+                RETURNING id
+                """
+            ),
+            {"uid": str(self._user_id), "serie": series_id, "desde": a_partir_de},
+        )
+        return len(apagados.all())
+
     async def restore_from_snapshot(self, snapshot: dict) -> None:
         """Volta um evento ao estado anterior. Usado pelo undo (§5.8)."""
         from datetime import datetime as _dt
@@ -418,6 +474,30 @@ class LocalCalendar(CalendarProvider):
             {"eid": event_id, "uid": str(self._user_id)},
         )
 
+    async def restore_deleted(self, event_id: str) -> bool:
+        """Desfaz a remoção feita na agenda, do tamanho que ela foi.
+
+        O que saiu junto tem o mesmo `deleted_at`: é a hora da transação.
+        Volta o próprio compromisso, e com ele a prova e a sessão ligadas.
+        """
+        voltou = await self._db.execute(
+            text(
+                """
+                UPDATE core.local_events e
+                SET deleted_at = NULL, version = e.version + 1,
+                    updated_at = now()
+                FROM core.local_events alvo
+                WHERE alvo.id::text = :eid AND alvo.user_id = :uid
+                  AND e.user_id = :uid AND e.deleted_at = alvo.deleted_at
+                  AND (e.id = alvo.id
+                       OR e.recurrence_parent_id = alvo.recurrence_parent_id)
+                RETURNING e.id
+                """
+            ),
+            {"eid": event_id, "uid": str(self._user_id)},
+        )
+        return bool(voltou.all())
+
     # -----------------------------------------------------------
     async def sync(self, calendar_id: str, cursor: SyncCursor | None) -> SyncResult:
         """Delta por timestamp de atualização.
@@ -436,11 +516,8 @@ class LocalCalendar(CalendarProvider):
 
         rows = await self._db.execute(
             text(
-                """
-                SELECT id, local_calendar_id, title, start_at, end_at,
-                       all_day, description, location, recurrence,
-                       flexibility, created_by_age, version, routine_id,
-                       color
+                f"""
+                SELECT {_COLUNAS}
                 FROM core.local_events
                 WHERE user_id = :uid AND local_calendar_id = :cal
                   AND deleted_at IS NULL
@@ -493,11 +570,8 @@ class LocalCalendar(CalendarProvider):
             flexibility=Flexibility(row[9]),
             source="age" if row[10] else None,
             etag=str(row[11]),
-            # Índice 12 e não um nome: a lista de colunas é a mesma nos
-            # quatro pontos de leitura, e o teste de contrato cobre o
-            # roundtrip. Trocar por nome exigiria `mappings()` em todos
-            # eles, o que é mudança maior do que o M5 precisa.
-            routine_id=str(row[12]) if len(row) > 12 and row[12] else None,
+            routine_id=str(row[12]) if row[12] else None,
             # Cor de categoria escolhida pela pessoa (migration 0015).
-            color=row[13] if len(row) > 13 else None,
+            color=row[13],
+            recurring_event_id=str(row[14]) if row[14] else None,
         )

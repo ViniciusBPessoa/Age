@@ -77,6 +77,7 @@ COLUNAS = (
     # Até 5 MB por linha.
     Coluna("core.message_attachments", "data_enc", _conversa, lote=5),
     Coluna("core.message_attachments", "extracted_text_enc", _conversa, lote=20),
+    Coluna("core.push_devices", "subscription_enc", _conversa),
     Coluna("ai.turn_outputs", "content_enc", _conversa),
     Coluna("ai.turn_outputs", "tool_calls_enc", _conversa),
 )

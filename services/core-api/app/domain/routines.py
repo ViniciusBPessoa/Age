@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 
 from dateutil.rrule import rrulestr
@@ -152,10 +152,30 @@ def _regra(texto: str, inicio: datetime):
         if "," in partes.get(nome, ""):
             raise ValueError(f"{nome} aceita um valor só")
 
+    if "UNTIL" in partes:
+        partes["UNTIL"] = _ate_em_utc(partes["UNTIL"], inicio)
+        corpo = ";".join(f"{n}={v}" for n, v in partes.items())
+
     regra = rrulestr(corpo, dtstart=inicio)
     if not horaria:
         _exige_ocorrencia(partes, inicio)
     return regra
+
+
+def _ate_em_utc(valor: str, inicio: datetime) -> str:
+    """"Até 20/06" é até o fim do dia 20, no fuso da pessoa.
+
+    A especificação pede o fim em UTC quando o começo tem fuso, e o
+    `dateutil` recusa o resto. A data sozinha é o jeito como todo mundo
+    escreve, então vale o que ela quer dizer.
+    """
+    if valor.endswith("Z"):
+        return valor
+    if "T" in valor:
+        fim = datetime.strptime(valor, "%Y%m%dT%H%M%S")
+    else:
+        fim = datetime.combine(datetime.strptime(valor, "%Y%m%d"), time(23, 59, 59))
+    return f"{fim.replace(tzinfo=inicio.tzinfo).astimezone(UTC):%Y%m%dT%H%M%SZ}"
 
 
 def validar_recorrencia(texto: str, inicio: datetime) -> None:

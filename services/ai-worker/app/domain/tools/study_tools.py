@@ -146,6 +146,18 @@ async def propose_study_plan(ctx: ToolContext, args: dict) -> dict:
     if result.get("slack_days") is not None:
         response["slack_days"] = result["slack_days"]
 
+    if result.get("deadline_from_exam"):
+        response["deadline"] = result["deadline"]
+        response["deadline_note"] = (
+            "O prazo veio da prova cadastrada. Diga a data ao usuário."
+        )
+    if len(result.get("exams_by_priority") or []) > 1:
+        response["exams_by_priority"] = result["exams_by_priority"]
+        response["exams_note"] = (
+            "Há mais de uma prova no caminho. Se a primeira da lista for outra "
+            "matéria, conte isso em uma frase e ofereça planejá-la também."
+        )
+
     if result.get("adjusted_topics"):
         response["adjusted_topics"] = result["adjusted_topics"]
         response["calibration_note"] = (

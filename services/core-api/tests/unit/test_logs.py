@@ -120,3 +120,11 @@ def test_descreve_diz_onde_e_nao_o_que() -> None:
 def test_apelido_junta_sem_revelar() -> None:
     assert apelido("ana@x.com") == apelido("ana@x.com") != apelido("bia@x.com")
     assert "ana" not in apelido("ana@x.com")
+
+
+def test_o_email_no_caminho_da_agenda_do_google_nao_vai_para_o_log() -> None:
+    linha = limpar(
+        "HTTP Request: GET https://www.googleapis.com/calendar/v3/calendars/"
+        "ana%2Bfaculdade%40gmail.com/events?syncToken=x"
+    )
+    assert "gmail" not in linha and "ana" not in linha
