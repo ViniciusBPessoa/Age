@@ -24,7 +24,7 @@ import {
 } from "@/components/calendar-timeline/calendar-timeline";
 import { api } from "@/lib/api-client";
 import { guardarUltimaVista, lerUltimaVista } from "@/lib/ultimo-lugar";
-import type { AgeEvent, Plan } from "@/lib/types";
+import type { AgeEvent, EventList, Plan } from "@/lib/types";
 
 /** Dias que a visão de lista mostra a partir do dia escolhido. */
 const DIAS_DA_LISTA = 30;
@@ -78,7 +78,7 @@ export function useAgenda() {
   const events = useQuery({
     queryKey: ["events", janela.start, janela.end],
     queryFn: () =>
-      api.get<{ events: AgeEvent[] }>("/calendar/events", {
+      api.get<EventList>("/calendar/events", {
         start: janela.start,
         end: janela.end,
       }),
@@ -98,6 +98,7 @@ export function useAgenda() {
           start?: string;
           end?: string;
           title?: string;
+          serie?: unknown;
         } | null;
         if (!after?.start || !after.end) continue;
         out.push({
@@ -105,6 +106,7 @@ export function useAgenda() {
           title: after.title ?? "(proposto)",
           start: after.start,
           end: after.end,
+          repete: Boolean(after.serie),
         });
       }
     }

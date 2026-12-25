@@ -9,6 +9,7 @@
 
 import { ChatScreen } from "@/components/chat/chat-screen";
 import { Unauthenticated, apiGet, apiGetOptional } from "@/lib/api-server";
+import { lerRoteiro } from "@/lib/roteiro";
 import type {
   CalendarRef,
   Credential,
@@ -26,7 +27,7 @@ export default async function ChatPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { roteiro } = await searchParams;
+  const roteiro = lerRoteiro((await searchParams).roteiro);
   let me: Me;
   try {
     me = await apiGet<Me>("/auth/me");
@@ -54,7 +55,7 @@ export default async function ChatPage({
       keySource={keySource ?? null}
       calendars={calendars ?? []}
       accountTarget={preferences?.default_target ?? "ask"}
-      pedido={roteiro === "semana" ? { roteiro } : undefined}
+      pedido={roteiro ? { roteiro } : undefined}
     />
   );
 }

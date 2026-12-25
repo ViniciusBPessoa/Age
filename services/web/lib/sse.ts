@@ -178,6 +178,9 @@ const TOOL_LABELS: Record<string, string> = {
   propose_delete: "preparando a remoção",
   // Estudo (§5.9.3)
   propose_study_plan: "montando o plano de estudo",
+  propose_class_schedule: "montando a grade de aulas",
+  propose_exam: "preparando a prova",
+  get_exams: "vendo suas provas",
   get_study_progress: "vendo seu progresso",
   mark_study_session: "registrando a sessão",
   // Tarefas (§5.9.5)

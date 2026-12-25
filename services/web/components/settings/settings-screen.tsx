@@ -45,6 +45,8 @@ import type {
 } from "@/lib/types";
 import { Section, Bloco } from "@/components/settings/secao";
 import { InstalarSection } from "@/components/settings/instalar";
+import { GoogleSection } from "@/components/settings/google";
+import { LembretesSection } from "@/components/settings/lembretes";
 import { ProfileSection, SessionsSection } from "@/components/settings/conta";
 import {
   AppearanceSection,
@@ -62,7 +64,9 @@ export function SettingsScreen({ me }: { me: Me }) {
         <AppearanceSection />
         <CredentialsSection />
         <ConnectionsSection timezone={me.timezone} />
+        <GoogleSection timezone={me.timezone} />
         <SchedulingSection />
+        <LembretesSection />
         <SessionsSection />
         <InstalarSection />
         <PrivacyLink />

@@ -12,9 +12,9 @@ import {
   Input,
   cx,
 } from "@/components/ui";
-import { campoDataHora, duration, range, timeOf } from "@/lib/format";
+import { campoDataHora, dayOf, duration, range, timeOf } from "@/lib/format";
 import type { PlanItem, PlanOp } from "@/lib/types";
-import { Payload, payload } from "@/components/plan-review/dias";
+import { Payload, payload, seRepete } from "@/components/plan-review/dias";
 
 /**
  * O rótulo de cada operação, em português.
@@ -129,6 +129,12 @@ export function ItemDoPlano({
                 {" → "}
                 {range(after.start, after.end ?? after.start, timezone)}
               </>
+            ) : subject?.start && subject.serie ? (
+              <>
+                {horas(subject)}, {seRepete(subject.serie, timezone)}
+              </>
+            ) : subject?.start && subject.all_day ? (
+              <>{dayOf(subject.start, timezone)}, sem hora marcada</>
             ) : subject?.start && subject.end ? (
               comDia ? (
                 <>
@@ -149,6 +155,14 @@ export function ItemDoPlano({
             ) : null}
             {subject?.estimated_min ? (
               <span className="text-muted">, {duration(subject.estimated_min)}</span>
+            ) : null}
+            {subject?.exam?.peso ? (
+              <span className="text-muted">
+                , peso {subject.exam.peso.toLocaleString("pt-BR")}
+              </span>
+            ) : null}
+            {subject?.location ? (
+              <span className="text-muted">, {subject.location}</span>
             ) : null}
           </span>
 
@@ -191,7 +205,12 @@ export function ItemDoPlano({
        * alterna a caixa de marcação, e abrir o ajuste desmarcaria o
        * item que a pessoa está querendo manter.
        */}
-      {onReschedule && !isTask && subject?.start && subject.end ? (
+      {onReschedule &&
+      !isTask &&
+      subject?.start &&
+      subject.end &&
+      !subject.serie &&
+      !subject.all_day ? (
         <AjusteDeHorario
           item={item}
           inicio={subject.start}

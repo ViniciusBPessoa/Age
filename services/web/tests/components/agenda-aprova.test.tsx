@@ -80,7 +80,7 @@ function montar(planos: Plan[]) {
         { status: 200, headers: { "content-type": "application/json" } },
       );
     }
-    const corpo = url.includes("/plans") ? planos : { events: [] };
+    const corpo = url.includes("/plans") ? planos : { events: [], connections: [] };
     return new Response(JSON.stringify(corpo), {
       status: 200,
       headers: { "content-type": "application/json" },

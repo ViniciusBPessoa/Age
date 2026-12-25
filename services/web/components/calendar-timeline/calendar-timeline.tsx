@@ -62,6 +62,7 @@ import { format, getDay, parse, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { daGrade, paraGrade } from "@/lib/fuso-da-grade";
+import { ocupa } from "@/lib/ocupa";
 import { convite, vaos, type Trecho } from "@/lib/parede";
 
 import { IconAge, IconAlert, IconLock, IconPlus } from "@/components/ui/icons";
@@ -88,6 +89,8 @@ export interface Proposal {
   title: string;
   start: string;
   end: string;
+  /** Vale por várias datas: arrastar uma não diz o que fazer com as outras. */
+  repete?: boolean;
 }
 
 interface Payload {
@@ -97,6 +100,10 @@ interface Payload {
   routineId: string | null;
   id: string;
   color: EventColor | null;
+  /** Fecha a janela onde está. */
+  ocupa: boolean;
+  /** Não se arrasta: veio do Google, ou é proposta que se repete. */
+  presa: boolean;
 }
 
 type Entry = RBCEvent & { payload: Payload };
@@ -187,7 +194,7 @@ const ColunaDoDia = forwardRef<
     zero.setHours(0, 0, 0, 0);
     const ocupados: Trecho[] = [];
     for (const e of entries) {
-      if (e.payload.kind !== "event" || e.allDay || !e.start || !e.end) continue;
+      if (!e.payload.ocupa || !e.start || !e.end) continue;
       const a = (e.start.getTime() - zero.getTime()) / 3_600_000;
       const b = (e.end.getTime() - zero.getTime()) / 3_600_000;
       if (b > 0 && a < 24) ocupados.push({ a, b });
@@ -339,6 +346,8 @@ export function CalendarTimeline({
         routineId: null,
         id: event.id,
         color: event.color ?? null,
+        ocupa: ocupa(event),
+        presa: Boolean(event.external),
       },
     }));
 
@@ -353,6 +362,8 @@ export function CalendarTimeline({
         routineId: null,
         id: proposal.id,
         color: null,
+        ocupa: false,
+        presa: Boolean(proposal.repete),
       },
     }));
 
@@ -505,10 +516,15 @@ export function CalendarTimeline({
              * uma pergunta que a grade não sabe fazer.
              */
             draggableAccessor={(entry: Entry) =>
-              Boolean(onEventDrop) && entry.payload?.routineId === null
+              Boolean(onEventDrop) &&
+              entry.payload?.routineId === null &&
+              !entry.payload.presa
             }
             resizableAccessor={(entry: Entry) =>
-              Boolean(onEventDrop) && entry.payload?.routineId === null && !entry.allDay
+              Boolean(onEventDrop) &&
+              entry.payload?.routineId === null &&
+              !entry.payload.presa &&
+              !entry.allDay
             }
             onEventDrop={soltar("mover")}
             onEventResize={soltar("duracao")}

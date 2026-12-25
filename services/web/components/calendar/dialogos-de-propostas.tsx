@@ -114,19 +114,22 @@ export function DialogosDePropostas({
                     </p>
                     <p className="tnum text-sm text-muted">
                       {range(proposta.start, proposta.end, timezone)}
+                      {proposta.repete ? ", e se repete" : null}
                     </p>
                   </div>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    disabled={ocupado}
-                    onClick={() => {
-                      setRemarcando(proposta);
-                      setNovoInicio(campoDataHora(proposta.start));
-                    }}
-                  >
-                    Remarcar
-                  </Button>
+                  {proposta.repete ? null : (
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      disabled={ocupado}
+                      onClick={() => {
+                        setRemarcando(proposta);
+                        setNovoInicio(campoDataHora(proposta.start));
+                      }}
+                    >
+                      Remarcar
+                    </Button>
+                  )}
                   <Button
                     variant="quiet"
                     size="sm"

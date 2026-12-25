@@ -12,6 +12,7 @@
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { TZDate } from "@date-fns/tz";
+import { useState } from "react";
 
 import { SeletorDeCor, SeletorDeFlex } from "@/components/calendar/seletores";
 import {
@@ -19,11 +20,19 @@ import {
   Estado,
   IconClock,
   IconEdit,
+  IconLink,
   IconPin,
+  IconRoutine,
   IconAge,
   IconTrash,
 } from "@/components/ui";
-import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
+import type { AgeEvent, AlcanceDaSerie, EventColor, Flexibility } from "@/lib/types";
+
+const ALCANCES: [AlcanceDaSerie, string][] = [
+  ["este", "Só este dia"],
+  ["seguintes", "Deste em diante"],
+  ["todos", "Todas as datas"],
+];
 
 export function DetalhesDoEvento({
   evento,
@@ -40,10 +49,11 @@ export function DetalhesDoEvento({
   ocupado: boolean;
   onEditar: () => void;
   onDuplicar: () => void;
-  onApagar: () => void;
+  onApagar: (alcance: AlcanceDaSerie) => void;
   onCor: (cor: EventColor | null) => void;
   onFlex: (f: Flexibility) => void;
 }) {
+  const [escolhendo, setEscolhendo] = useState(false);
   const zi = new TZDate(new Date(evento.start), timezone);
   const zf = new TZDate(new Date(evento.end), timezone);
   const quando = evento.all_day
@@ -65,10 +75,26 @@ export function DetalhesDoEvento({
             <IconClock className="h-3.5 w-3.5 shrink-0 text-muted" />
             <span className="first-letter:uppercase">{quando}</span>
           </p>
+          {evento.series_id ? (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+              <IconRoutine className="h-3.5 w-3.5 shrink-0" />
+              se repete; editar muda só este dia
+            </p>
+          ) : null}
           {evento.location ? (
             <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
               <IconPin className="h-3.5 w-3.5 shrink-0" />
               {evento.location}
+            </p>
+          ) : null}
+          {evento.external ? (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+              <IconLink className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                do Google Agenda
+                {evento.external.calendar ? `, em ${evento.external.calendar}` : ""}
+                {evento.external.busy ? "" : "; não ocupa o horário"}
+              </span>
             </p>
           ) : null}
           {evento.created_by_age ? (
@@ -86,30 +112,75 @@ export function DetalhesDoEvento({
         </p>
       ) : null}
 
-      <div className="space-y-1.5">
-        <p className="text-sm font-semibold">O Age pode mover?</p>
-        <SeletorDeFlex valor={evento.flexibility} onChange={onFlex} />
-      </div>
+      {evento.external ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3 text-sm">
+          <p className="min-w-0 flex-1 text-muted">Só se muda no Google.</p>
+          {evento.external.link ? (
+            <a
+              href={evento.external.link}
+              target="_blank"
+              rel="noreferrer"
+              className="elo inline-flex min-h-10 items-center"
+            >
+              Abrir no Google
+            </a>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold">O Age pode mover?</p>
+            <SeletorDeFlex valor={evento.flexibility} onChange={onFlex} />
+          </div>
 
-      <div className="space-y-1.5">
-        <p className="text-sm font-semibold">Cor</p>
-        <SeletorDeCor valor={evento.color ?? null} onChange={onCor} />
-      </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold">Cor</p>
+            <SeletorDeCor valor={evento.color ?? null} onChange={onCor} />
+          </div>
 
-      <div className="flex items-center gap-2 border-t border-line pt-3">
-        <Button variant="danger" size="sm" onClick={onApagar} disabled={ocupado}>
-          <IconTrash className="h-3.5 w-3.5" />
-          Apagar
-        </Button>
-        <span className="flex-1" />
-        <Button variant="ghost" size="sm" onClick={onDuplicar} disabled={ocupado}>
-          Duplicar
-        </Button>
-        <Button variant="secondary" size="sm" onClick={onEditar} disabled={ocupado}>
-          <IconEdit className="h-3.5 w-3.5" />
-          Editar
-        </Button>
-      </div>
+          {escolhendo ? (
+            <div role="group" aria-label="Apagar até onde?" className="space-y-1.5">
+              <p className="text-sm font-semibold">Apagar até onde?</p>
+              <div className="flex flex-wrap gap-2">
+                {ALCANCES.map(([alcance, rotulo]) => (
+                  <Button
+                    key={alcance}
+                    variant="secondary"
+                    size="sm"
+                    disabled={ocupado}
+                    onClick={() => onApagar(alcance)}
+                  >
+                    {rotulo}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2 border-t border-line pt-3">
+            <Button
+              variant="danger"
+              size="sm"
+              aria-expanded={evento.series_id ? escolhendo : undefined}
+              onClick={() =>
+                evento.series_id ? setEscolhendo((v) => !v) : onApagar("este")
+              }
+              disabled={ocupado}
+            >
+              <IconTrash className="h-3.5 w-3.5" />
+              Apagar
+            </Button>
+            <span className="flex-1" />
+            <Button variant="ghost" size="sm" onClick={onDuplicar} disabled={ocupado}>
+              Duplicar
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onEditar} disabled={ocupado}>
+              <IconEdit className="h-3.5 w-3.5" />
+              Editar
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

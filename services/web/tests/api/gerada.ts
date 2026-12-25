@@ -363,6 +363,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar/connect/google/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Google
+         * @description A volta do Google, trazida pela página de retorno.
+         *
+         *     É um POST da própria tela, e não a rota que o Google chama: assim o
+         *     pedido passa pela mesma defesa contra CSRF de todos os outros.
+         */
+        post: operations["complete_google_api_v1_calendar_connect_google_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/connect/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Google
+         * @description O endereço de consentimento. Quem navega até ele é o navegador.
+         */
+        post: operations["start_google_api_v1_calendar_connect_google_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connections */
+        get: operations["list_connections_api_v1_calendar_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect
+         * @description Revoga o acesso e apaga daqui o que foi lido.
+         */
+        delete: operations["disconnect_api_v1_calendar_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/connections/{connection_id}/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Mirror
+         * @description Liga, desliga ou retoma a agenda "Age" dentro do Google.
+         */
+        put: operations["set_mirror_api_v1_calendar_connections__connection_id__mirror_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/connections/{connection_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Now */
+        post: operations["sync_now_api_v1_calendar_connections__connection_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar/events": {
         parameters: {
             query?: never;
@@ -417,7 +534,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Event */
+        /**
+         * Delete Event
+         * @description Num compromisso que se repete, `scope` diz até onde apagar.
+         */
         delete: operations["delete_event_api_v1_calendar_events__event_id__delete"];
         options?: never;
         head?: never;
@@ -451,6 +571,26 @@ export interface paths {
         patch: operations["set_flexibility_api_v1_calendar_events__event_id__flexibility_patch"];
         trace?: never;
     };
+    "/api/v1/calendar/events/{event_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Event
+         * @description Desfaz a última remoção deste compromisso.
+         */
+        post: operations["restore_event_api_v1_calendar_events__event_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar/external-changes": {
         parameters: {
             query?: never;
@@ -476,6 +616,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/external/{google_calendar_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update External Calendar
+         * @description Escolhe o que ler, e se o assistente vê os títulos.
+         */
+        patch: operations["update_external_calendar_api_v1_calendar_external__google_calendar_id__patch"];
         trace?: never;
     };
     "/api/v1/calendar/free-slots": {
@@ -1159,6 +1319,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reminders */
+        get: operations["get_reminders_api_v1_reminders_get"];
+        /** Set Reminders */
+        put: operations["set_reminders_api_v1_reminders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Device */
+        post: operations["add_device_api_v1_reminders_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Device */
+        delete: operations["remove_device_api_v1_reminders_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Test */
+        post: operations["send_test_api_v1_reminders_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/period": {
         parameters: {
             query?: never;
@@ -1340,6 +1569,45 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Exams
+         * @description As que vêm, da que mais pede estudo para a que menos pede.
+         */
+        get: operations["list_exams_api_v1_study_exams_get"];
+        put?: never;
+        /** Create Exam */
+        post: operations["create_exam_api_v1_study_exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/exams/{exam_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Exam */
+        delete: operations["delete_exam_api_v1_study_exams__exam_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Exam */
+        patch: operations["update_exam_api_v1_study_exams__exam_id__patch"];
         trace?: never;
     };
     "/api/v1/study/plan/preview": {
@@ -2053,6 +2321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/study/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Internal Exams */
+        get: operations["internal_exams_internal_study_exams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/study/mark": {
         parameters: {
             query?: never;
@@ -2310,6 +2595,13 @@ export interface components {
              */
             file: string;
         };
+        /** CalendarIn */
+        CalendarIn: {
+            /** Read */
+            read?: boolean | null;
+            /** Titles */
+            titles?: boolean | null;
+        };
         /** CalendarOut */
         CalendarOut: {
             /** Color */
@@ -2324,6 +2616,13 @@ export interface components {
             timezone: string;
             /** Writable */
             writable: boolean;
+        };
+        /** CompleteIn */
+        CompleteIn: {
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
         };
         /** ConcluidoOut */
         ConcluidoOut: {
@@ -2349,6 +2648,32 @@ export interface components {
             created_at?: string | null;
             /** Last Used At */
             last_used_at?: string | null;
+        };
+        /** ConnectionList */
+        ConnectionList: {
+            /** Available */
+            available: boolean;
+            /** Connections */
+            connections: components["schemas"]["ConnectionOut"][];
+        };
+        /** ConnectionOut */
+        ConnectionOut: {
+            /** Account */
+            account: string | null;
+            /** Calendars */
+            calendars: components["schemas"]["ExternalCalendar"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Synced At */
+            last_synced_at: string | null;
+            mirror: components["schemas"]["MirrorOut"];
+            /** Provider */
+            provider: string;
+            /** Status */
+            status: string;
         };
         /** ConversationList */
         ConversationList: {
@@ -2595,6 +2920,17 @@ export interface components {
             /** Will Preserve */
             will_preserve: string[];
         };
+        /** DeviceIn */
+        DeviceIn: {
+            /** Auth */
+            auth: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Label */
+            label?: string | null;
+            /** P256Dh */
+            p256dh: string;
+        };
         /** EchoAccepted */
         EchoAccepted: {
             /** Stream Url */
@@ -2616,6 +2952,11 @@ export interface components {
             count: number;
             /** Events */
             events: components["schemas"]["EventOut"][];
+            /**
+             * External Ready
+             * @default true
+             */
+            external_ready: boolean;
         };
         /** EventOut */
         EventOut: {
@@ -2636,6 +2977,7 @@ export interface components {
             end: string;
             /** Etag */
             etag?: string | null;
+            external?: components["schemas"]["ExternalOut"] | null;
             /** Flexibility */
             flexibility: string;
             /** Id */
@@ -2644,6 +2986,8 @@ export interface components {
             location?: string | null;
             /** Recurrence */
             recurrence?: string | null;
+            /** Series Id */
+            series_id?: string | null;
             /**
              * Start
              * Format: date-time
@@ -2651,6 +2995,83 @@ export interface components {
             start: string;
             /** Title */
             title: string;
+        };
+        /** ExamIn */
+        ExamIn: {
+            /**
+             * All Day
+             * @default false
+             */
+            all_day: boolean;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Subject */
+            subject: string;
+            /** Weight */
+            weight?: number | null;
+        };
+        /** ExamOut */
+        ExamOut: {
+            /** All Day */
+            all_day: boolean;
+            /** Days Left */
+            days_left: number;
+            /** Done Min */
+            done_min: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Estimated Min */
+            estimated_min: number;
+            /** Event Id */
+            event_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Location */
+            location: string | null;
+            /** Reason */
+            reason: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Subject */
+            subject: string;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: number | null;
+        };
+        /** ExamPatch */
+        ExamPatch: {
+            /** All Day */
+            all_day?: boolean | null;
+            /** End */
+            end?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Weight */
+            weight?: number | null;
         };
         /** ExportCounts */
         ExportCounts: {
@@ -2670,6 +3091,24 @@ export interface components {
             study_subjects: number;
             /** Tasks */
             tasks: number;
+        };
+        /** ExternalCalendar */
+        ExternalCalendar: {
+            /** Color */
+            color: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Read */
+            read: boolean;
+            /** Shared */
+            shared: boolean;
+            /** Titles */
+            titles: boolean;
         };
         /** ExternalChangeIn */
         ExternalChangeIn: {
@@ -2732,6 +3171,20 @@ export interface components {
             conflict_count: number;
             /** Summary Text */
             summary_text: string;
+        };
+        /**
+         * ExternalOut
+         * @description De onde veio. Com isto preenchido, o compromisso não se edita aqui.
+         */
+        ExternalOut: {
+            /** Busy */
+            busy: boolean;
+            /** Calendar */
+            calendar: string;
+            /** Link */
+            link?: string | null;
+            /** Provider */
+            provider: string;
         };
         /** FocoIn */
         FocoIn: {
@@ -3000,6 +3453,8 @@ export interface components {
             items: components["schemas"]["MessageOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
+            /** Pending Turn Id */
+            pending_turn_id?: string | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -3031,6 +3486,25 @@ export interface components {
             provider_key: string | null;
             /** Role */
             role: string;
+        };
+        /** MirrorIn */
+        MirrorIn: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Remove Calendar
+             * @default false
+             */
+            remove_calendar: boolean;
+        };
+        /** MirrorOut */
+        MirrorOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Needs Consent */
+            needs_consent: boolean;
+            /** Paused */
+            paused: string | null;
         };
         /** OccurrenceOut */
         OccurrenceOut: {
@@ -3314,6 +3788,37 @@ export interface components {
              */
             timezone: string;
         };
+        /** ReminderDevice */
+        ReminderDevice: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Endpoint Hash */
+            endpoint_hash: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+        };
+        /** ReminderIn */
+        ReminderIn: {
+            /** Minutes */
+            minutes: (5 | 10 | 15 | 30 | 60 | 120 | 1440) | null;
+        };
+        /** ReminderSettings */
+        ReminderSettings: {
+            /** Devices */
+            devices: components["schemas"]["ReminderDevice"][];
+            /** Minutes */
+            minutes: number | null;
+            /** Public Key */
+            public_key: string;
+        };
         /** ReorderIn */
         ReorderIn: {
             /** List Id */
@@ -3527,6 +4032,19 @@ export interface components {
              */
             start: string;
         };
+        /** StartIn */
+        StartIn: {
+            /**
+             * Mirror
+             * @default false
+             */
+            mirror: boolean;
+        };
+        /** StartOut */
+        StartOut: {
+            /** Url */
+            url: string;
+        };
         /** SubjectOut */
         SubjectOut: {
             /** Deadline */
@@ -3645,6 +4163,11 @@ export interface components {
             priority?: ("low" | "normal" | "high" | "urgent") | null;
             /** Title */
             title?: string | null;
+        };
+        /** TestOut */
+        TestOut: {
+            /** Delivered */
+            delivered: number;
         };
         /**
          * TipoDeItem
@@ -4394,6 +4917,189 @@ export interface operations {
             };
         };
     };
+    complete_google_api_v1_calendar_connect_google_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_google_api_v1_calendar_connect_google_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connections_api_v1_calendar_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_calendar_connections__connection_id__delete: {
+        parameters: {
+            query?: {
+                remove_calendar?: boolean;
+            };
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_mirror_api_v1_calendar_connections__connection_id__mirror_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_now_api_v1_calendar_connections__connection_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_events_api_v1_calendar_events_get: {
         parameters: {
             query: {
@@ -4493,7 +5199,9 @@ export interface operations {
     };
     delete_event_api_v1_calendar_events__event_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "este" | "seguintes" | "todos";
+            };
             header?: never;
             path: {
                 event_id: string;
@@ -4590,6 +5298,35 @@ export interface operations {
             };
         };
     };
+    restore_event_api_v1_calendar_events__event_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     external_changes_api_v1_calendar_external_changes_get: {
         parameters: {
             query?: {
@@ -4608,6 +5345,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExternalChangesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_external_calendar_api_v1_calendar_external__google_calendar_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                google_calendar_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
                 };
             };
             /** @description Validation Error */
@@ -5838,6 +6610,141 @@ export interface operations {
             };
         };
     };
+    get_reminders_api_v1_reminders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettings"];
+                };
+            };
+        };
+    };
+    set_reminders_api_v1_reminders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_device_api_v1_reminders_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_device_api_v1_reminders_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_test_api_v1_reminders_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
+                };
+            };
+        };
+    };
     report_period_api_v1_reports_period_get: {
         parameters: {
             query?: {
@@ -6160,6 +7067,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OccurrenceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_exams_api_v1_study_exams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"][];
+                };
+            };
+        };
+    };
+    create_exam_api_v1_study_exams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_exam_api_v1_study_exams__exam_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_exam_api_v1_study_exams__exam_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOut"];
                 };
             };
             /** @description Validation Error */
@@ -7402,6 +8426,39 @@ export interface operations {
                 "application/json": components["schemas"]["MarkOccurrenceIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    internal_exams_internal_study_exams_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

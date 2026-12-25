@@ -34,8 +34,10 @@ import {
   Spinner,
   cx,
 } from "@/components/ui";
+import { Provas } from "@/components/study/provas";
 import { api } from "@/lib/api-client";
 import { dateOf, daysUntil, duration, percent, range } from "@/lib/format";
+import { usePedido } from "@/lib/pedido";
 import type { PendingSession, Subject, SubjectProgress } from "@/lib/types";
 
 /**
@@ -72,7 +74,16 @@ function resumoDosAssuntos(
   return partes.join(", ");
 }
 
-export function StudyScreen({ timezone }: { timezone: string }) {
+export function StudyScreen({
+  timezone,
+  pedido,
+}: {
+  timezone: string;
+  /** O que a busca pediu para abrir (`lib/pedido.ts`). */
+  pedido?: { prova: "nova" };
+}) {
+  const [novaProva, setNovaProva] = useState(false);
+  usePedido(pedido, () => setNovaProva(true));
   const queryClient = useQueryClient();
   const [marking, setMarking] = useState<PendingSession | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -170,6 +181,13 @@ export function StudyScreen({ timezone }: { timezone: string }) {
             </ul>
           </section>
         ) : null}
+
+        <Provas
+          timezone={timezone}
+          criando={novaProva}
+          onCriar={() => setNovaProva(true)}
+          onFechar={() => setNovaProva(false)}
+        />
 
         <section>
           <h2 className="text-xl">Assuntos</h2>

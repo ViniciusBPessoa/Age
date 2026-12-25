@@ -276,6 +276,34 @@
     "title": "Body_upload_attachment_api_v1_attachments_post",
     "type": "object"
    },
+   "CalendarIn": {
+    "properties": {
+     "read": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read"
+     },
+     "titles": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Titles"
+     }
+    },
+    "title": "CalendarIn",
+    "type": "object"
+   },
    "CalendarOut": {
     "properties": {
      "color": {
@@ -318,6 +346,28 @@
      "writable"
     ],
     "title": "CalendarOut",
+    "type": "object"
+   },
+   "CompleteIn": {
+    "properties": {
+     "code": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     },
+     "state": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "code"
+    ],
+    "title": "CompleteIn",
     "type": "object"
    },
    "ConcluidoOut": {
@@ -396,6 +446,88 @@
      "connected"
     ],
     "title": "ConexaoOut",
+    "type": "object"
+   },
+   "ConnectionList": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "connections": {
+      "items": {
+       "$ref": "#/components/schemas/ConnectionOut"
+      },
+      "title": "Connections",
+      "type": "array"
+     }
+    },
+    "required": [
+     "available",
+     "connections"
+    ],
+    "title": "ConnectionList",
+    "type": "object"
+   },
+   "ConnectionOut": {
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     },
+     "calendars": {
+      "items": {
+       "$ref": "#/components/schemas/ExternalCalendar"
+      },
+      "title": "Calendars",
+      "type": "array"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "last_synced_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Synced At"
+     },
+     "mirror": {
+      "$ref": "#/components/schemas/MirrorOut"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "provider",
+     "account",
+     "status",
+     "last_synced_at",
+     "calendars",
+     "mirror"
+    ],
+    "title": "ConnectionOut",
     "type": "object"
    },
    "ConversationList": {
@@ -1077,6 +1209,47 @@
     "title": "DeletionPreviewOut",
     "type": "object"
    },
+   "DeviceIn": {
+    "properties": {
+     "auth": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Auth",
+      "type": "string"
+     },
+     "endpoint": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "p256dh": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "P256Dh",
+      "type": "string"
+     }
+    },
+    "required": [
+     "endpoint",
+     "p256dh",
+     "auth"
+    ],
+    "title": "DeviceIn",
+    "type": "object"
+   },
    "EchoAccepted": {
     "properties": {
      "stream_url": {
@@ -1123,6 +1296,11 @@
       },
       "title": "Events",
       "type": "array"
+     },
+     "external_ready": {
+      "default": true,
+      "title": "External Ready",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1184,6 +1362,16 @@
       ],
       "title": "Etag"
      },
+     "external": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExternalOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "flexibility": {
       "title": "Flexibility",
       "type": "string"
@@ -1214,6 +1402,17 @@
       ],
       "title": "Recurrence"
      },
+     "series_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series Id"
+     },
      "start": {
       "format": "date-time",
       "title": "Start",
@@ -1235,6 +1434,232 @@
      "created_by_age"
     ],
     "title": "EventOut",
+    "type": "object"
+   },
+   "ExamIn": {
+    "properties": {
+     "all_day": {
+      "default": false,
+      "title": "All Day",
+      "type": "boolean"
+     },
+     "end": {
+      "format": "date-time",
+      "title": "End",
+      "type": "string"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "start": {
+      "format": "date-time",
+      "title": "Start",
+      "type": "string"
+     },
+     "subject": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Subject",
+      "type": "string"
+     },
+     "weight": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 100.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight"
+     }
+    },
+    "required": [
+     "subject",
+     "start",
+     "end"
+    ],
+    "title": "ExamIn",
+    "type": "object"
+   },
+   "ExamOut": {
+    "properties": {
+     "all_day": {
+      "title": "All Day",
+      "type": "boolean"
+     },
+     "days_left": {
+      "title": "Days Left",
+      "type": "integer"
+     },
+     "done_min": {
+      "title": "Done Min",
+      "type": "integer"
+     },
+     "end": {
+      "format": "date-time",
+      "title": "End",
+      "type": "string"
+     },
+     "estimated_min": {
+      "title": "Estimated Min",
+      "type": "integer"
+     },
+     "event_id": {
+      "title": "Event Id",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "start": {
+      "format": "date-time",
+      "title": "Start",
+      "type": "string"
+     },
+     "subject": {
+      "title": "Subject",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "weight": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight"
+     }
+    },
+    "required": [
+     "id",
+     "event_id",
+     "subject",
+     "title",
+     "start",
+     "end",
+     "all_day",
+     "weight",
+     "location",
+     "days_left",
+     "estimated_min",
+     "done_min",
+     "reason"
+    ],
+    "title": "ExamOut",
+    "type": "object"
+   },
+   "ExamPatch": {
+    "properties": {
+     "all_day": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "All Day"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "subject": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subject"
+     },
+     "weight": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 100.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight"
+     }
+    },
+    "title": "ExamPatch",
     "type": "object"
    },
    "ExportCounts": {
@@ -1283,6 +1708,52 @@
      "focus_sessions"
     ],
     "title": "ExportCounts",
+    "type": "object"
+   },
+   "ExternalCalendar": {
+    "properties": {
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "read": {
+      "title": "Read",
+      "type": "boolean"
+     },
+     "shared": {
+      "title": "Shared",
+      "type": "boolean"
+     },
+     "titles": {
+      "title": "Titles",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "color",
+     "read",
+     "titles",
+     "shared"
+    ],
+    "title": "ExternalCalendar",
     "type": "object"
    },
    "ExternalChangeIn": {
@@ -1469,6 +1940,41 @@
      "summary_text"
     ],
     "title": "ExternalChangesOut",
+    "type": "object"
+   },
+   "ExternalOut": {
+    "description": "De onde veio. Com isto preenchido, o compromisso não se edita aqui.",
+    "properties": {
+     "busy": {
+      "title": "Busy",
+      "type": "boolean"
+     },
+     "calendar": {
+      "title": "Calendar",
+      "type": "string"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Link"
+     },
+     "provider": {
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "required": [
+     "provider",
+     "calendar",
+     "busy"
+    ],
+    "title": "ExternalOut",
     "type": "object"
    },
    "FocoIn": {
@@ -2222,6 +2728,18 @@
        }
       ],
       "title": "Next Cursor"
+     },
+     "pending_turn_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pending Turn Id"
      }
     },
     "required": [
@@ -2336,6 +2854,54 @@
      "created_at"
     ],
     "title": "MessageOut",
+    "type": "object"
+   },
+   "MirrorIn": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "remove_calendar": {
+      "default": false,
+      "title": "Remove Calendar",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "MirrorIn",
+    "type": "object"
+   },
+   "MirrorOut": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "needs_consent": {
+      "title": "Needs Consent",
+      "type": "boolean"
+     },
+     "paused": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused"
+     }
+    },
+    "required": [
+     "enabled",
+     "needs_consent",
+     "paused"
+    ],
+    "title": "MirrorOut",
     "type": "object"
    },
    "OccurrenceOut": {
@@ -3160,6 +3726,105 @@
     "title": "RegisterRequest",
     "type": "object"
    },
+   "ReminderDevice": {
+    "properties": {
+     "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+     },
+     "endpoint_hash": {
+      "title": "Endpoint Hash",
+      "type": "string"
+     },
+     "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "created_at",
+     "endpoint_hash"
+    ],
+    "title": "ReminderDevice",
+    "type": "object"
+   },
+   "ReminderIn": {
+    "properties": {
+     "minutes": {
+      "anyOf": [
+       {
+        "enum": [
+         5,
+         10,
+         15,
+         30,
+         60,
+         120,
+         1440
+        ],
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minutes"
+     }
+    },
+    "required": [
+     "minutes"
+    ],
+    "title": "ReminderIn",
+    "type": "object"
+   },
+   "ReminderSettings": {
+    "properties": {
+     "devices": {
+      "items": {
+       "$ref": "#/components/schemas/ReminderDevice"
+      },
+      "title": "Devices",
+      "type": "array"
+     },
+     "minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minutes"
+     },
+     "public_key": {
+      "title": "Public Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "minutes",
+     "public_key",
+     "devices"
+    ],
+    "title": "ReminderSettings",
+    "type": "object"
+   },
    "ReorderIn": {
     "properties": {
      "list_id": {
@@ -3725,6 +4390,30 @@
     "title": "SlotOut",
     "type": "object"
    },
+   "StartIn": {
+    "properties": {
+     "mirror": {
+      "default": false,
+      "title": "Mirror",
+      "type": "boolean"
+     }
+    },
+    "title": "StartIn",
+    "type": "object"
+   },
+   "StartOut": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "StartOut",
+    "type": "object"
+   },
    "SubjectOut": {
     "properties": {
      "deadline": {
@@ -4229,6 +4918,19 @@
      }
     },
     "title": "TaskPatchIn",
+    "type": "object"
+   },
+   "TestOut": {
+    "properties": {
+     "delivered": {
+      "title": "Delivered",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "delivered"
+    ],
+    "title": "TestOut",
     "type": "object"
    },
    "TipoDeItem": {
@@ -5593,6 +6295,253 @@
     ]
    }
   },
+  "/api/v1/calendar/connect/google/complete": {
+   "post": {
+    "description": "A volta do Google, trazida pela página de retorno.\n\nÉ um POST da própria tela, e não a rota que o Google chama: assim o\npedido passa pela mesma defesa contra CSRF de todos os outros.",
+    "operationId": "complete_google_api_v1_calendar_connect_google_complete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompleteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Complete Google",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/connect/google/start": {
+   "post": {
+    "description": "O endereço de consentimento. Quem navega até ele é o navegador.",
+    "operationId": "start_google_api_v1_calendar_connect_google_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StartIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StartOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start Google",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/connections": {
+   "get": {
+    "operationId": "list_connections_api_v1_calendar_connections_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Connections",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/connections/{connection_id}": {
+   "delete": {
+    "description": "Revoga o acesso e apaga daqui o que foi lido.",
+    "operationId": "disconnect_api_v1_calendar_connections__connection_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "connection_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "remove_calendar",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Remove Calendar",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disconnect",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/connections/{connection_id}/mirror": {
+   "put": {
+    "description": "Liga, desliga ou retoma a agenda \"Age\" dentro do Google.",
+    "operationId": "set_mirror_api_v1_calendar_connections__connection_id__mirror_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "connection_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MirrorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Mirror",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/connections/{connection_id}/sync": {
+   "post": {
+    "operationId": "sync_now_api_v1_calendar_connections__connection_id__sync_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "connection_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sync Now",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
   "/api/v1/calendar/events": {
    "get": {
     "operationId": "list_events_api_v1_calendar_events_get",
@@ -5745,6 +6694,7 @@
   },
   "/api/v1/calendar/events/{event_id}": {
    "delete": {
+    "description": "Num compromisso que se repete, `scope` diz até onde apagar.",
     "operationId": "delete_event_api_v1_calendar_events__event_id__delete",
     "parameters": [
      {
@@ -5754,6 +6704,21 @@
       "schema": {
        "maxLength": 255,
        "title": "Event Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scope",
+      "required": false,
+      "schema": {
+       "default": "este",
+       "enum": [
+        "este",
+        "seguintes",
+        "todos"
+       ],
+       "title": "Scope",
        "type": "string"
       }
      }
@@ -5885,6 +6850,43 @@
     ]
    }
   },
+  "/api/v1/calendar/events/{event_id}/restore": {
+   "post": {
+    "description": "Desfaz a última remoção deste compromisso.",
+    "operationId": "restore_event_api_v1_calendar_events__event_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event_id",
+      "required": true,
+      "schema": {
+       "maxLength": 255,
+       "title": "Event Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore Event",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
   "/api/v1/calendar/external-changes": {
    "get": {
     "description": "Mudanças feitas fora do Age, ainda não reconhecidas (§5.10).\n\nIsto **não** é notificação: o assistente não inicia conversa\n(§1.2). O front chama ao abrir o chat, e a primeira resposta começa\nreconhecendo — reativo, não proativo.\n\n`acknowledge=true` marca como vistas. Sem isso, a mesma reunião\nseria anunciada em toda mensagem.",
@@ -5924,6 +6926,60 @@
      }
     },
     "summary": "External Changes",
+    "tags": [
+     "calendar"
+    ]
+   }
+  },
+  "/api/v1/calendar/external/{google_calendar_id}": {
+   "patch": {
+    "description": "Escolhe o que ler, e se o assistente vê os títulos.",
+    "operationId": "update_external_calendar_api_v1_calendar_external__google_calendar_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "google_calendar_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Google Calendar Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CalendarIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionList"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update External Calendar",
     "tags": [
      "calendar"
     ]
@@ -7682,6 +8738,164 @@
     ]
    }
   },
+  "/api/v1/reminders": {
+   "get": {
+    "operationId": "get_reminders_api_v1_reminders_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Reminders",
+    "tags": [
+     "reminders"
+    ]
+   },
+   "put": {
+    "operationId": "set_reminders_api_v1_reminders_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReminderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Reminders",
+    "tags": [
+     "reminders"
+    ]
+   }
+  },
+  "/api/v1/reminders/devices": {
+   "post": {
+    "operationId": "add_device_api_v1_reminders_devices_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Device",
+    "tags": [
+     "reminders"
+    ]
+   }
+  },
+  "/api/v1/reminders/devices/{device_id}": {
+   "delete": {
+    "operationId": "remove_device_api_v1_reminders_devices__device_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "device_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Device Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Device",
+    "tags": [
+     "reminders"
+    ]
+   }
+  },
+  "/api/v1/reminders/test": {
+   "post": {
+    "operationId": "send_test_api_v1_reminders_test_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TestOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Send Test",
+    "tags": [
+     "reminders"
+    ]
+   }
+  },
   "/api/v1/reports/period": {
    "get": {
     "description": "Planejado vs. realizado (§5.9.9).\n\nSem o período, usa os últimos 7 dias — \"como foi minha semana?\" é a\npergunta que origina esta rota.",
@@ -8278,6 +9492,158 @@
     "summary": "Occurrences",
     "tags": [
      "routines"
+    ]
+   }
+  },
+  "/api/v1/study/exams": {
+   "get": {
+    "description": "As que vêm, da que mais pede estudo para a que menos pede.",
+    "operationId": "list_exams_api_v1_study_exams_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExamOut"
+         },
+         "title": "Response List Exams Api V1 Study Exams Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Exams",
+    "tags": [
+     "study"
+    ]
+   },
+   "post": {
+    "operationId": "create_exam_api_v1_study_exams_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExamIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExamOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Exam",
+    "tags": [
+     "study"
+    ]
+   }
+  },
+  "/api/v1/study/exams/{exam_id}": {
+   "delete": {
+    "operationId": "delete_exam_api_v1_study_exams__exam_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Exam Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Exam",
+    "tags": [
+     "study"
+    ]
+   },
+   "patch": {
+    "operationId": "update_exam_api_v1_study_exams__exam_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Exam Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExamPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExamOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Exam",
+    "tags": [
+     "study"
     ]
    }
   },
@@ -10210,6 +11576,51 @@
      }
     },
     "summary": "Internal Mark",
+    "tags": [
+     "internal"
+    ]
+   }
+  },
+  "/internal/study/exams": {
+   "get": {
+    "operationId": "internal_exams_internal_study_exams_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Authorization",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Internal Exams Internal Study Exams Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Internal Exams",
     "tags": [
      "internal"
     ]

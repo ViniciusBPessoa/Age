@@ -12,6 +12,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
 import { IconLock, cx } from "@/components/ui";
+import { ocupa } from "@/lib/ocupa";
 import { comFaixas, diaDe, horasVisiveis, trechoNoDia, vaos } from "@/lib/parede";
 import type { AgeEvent, Flexibility } from "@/lib/types";
 
@@ -70,7 +71,7 @@ export function Parede({
 
   const colunas = dias.map((dia) => {
     const ocupados = eventos.flatMap((ev) => {
-      const t = ev.all_day ? null : trechoNoDia(ev.start, ev.end, dia, timezone);
+      const t = ocupa(ev) ? trechoNoDia(ev.start, ev.end, dia, timezone) : null;
       return t ? [{ ...t, ev, sessao: null }] : [];
     });
     const propostas = sessoes.flatMap((sessao) => {

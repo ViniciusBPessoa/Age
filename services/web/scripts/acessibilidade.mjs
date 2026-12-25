@@ -54,6 +54,7 @@ const TELAS = [
   ["tarefas", "/tasks"],
   ["nova tarefa", "/tasks?nova=1"],
   ["estudo", "/study"],
+  ["nova prova", "/study?prova=nova"],
   ["rotinas", "/routines"],
   ["relatório", "/report"],
   ["configurações", "/settings"],
@@ -64,6 +65,7 @@ const PUBLICAS = [
   ["criar conta", "/register"],
   ["esqueci a senha", "/esqueci-senha"],
   ["não existe", "/nao-existe"],
+  ["volta do Google", "/oauth/callback/google?error=access_denied"],
   ["sem internet", "/offline.html"],
 ];
 
@@ -134,6 +136,12 @@ function povoar(p) {
       subject: "Cálculo II",
       topics: [{ name: "Integrais", estimated_min: 60 }],
       deadline: hora(20, 12),
+    });
+    await pedir("POST", "/study/exams", {
+      subject: "Cálculo II",
+      start: hora(20, 14),
+      end: hora(20, 16),
+      weight: 4,
     });
     await pedir("POST", "/routines", {
       title: "Leitura",

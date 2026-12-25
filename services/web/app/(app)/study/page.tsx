@@ -6,7 +6,12 @@ import type { Me } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudyPage() {
+export default async function StudyPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { prova } = await searchParams;
   let me: Me;
   try {
     me = await apiGet<Me>("/auth/me");
@@ -15,5 +20,10 @@ export default async function StudyPage() {
     throw err;
   }
 
-  return <StudyScreen timezone={me.timezone} />;
+  return (
+    <StudyScreen
+      timezone={me.timezone}
+      pedido={prova === "nova" ? { prova } : undefined}
+    />
+  );
 }

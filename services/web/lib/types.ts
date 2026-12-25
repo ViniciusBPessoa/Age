@@ -179,7 +179,26 @@ export interface AgeEvent {
   etag: string | null;
   /** Cor de categoria (migration 0015). `null` usa a cor do tipo. */
   color: EventColor | null;
+  /** A série a que pertence, quando se repete (§5.5.1). */
+  series_id: string | null;
+  /** De onde veio. Preenchido, o compromisso só se muda no app de origem. */
+  external: {
+    provider: string;
+    calendar: string;
+    busy: boolean;
+    link: string | null;
+  } | null;
 }
+
+export interface EventList {
+  events: AgeEvent[];
+  count: number;
+  /** `false`: parte do período ainda não foi lida do Google. */
+  external_ready: boolean;
+}
+
+/** Até onde apagar um compromisso que se repete. */
+export type AlcanceDaSerie = "este" | "seguintes" | "todos";
 
 /** As onze cores de evento. Espelho de `EVENT_COLORS` no core-api. */
 export type EventColor =
@@ -389,6 +408,14 @@ export interface Message {
   created_at: string;
 }
 
+/** Uma página de `GET /conversations/{id}/messages`. */
+export interface MessagePage {
+  items: Message[];
+  next_cursor: string | null;
+  /** O turno que ainda não respondeu a última mensagem. */
+  pending_turn_id: string | null;
+}
+
 // ---------------------------------------------------------------
 // Uso e custo (§12)
 // ---------------------------------------------------------------
@@ -445,6 +472,67 @@ export interface Subject {
   total_estimated_min: number | null;
   sessions_planned: number;
   sessions_done: number;
+}
+
+/** Google Agenda (§3.2.5). */
+export interface GoogleCalendar {
+  id: string;
+  name: string;
+  color: string | null;
+  read: boolean;
+  /** O assistente vê os títulos; desligado, só o horário ocupado. */
+  titles: boolean;
+  shared: boolean;
+}
+
+export interface GoogleConnection {
+  id: string;
+  provider: string;
+  account: string | null;
+  status: "active" | "expired" | "error";
+  last_synced_at: string | null;
+  calendars: GoogleCalendar[];
+  mirror: {
+    enabled: boolean;
+    needs_consent: boolean;
+    paused: "calendar_gone" | "many_deleted" | null;
+  };
+}
+
+export interface GoogleConnections {
+  available: boolean;
+  connections: GoogleConnection[];
+}
+
+/** Lembrete antes do compromisso (§5.12). `minutes: null` é desligado. */
+export interface ReminderDevice {
+  id: string;
+  label: string | null;
+  created_at: string;
+  endpoint_hash: string;
+}
+
+export interface Reminders {
+  minutes: number | null;
+  public_key: string;
+  devices: ReminderDevice[];
+}
+
+/** Prova (§5.11). A lista já vem na ordem em que pedem estudo. */
+export interface Exam {
+  id: string;
+  event_id: string;
+  subject: string;
+  title: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  weight: number | null;
+  location: string | null;
+  days_left: number;
+  estimated_min: number;
+  done_min: number;
+  reason: string;
 }
 
 export interface SubjectProgress {

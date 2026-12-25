@@ -3,6 +3,8 @@
 import {
   IconCalendar,
   IconChat,
+  IconClock,
+  IconLink,
   IconMonitor,
   IconMoon,
   IconPlus,
@@ -55,6 +57,20 @@ export const ACOES: Acao[] = [
     destino: "/chat?roteiro=semana",
   },
   {
+    id: "importar-grade",
+    rotulo: "Importar a grade da faculdade",
+    termos: "aulas horário foto pdf matérias semestre",
+    Icone: IconChat,
+    destino: "/chat?roteiro=grade",
+  },
+  {
+    id: "nova-prova",
+    rotulo: "Nova prova",
+    termos: "criar cadastrar exame avaliação matéria peso",
+    Icone: IconPlus,
+    destino: "/study?prova=nova",
+  },
+  {
     id: "agenda",
     rotulo: "Ir para Agenda",
     termos: "calendário semana",
@@ -89,6 +105,20 @@ export const ACOES: Acao[] = [
     termos: "ajustes preferências chave",
     Icone: IconSettings,
     destino: "/settings",
+  },
+  {
+    id: "google",
+    rotulo: "Conectar o Google Agenda",
+    termos: "gmail calendário calendar sincronizar importar conexão",
+    Icone: IconLink,
+    destino: "/settings#google",
+  },
+  {
+    id: "lembretes",
+    rotulo: "Lembretes de compromisso",
+    termos: "notificação avisar alarme aviso push",
+    Icone: IconClock,
+    destino: "/settings#lembretes",
   },
   {
     id: "tema-claro",

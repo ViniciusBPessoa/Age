@@ -11,6 +11,9 @@
  *   5. plan                 -> busca o plano e mostra o diff
  *   6. done                 -> recarrega a conversa e encerra
  *
+ * Sair da tela fecha o SSE e não o turno. Ao voltar, a conversa traz
+ * `pending_turn_id` e o passo 2 recomeça do primeiro evento.
+ *
  * O passo 5 merece nota, e já custou um bug que chegou ao usuário.
  * O diff completo vem por HTTP, não pelo stream, porque ele é grande e
  * porque ter endereço é o que permite recarregar a página sem perder a
@@ -65,13 +68,13 @@ import type {
   ExternalChanges,
   KeySource,
   Me,
-  Message,
+  MessagePage,
   ProviderInfo,
   Target,
 } from "@/lib/types";
 import { comEcoLocal, mostraEstadoVazio } from "@/components/chat/regras";
 import { usePedido } from "@/lib/pedido";
-import { ROTEIRO_DA_SEMANA } from "@/lib/roteiro";
+import { ROTEIROS, type Roteiro } from "@/lib/roteiro";
 
 export {
   rotaDoPlano,
@@ -110,7 +113,7 @@ export function ChatScreen({
   /** Camada 1 de §5.7.2: a preferência da conta. */
   accountTarget: Target;
   /** O que outra tela pediu para abrir (`lib/pedido.ts`). */
-  pedido?: { roteiro: "semana" };
+  pedido?: { roteiro: Roteiro };
 }) {
   const router = useRouter();
   /*
@@ -119,15 +122,15 @@ export function ChatScreen({
    */
   const esquecer = useRef<() => void>(() => {});
   const turno = useTurno({ conversationId, aoEnviar: () => esquecer.current() });
-  const { idAtivo, streaming, turnError, setTurnError, send } = turno;
+  const { idAtivo, streaming, turnError, setTurnError, send, retomar } = turno;
   const proposta = useProposta({ idAtivo, aoFalhar: setTurnError });
   useEffect(() => {
     esquecer.current = proposta.esquecerAplicado;
   }, [proposta.esquecerAplicado]);
   const { aplicado, planoNaTela } = proposta;
   const [roteiro, setRoteiro] = useState<{ texto: string } | null>(null);
-  const planejarSemana = () => setRoteiro({ texto: ROTEIRO_DA_SEMANA });
-  usePedido(pedido, planejarSemana);
+  const usarRoteiro = (qual: Roteiro) => setRoteiro({ texto: ROTEIROS[qual] });
+  usePedido(pedido, (p) => usarRoteiro(p.roteiro));
   const conversas = useConversas({ idAtivo, aoMudar: setTurnError });
 
   /*
@@ -158,11 +161,19 @@ export function ChatScreen({
   const messages = useQuery({
     queryKey: ["messages", idAtivo],
     queryFn: () =>
-      api.get<{ items: Message[] }>(`/conversations/${idAtivo}/messages`, {
+      api.get<MessagePage>(`/conversations/${idAtivo}/messages`, {
         limit: 100,
       }),
     enabled: idAtivo !== null,
+    // A resposta pode ter chegado com a pessoa em outra tela. Com os 30 s de
+    // cache das outras consultas, ela voltava e via só a própria pergunta.
+    refetchOnMount: "always",
   });
+
+  const semResposta = messages.data?.pending_turn_id ?? null;
+  useEffect(() => {
+    if (semResposta && idAtivo) retomar(semResposta, idAtivo);
+  }, [semResposta, idAtivo, retomar]);
 
   const active = conversas.itens.find((c) => c.id === idAtivo);
 
@@ -328,7 +339,8 @@ export function ChatScreen({
           <ChatEmptyState
             calendarName={primaryCalendar}
             onPick={(text) => void send(text)}
-            onPlanejar={planejarSemana}
+            onPlanejar={() => usarRoteiro("semana")}
+            onGrade={() => usarRoteiro("grade")}
           >
             <ProximosDias timezone={timezone} />
           </ChatEmptyState>

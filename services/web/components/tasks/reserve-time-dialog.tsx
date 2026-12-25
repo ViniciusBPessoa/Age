@@ -51,6 +51,7 @@ import {
 } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/api-client";
 import { duration, range } from "@/lib/format";
+import { ocupa } from "@/lib/ocupa";
 import type { AgeEvent, Slot, Task } from "@/lib/types";
 
 /** Durações que cobrem a maioria dos casos, em um clique. */
@@ -107,7 +108,7 @@ export function conflitosCom(eventos: AgeEvent[], inicio: Date, fim: Date): AgeE
   return eventos.filter((e) => {
     const ini = new Date(e.start);
     const f = new Date(e.end);
-    return inicio < f && fim > ini;
+    return ocupa(e) && inicio < f && fim > ini;
   });
 }
 

@@ -41,3 +41,45 @@ self.addEventListener("fetch", (evento) => {
     }),
   );
 });
+
+/*
+ * Lembrete (§5.12). O conteúdo chega cifrado, é mostrado e não é guardado.
+ * O endereço é conferido: só abre tela do próprio Age.
+ */
+self.addEventListener("push", (evento) => {
+  let aviso = {};
+  try {
+    aviso = evento.data?.json() ?? {};
+  } catch {
+    // Sem conteúdo legível, ainda é preciso mostrar algo: o navegador
+    // desliga quem recebe um aviso e não mostra nada.
+  }
+  evento.waitUntil(
+    self.registration.showNotification(aviso.title || "Age", {
+      body: aviso.body || "",
+      tag: aviso.tag,
+      icon: "/icones/icone-192.png",
+      data: { url: aviso.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  const pedido = new URL(
+    evento.notification.data?.url || "/calendar",
+    self.location.origin,
+  );
+  const destino =
+    pedido.origin === self.location.origin ? pedido.href : self.location.origin;
+  evento.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then(async (abertas) => {
+        const aba = abertas[0];
+        if (!aba) return self.clients.openWindow(destino);
+        await aba.focus();
+        return aba.navigate(destino).catch(() => self.clients.openWindow(destino));
+      }),
+  );
+});

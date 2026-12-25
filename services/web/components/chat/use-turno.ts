@@ -13,6 +13,7 @@ import { type ToolTrace } from "@/components/chat/messages";
 import { migrarRascunho } from "@/lib/rascunho";
 import { RequestFailed, api } from "@/lib/api-client";
 import { subscribeToTurn, toolLabel, type StreamEvent } from "@/lib/sse";
+import { guardarUltimaConversa } from "@/lib/ultimo-lugar";
 import type { Conversation, Plan } from "@/lib/types";
 import {
   insistirAteAparecer,
@@ -45,6 +46,12 @@ export function useTurno({
   // Em ref: na primeira mensagem a conversa nasce no meio do envio, e o
   // `handleEvent` daquele turno já foi criado sem o id dela.
   const conversaDoTurno = useRef<string | null>(null);
+  // Um turno por vez nesta tela, contado desde antes do POST.
+  const ocupado = useRef(false);
+  const montada = useRef(false);
+  // Turno que já chegou ao fim aqui: o servidor ainda pode apontá-lo como
+  // sem resposta (o que falhou), e religar repetiria o erro sem parar.
+  const encerrados = useRef(new Set<string>());
 
   /*
    * A conversa criada DENTRO desta tela, antes de a URL mudar.
@@ -88,7 +95,14 @@ export function useTurno({
   // Encerra o stream ao sair da tela. Sem isto, trocar de conversa
   // deixaria o EventSource anterior vivo, e os tokens do turno antigo
   // continuariam chegando na conversa nova.
-  useEffect(() => () => unsubscribe.current?.(), []);
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+      ocupado.current = false;
+      unsubscribe.current?.();
+    };
+  }, []);
 
   const handleEvent = useCallback(
     (event: StreamEvent) => {
@@ -158,6 +172,53 @@ export function useTurno({
     [queryClient],
   );
 
+  const acompanhar = useCallback(
+    (turnId: string, conversa: string) => {
+      conversaDoTurno.current = conversa;
+      unsubscribe.current?.();
+      unsubscribe.current = subscribeToTurn(turnId, {
+        onEvent: (event) => {
+          if (event.type === "done" || event.type === "error") {
+            encerrados.current.add(turnId);
+          }
+          handleEvent(event);
+        },
+        onClose: () => {
+          ocupado.current = false;
+          setStreaming(false);
+        },
+        onError: () => {
+          ocupado.current = false;
+          setStreaming(false);
+          setTurnError(
+            "Perdi a conexão com a resposta. O turno pode ter continuado, recarregue para ver.",
+          );
+        },
+      });
+    },
+    [handleEvent],
+  );
+
+  /**
+   * Religa num turno que começou antes de esta tela existir (§7.1).
+   *
+   * Relato: "fiz uma solicitação, fui para a rotina, e quando voltei não
+   * tinha resposta, raciocínio, nada". Sair fecha o stream, e nada o abria
+   * de novo. Ler do começo refaz os passos e o texto como estavam.
+   */
+  const retomar = useCallback(
+    (turnId: string, conversa: string) => {
+      if (ocupado.current || encerrados.current.has(turnId)) return;
+      ocupado.current = true;
+      setTurnError(null);
+      setTraces([]);
+      setStreamingText("");
+      setStreaming(true);
+      acompanhar(turnId, conversa);
+    },
+    [acompanhar],
+  );
+
   async function send(text: string, attachmentIds: string[] = [], deepSearch = false) {
     setTurnError(null);
     // O aviso de "entrou na agenda" vale para o que acabou de
@@ -190,6 +251,7 @@ export function useTurno({
      * continuava mostrando os quatro exemplos, como se o envio nao
      * tivesse acontecido.
      */
+    ocupado.current = true;
     setStreaming(true);
     setEcoLocal(text);
     let targetId = idAtivo;
@@ -228,21 +290,17 @@ export function useTurno({
         },
       );
 
+      // A mensagem foi aceita: quem sair agora volta para esta conversa, e
+      // não para a tela vazia, mesmo que a URL ainda seja `/chat`.
+      guardarUltimaConversa(targetId);
+
       await queryClient.invalidateQueries({ queryKey: ["messages", targetId] });
 
-      conversaDoTurno.current = targetId;
-      unsubscribe.current?.();
-      unsubscribe.current = subscribeToTurn(accepted.turn_id, {
-        onEvent: handleEvent,
-        onClose: () => setStreaming(false),
-        onError: () => {
-          setStreaming(false);
-          setTurnError(
-            "Perdi a conexão com a resposta. O turno pode ter continuado, recarregue para ver.",
-          );
-        },
-      });
+      // Saiu durante a ida à rede: um stream aberto aqui ficaria sem dono.
+      if (!montada.current) return;
+      acompanhar(accepted.turn_id, targetId);
     } catch (err) {
+      ocupado.current = false;
       setStreaming(false);
       setEcoLocal(null);
       setTurnError(
@@ -260,5 +318,6 @@ export function useTurno({
     turnError,
     setTurnError,
     send,
+    retomar,
   };
 }

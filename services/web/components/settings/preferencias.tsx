@@ -107,19 +107,6 @@ export function ConnectionsSection({ timezone }: { timezone: string }) {
         ))}
 
         <ConexaoDoPomodoro timezone={timezone} />
-
-        {/* Dito na cara em vez de um botão que não funciona: §8.1 põe
-            "conectar Google →" na tela, mas o adaptador foi adiado de
-            propósito (a suíte de contrato existe e o espera). Um botão
-            morto seria pior que a ausência honesta. */}
-        <Bloco className="py-3.5">
-          <p className="text-sm">Google Calendar e Google Tasks</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            Ainda não nesta versão. A agenda e a lista do Age já fazem tudo o que o
-            produto descreve, e quando o Google entrar, o que você criou continua onde
-            está.
-          </p>
-        </Bloco>
       </div>
     </Section>
   );

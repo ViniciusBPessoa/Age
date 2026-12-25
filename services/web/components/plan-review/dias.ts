@@ -1,5 +1,6 @@
 /** Em que dias a proposta cai, e o que há em cada um. */
 
+import { dateOf } from "@/lib/format";
 import { diaDe, diaMais } from "@/lib/parede";
 import type { AgeEvent, PlanItem } from "@/lib/types";
 
@@ -12,6 +13,26 @@ export interface Payload {
   due_date?: string | null;
   estimated_min?: number | null;
   flexibility?: string;
+  all_day?: boolean;
+  location?: string | null;
+  /** Compromisso que se repete: um item aprova todas as datas (§5.5.1). */
+  serie?: { vezes: number; ate: string; dias: number[] } | null;
+  exam?: { assunto: string; peso: number | null } | null;
+}
+
+const DIAS_DA_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+
+/** `toda seg e qua, até 20/06 (36 vezes)` */
+export function seRepete(
+  serie: NonNullable<Payload["serie"]>,
+  timezone: string,
+): string {
+  const nomes = serie.dias.map((d) => DIAS_DA_SEMANA[d]);
+  const dias =
+    nomes.length > 1
+      ? `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`
+      : nomes[0];
+  return `toda ${dias}, até ${dateOf(serie.ate, timezone)} (${serie.vezes} vezes)`;
 }
 
 export function payload(value: Record<string, unknown> | null): Payload | null {

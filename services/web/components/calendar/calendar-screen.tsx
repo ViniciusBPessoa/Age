@@ -36,6 +36,7 @@ import {
 } from "@/components/calendar-timeline/calendar-timeline";
 import { EventoDialog } from "@/components/calendar-timeline/evento-dialog";
 import { Aviso, type AvisoAgenda } from "@/components/calendar/aviso";
+import { AvisoDoGoogle } from "@/components/calendar/aviso-do-google";
 import { Balao } from "@/components/calendar/balao";
 import {
   FerramentasDaAgenda,
@@ -344,6 +345,7 @@ export function CalendarScreen({
         </div>
       </header>
 
+      <AvisoDoGoogle lido={events.data?.external_ready ?? true} />
       {view === "month" && mes.falhou && !events.isError ? (
         <div className="px-4 pb-3 md:px-9 lg:px-11">
           <LoadError
@@ -465,6 +467,7 @@ export function CalendarScreen({
       >
         {evento ? (
           <DetalhesDoEvento
+            key={evento.id}
             evento={evento}
             timezone={timezone}
             ocupado={edicao.ocupado}
@@ -473,7 +476,7 @@ export function CalendarScreen({
               setSelecionado(null);
             }}
             onDuplicar={() => void edicao.duplicar(evento)}
-            onApagar={() => void edicao.apagar(evento)}
+            onApagar={(alcance) => void edicao.apagar(evento, alcance)}
             onCor={(cor) => void edicao.mudarCor(evento, cor)}
             onFlex={(f) => void edicao.mudarFlex(evento, f)}
           />

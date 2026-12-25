@@ -590,12 +590,15 @@ export function ChatEmptyState({
   calendarName,
   onPick,
   onPlanejar,
+  onGrade,
   children,
 }: {
   calendarName: string;
   onPick: (text: string) => void;
   /** Deixa o roteiro da semana pronto no campo, sem enviar. */
   onPlanejar?: () => void;
+  /** O mesmo, para cadastrar as aulas a partir de uma foto ou PDF. */
+  onGrade?: () => void;
   /** A parede dos próximos dias, quando a tela tem a agenda à mão. */
   children?: ReactNode;
 }) {
@@ -624,6 +627,13 @@ export function ChatEmptyState({
                   text="planejar a minha semana"
                   hint="deixa um roteiro no campo para você completar e enviar"
                   onClick={onPlanejar}
+                />
+              ) : null}
+              {onGrade ? (
+                <Exemplo
+                  text="importar a grade da faculdade"
+                  hint="anexe a foto ou o PDF, diga até quando vão as aulas e envie"
+                  onClick={onGrade}
                 />
               ) : null}
             </ul>

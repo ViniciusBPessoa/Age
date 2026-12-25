@@ -12,7 +12,7 @@ import { useState } from "react";
 import { type AvisoAgenda } from "@/components/calendar/aviso";
 import { api } from "@/lib/api-client";
 import { range } from "@/lib/format";
-import type { AgeEvent, EventColor, Flexibility } from "@/lib/types";
+import type { AgeEvent, AlcanceDaSerie, EventColor, Flexibility } from "@/lib/types";
 
 import { mensagem } from "./mensagem";
 import type { Agenda } from "./use-agenda";
@@ -128,18 +128,25 @@ export function useEdicao({
     };
   }
 
-  async function apagar(ev: AgeEvent) {
+  async function apagar(ev: AgeEvent, alcance: AlcanceDaSerie = "este") {
     setOcupado(true);
     try {
-      await api.del(`/calendar/events/${ev.id}`);
+      await api.del(`/calendar/events/${ev.id}?scope=${alcance}`);
       aoSumir();
       await recarregarEventos();
-      avisar(`"${ev.title}" apagado.`, {
-        desfazer: async () => {
-          await api.post<AgeEvent>("/calendar/events", corpoDe(ev));
-          await recarregarEventos();
+      avisar(
+        alcance === "este"
+          ? `"${ev.title}" apagado.`
+          : alcance === "seguintes"
+            ? `"${ev.title}" apagado deste dia em diante.`
+            : `"${ev.title}" apagado em todas as datas.`,
+        {
+          desfazer: async () => {
+            await api.post(`/calendar/events/${ev.id}/restore`);
+            await recarregarEventos();
+          },
         },
-      });
+      );
     } catch (err) {
       avisar(mensagem(err, "Não consegui apagar."), { tom: "erro" });
     } finally {
