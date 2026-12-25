@@ -1511,9 +1511,21 @@ Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/cont
       depois. Muda de tela a cada rodada; apareceu com a máquina lenta
 - [x] Desenvolvimento no projeto `age-dev` e testes no `age-smoke`: antes, os dois
       gravavam no banco da produção
+- [x] Sair da conversa no meio da resposta e voltar: a tela religa no turno, com
+      os passos e o texto. Antes mostrava só a pergunta (`pending_turn_id`)
 
-As migrations `0017_registro_com_aprovacao` e `0018_pomodoro` são aplicadas
-pelo `.\age.ps1 prod` ao subir. Faça um `.\age.ps1 backup` antes.
+- [x] Compromisso que se repete aparece em todas as datas (§5.5.1): a regra era
+      guardada e a aula só aparecia na primeira semana
+- [x] Grade da faculdade por foto ou PDF, numa proposta só
+- [x] Provas: matéria, data, peso, e qual estudar primeiro (§5.11)
+- [x] Lembrete antes do compromisso, por aparelho, desligado por padrão (§5.12)
+- [x] `core-worker`: o `core-api` sem HTTP, para lembrete e Google
+- [x] Google Agenda: conectar, ler, espelhar numa agenda "Age", desconectar (§3.2.5)
+- [ ] Google Agenda com uma conta de verdade: criar o projeto no Google Cloud e
+      responder às dúvidas da etapa 0 (`docs/plano-google-agenda.md`)
+
+As migrations `0017` a `0021` são aplicadas pelo `.\age.ps1 prod` ao subir. Faça
+um `.\age.ps1 backup` antes.
 
 ---
 

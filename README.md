@@ -61,12 +61,10 @@ ficam em <http://localhost:8000/docs>, só no modo de desenvolvimento.
 
 ### O que ainda não tem
 
-**Os adaptadores do Google**, adiados de propósito, com a suíte de
-contrato já escrita e esperando: `GoogleCalendar` e `GoogleTasks`.
-Construir OAuth, webhook e sync antes de o produto provar que a porta
-está certa seria investir na parte errada — e a degradação do provedor
-pobre já é testada contra um adaptador que declara as mesmas limitações
-do Google Tasks.
+**O Google Agenda provado com uma conta de verdade.** O adaptador, a
+conexão e o espelho passam pela suíte de contrato e pelos testes contra um
+Google de mentira ([COMO-RODAR.md](COMO-RODAR.md), "Google Agenda"). O
+`GoogleTasks` continua adiado.
 
 **Criptografia dos títulos e descrições em repouso** (eventos, tarefas,
 rotinas). As conversas e os anexos já são cifrados; os títulos ficam em
@@ -178,7 +176,7 @@ de um turno não perde o turno.
 | Porta | Default | Outros |
 |---|---|---|
 | `LLMProvider` | DeepSeek | OpenAI, Gemini, Anthropic, Ollama |
-| `CalendarProvider` | **LocalCalendar** | Google, CalDAV, Outlook |
+| `CalendarProvider` | **LocalCalendar** | Google (lê e espelha), CalDAV, Outlook |
 | `TaskProvider` | **LocalTasks** | Google Tasks, Todoist |
 
 Os defaults são os nativos de propósito: dá para usar o produto sem

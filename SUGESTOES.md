@@ -20,15 +20,8 @@ Esforço: **P** (até 1 dia), **M** (2 a 5 dias), **G** (1 a 2 semanas).
 
 | # | Sugestão | Por quê | Esforço |
 |---|---|---|---|
-| 2 | **Importar a grade da faculdade por foto ou PDF** | O primeiro uso de quem chega é cadastrar as aulas, e isso é chato. O chat já lê imagem e PDF: falta uma intenção dedicada que devolva eventos **fixos e recorrentes** como proposta. É o momento "uau" do onboarding. | M |
 | 3 | **Importar e exportar `.ics`** (iCalendar) | Importar o calendário acadêmico ou o de outro app sem esperar os adaptadores do Google. Exportar um link somente leitura deixa a agenda do Age aparecer no celular, no app de calendário nativo. Resolve "não há app nativo" sem fazer um. | M |
-| 4 | **Adaptadores Google Calendar e Google Tasks** | Já planejados, com a suíte de contrato escrita e esperando (`README`, "O que ainda não tem"). Quem usa o Google não vai largar o Google; o Age precisa ler de lá. | G |
-
-## Prioridade média
-
-| # | Sugestão | Por quê | Esforço |
-|---|---|---|---|
-| 9 | **Provas como entidade** | Hoje a prova é só a data-limite de um plano. Tratá-la como coisa própria (matéria, data, peso) dá uma contagem regressiva na agenda e deixa o Age priorizar entre duas provas na mesma semana. | M |
+| 4 | **Adaptador Google Tasks** | A metade do Google que falta. A agenda já está pronta (§3.2.5). | M |
 
 ## Já feito
 
@@ -39,6 +32,8 @@ Os números são os da lista original.
   **8. carga no mês**, **10. planejar a semana** e **11. instalar no
   celular:** rodada 3.
 - **1. Criptografia em repouso:** conversas e anexos.
+- **2. Grade por foto ou PDF** (§5.5.1), **4. Google Agenda** (§3.2.5),
+  **9. provas** (§5.11) e **13. lembrete antes do compromisso** (§5.12).
 
 ## Fora, por decisão
 
@@ -49,7 +44,6 @@ Os números são os da lista original.
 
 | # | Sugestão | O conflito |
 |---|---|---|
-| 13 | **Lembrete opcional antes de um compromisso** (notificação do navegador, só se a pessoa ligar) | §1.2 diz "sem notificação push". Um lembrete pedido pela própria pessoa, só para eventos, é diferente de cobrança ("você pulou a academia"). Vale reabrir? |
 | 14 | **Link público de horários livres** (só livre/ocupado, sem títulos) | §1.2 exclui colaboração. Isto não compartilha a agenda; serve para marcar reunião de grupo de TCC sem trocar dez mensagens. |
 
 ## Qualidade e operação

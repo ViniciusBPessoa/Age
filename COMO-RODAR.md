@@ -85,6 +85,42 @@ Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 age.loca
 Para desligar, **Revogar acesso** no mesmo lugar: vale na hora. Encerrar a
 conta ou trocar a senha pelo link do e-mail também revoga.
 
+### Google Agenda
+
+O Age lê os compromissos do Google e, se você quiser, mostra lá o que está
+aqui, numa agenda separada chamada "Age". Precisa de um projeto seu no Google
+Cloud, gratuito, feito uma vez só:
+
+1. Entre em <https://console.cloud.google.com> com a conta do Google que vai
+   usar, e crie um projeto. O nome aparece na tela de permissão.
+2. **APIs e serviços > Biblioteca**: ative a **Google Calendar API**.
+3. **Tela de permissão OAuth** (Google Auth Platform): preencha nome e e-mail.
+   Em **Público-alvo**, escolha **Pessoal**, se aparecer: só a sua conta
+   conecta, sem verificação. Com **Externo** em teste, cadastre os e-mails de
+   quem vai usar; a conexão cai a cada 7 dias e o Age pede para reconectar.
+4. **Clientes > Criar cliente > Aplicativo da Web**. Em **URIs de
+   redirecionamento autorizados**, ponha o endereço pelo qual você abre o Age,
+   seguido de `/oauth/callback/google`:
+   - pelo túnel: `https://<seu-endereço>.ngrok-free.dev/oauth/callback/google`
+   - no desenvolvimento: `http://localhost:3000/oauth/callback/google`
+
+   O Google não deve aceitar `https://age.localhost`: conecte pelo endereço
+   público. Depois de conectado, o Age funciona nos dois.
+5. No `.env`, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e
+   `GOOGLE_REDIRECT_URI` (igual ao do passo 4, letra por letra) e suba de novo.
+6. No Age, **Configurações > Google Agenda > Conectar o Google**. Marque as
+   duas permissões na tela do Google.
+
+A leitura roda a cada 5 minutos, com o Age no ar. O assistente não vê o título
+dos compromissos do Google até você marcar, agenda por agenda. **Desconectar**
+apaga daqui a credencial e o que foi lido.
+
+### Lembretes
+
+**Configurações > Lembretes > Ligar neste aparelho**, em cada aparelho que deve
+avisar. Só funciona por https (ou `localhost`). No iPhone, antes adicione o Age
+à Tela de Início e abra por lá. O computador que roda o Age precisa estar ligado.
+
 ### Planos de estudo antigos
 
 Plano aprovado pela conversa antes desta versão entrou só como evento. Para

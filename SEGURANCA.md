@@ -474,3 +474,24 @@ o teste dela.
 
 **Quem tem o token** lê título e horário da agenda e das tarefas, e pode
 concluir sessão e tarefa. Não cria, move nem apaga evento.
+
+# Google Agenda e lembretes
+
+25/12/2026. Duas saídas novas para a internet e a primeira credencial de conta
+pessoal guardada no banco (ARQUITETURA.md §3.2.5 e §5.12).
+
+| Ataque | Resposta | Teste |
+|---|---|---|
+| Fazer alguém ligar a agenda de outra pessoa à conta dela, com um link de retorno pronto | o pedido vale uma vez, por 10 minutos, e só para a conta que o abriu | `test_state_vale_uma_vez_e_so_para_quem_pediu` |
+| Conexão, agenda ou aparelho de outra conta | 404, igual a um id que não existe | `test_autorizacao.py` |
+| Ler o banco ou a exportação para achar a credencial | cifrada com contexto por conta, fora da API e da exportação | `test_conectar_guarda_cifrado_e_nao_mostra_a_chave` |
+| Texto de um convite mandar no assistente | o título nem chega a ele sem a pessoa liberar; liberado, o turno só propõe | `test_titulo_escondido_nao_chega_ao_assistente`, `test_agenda_de_fora.py` |
+| O assistente mover ou apagar compromisso do Google | a permissão é só de leitura, e a proposta é descartada | `test_nada_do_age_mexe_no_que_e_de_fora` |
+| Uma falha do Google apagar a agenda daqui | só apaga depois da leitura inteira; sumiço em massa para e pergunta | `test_leitura_que_falha_no_meio_nao_apaga_nada`, `test_esvaziar_a_agenda_la_nao_apaga_tudo_aqui` |
+| E-mail da pessoa no log, dentro do endereço da agenda | escondido, também com o arroba escapado | `test_o_email_no_caminho_da_agenda_do_google_nao_vai_para_o_log` |
+| Inscrever um endereço interno como "aparelho" | só serviços de notificação conhecidos | `test_push.py`, `test_lembretes.py` |
+| Quem entrega a notificação ler o compromisso | conteúdo cifrado até o aparelho | `test_push.py` (vetor da RFC 8291) |
+
+**O que muda para quem usa:** título, horário e lugar dos compromissos lidos do
+Google ficam no banco em claro, como os do Age, e entram no backup. Desconectar
+os apaga na hora do banco; do backup, só quando ele vencer.

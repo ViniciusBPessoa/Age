@@ -51,6 +51,7 @@ Deixados explicitamente de fora para manter o escopo honesto:
 - Não há app mobile nativo. Web responsiva.
 - Não há billing/assinatura.
 - O assistente **não** manda mensagem por conta própria. Sem notificação push, sem e-mail de cobrança, sem "você pulou a academia ontem" sem você abrir o app. A conversa é sempre iniciada por você (§5.10 explica a única exceção, que é passiva).
+  - **Exceção pedida pela pessoa: o lembrete (§5.12).** Nasce desligado, avisa só do compromisso que ela mesma marcou, e não diz mais nada.
 
 ---
 
@@ -121,7 +122,10 @@ A decisão foi **não** fazer um monolito, e também **não** fazer microsservi�
 |---|---|---|
 | **`web`** | UI, roteamento, sessão no navegador | render + browser |
 | **`core-api`** | auth, usuários, conversas, planos, leitura e escrita de agenda, preferências, políticas | requests curtos (ms), muitos, síncronos |
-| **`ai-worker`** | orquestração de LLM, decomposição de estudo, sincronização de calendário em background | jobs longos (segundos a minutos), poucos, assíncronos |
+| **`core-worker`** | o mesmo código do `core-api`, em outro processo: lembretes (§5.12) e Google Agenda (§3.2.5) | de minuto em minuto, sem porta |
+| **`ai-worker`** | orquestração de LLM, decomposição de estudo | jobs longos (segundos a minutos), poucos, assíncronos |
+
+O `core-worker` não é um quarto serviço: é o `core-api` sem HTTP. O trabalho dele não foi para o `ai-worker` porque aquele lê página da internet e arquivo de qualquer pessoa, e só grava em `ai`. Credencial do Google e aparelho de notificação ficam longe dele.
 
 Por que esta linha e não outra:
 
@@ -654,10 +658,9 @@ Modos de operação, escolhidos pelo usuário em Settings:
 | Modo | Comportamento |
 |---|---|
 | **Só local** | Nenhuma conta externa. Tudo em `local_events`. |
-| **Só externo** | Google (ou outro) é a fonte de verdade. O que o Age cria vai para lá. |
-| **Híbrido** | Externos entram como leitura (bloqueiam horário); o Age escreve no local. Útil para não poluir o calendário do trabalho. |
+| **Age + Google** | Os compromissos do Google entram como leitura e bloqueiam horário; o Age escreve no local e, se a pessoa quiser, copia o que tem para uma agenda só dele no Google (§3.2.5). |
 
-O modo híbrido é a razão pela qual `list_events` recebe **lista** de `calendar_ids` e o destino de escrita é configurável em separado (`default_write_calendar_id`, §6.1). Com um provedor só isso pareceria excesso de generalidade; com dois ao mesmo tempo é requisito.
+O "só externo", que estava aqui, saiu: gravar direto no Google poria chamada de rede dentro da transação que aprova o plano, e daria ao Age permissão sobre todas as agendas da pessoa.
 
 #### 3.2.2 Sincronização como capacidade negociada
 
@@ -710,11 +713,35 @@ Quatro adaptadores, três exercitando caminhos diferentes do contrato:
 | Adaptador | Papel | Sync | Exercita |
 |---|---|---|---|
 | `LocalCalendar` | produção, default | INCREMENTAL | caminho sem OAuth, sem rede |
-| `GoogleCalendar` | produção | PUSH | OAuth, etag, webhook, syncToken |
+| `GoogleCalendar` | produção | INCREMENTAL | OAuth, etag, syncToken (§3.2.5) |
 | `CalDAVCalendar` | produção (pós-M5) | POLL_ONLY | ausência de push e de delta |
 | `InMemoryCalendar` | testes | INCREMENTAL | suíte inteira sem rede |
 
 A mesma suíte de contrato roda contra todos (§10.1). Google é só um deles — e não o default.
+
+#### 3.2.5 Google Agenda
+
+**O Age continua dono do que cria; o Google recebe uma cópia.** São dois caminhos, e só o segundo escreve:
+
+| | Ler as agendas da pessoa | Espelhar na agenda "Age" |
+|---|---|---|
+| Permissão | `calendarlist.readonly`, `events.readonly` | `calendar.app.created`: só agendas que o próprio Age criou |
+| Onde mora | `events_shadow` | `local_events`, com o vínculo em `calendar_mirrors` |
+| Quem muda | a pessoa, no Google | os dois lados |
+
+**A leitura** (`services/sincronizacao.py`) roda no `core-worker` a cada 5 minutos por conta, com cursor. A cada 7 dias, ou quando o Google esquece o cursor (410), lê tudo de novo: de 90 dias atrás a um ano à frente. O que não veio só sai da cópia depois de **todas** as páginas lidas. Erro espera cada vez mais, até 6 horas. Acesso recusado marca a conexão como `expired` e para: só a pessoa resolve. Título, horário, lugar e link são guardados; descrição, convidados e anexo nem são pedidos.
+
+**O espelho** (`services/espelho.py`) primeiro puxa e depois envia; na ordem inversa, a mudança que a pessoa fez lá seria coberta. O que evita estrago:
+
+- O `etag` de cada envio fica guardado, e o que volta igual não é mudança: sem laço entre os dois lados.
+- O id do evento no Google sai do id daqui: repetir um envio não duplica.
+- Mais de 10 compromissos sumindo de uma vez, e mais da metade, é alguém limpando a agenda. O espelho para e pergunta. Agenda apagada inteira, a mesma coisa.
+- Um gatilho em `local_events` adianta a vez de quem espelha. Aprovar, arrastar, desfazer e apagar valem todos, sem cada um precisar lembrar.
+- Compromisso que o Google recusa fica marcado e não segura os outros.
+
+**Na tela.** O de fora é sempre fixo e não se arrasta nem se edita. `external_ready: false` na resposta de `/calendar/events` diz que parte do período ainda não foi lida, e a agenda avisa em vez de mostrar como livre.
+
+**Sem webhook.** O Google exige endereço público com HTTPS, e a instância é o computador da pessoa. A leitura periódica basta.
 
 ### 3.3 `TaskProvider` — a terceira porta
 
@@ -962,7 +989,7 @@ O desenho correto:
 
 ```
 1. usuário clica "conectar Google Calendar" no web
-2. web          → core-api   GET /api/calendar/connect/google/start
+2. web          → core-api   POST /api/calendar/connect/google/start
 3. core-api                  gera state (CSRF) + PKCE, guarda no Redis
                              com TTL de 10 min, vinculado ao user_id
 4. core-api     → web        { authorize_url }
@@ -970,17 +997,17 @@ O desenho correto:
 6. Google       → web        GET /oauth/callback/google?code&state
                              ↑ o redirect_uri registrado é o do WEB,
                                que é o único host público
-7. web (BFF)    → core-api   POST /api/calendar/connect/google/complete
-                             { code, state }
-8. core-api                  valida state, troca code por token,
-                             cifra e persiste (§4.3)
+7. a página     → core-api   POST /api/calendar/connect/google/complete
+   de retorno, pelo BFF      { code, state }, com o cookie da sessão
+8. core-api                  queima o state, confere a conta, troca o
+                             code por token, cifra e persiste (§4.3)
 ```
 
 Três decisões aqui:
 
 - **`redirect_uri` é sempre do `web`.** Um único host público, um único domínio a registrar no Google Cloud Console.
 - **`state` fica no Redis vinculado ao `user_id`**, não num cookie. Com o BFF no meio, cookie de terceiro domínio é frágil; e isso permite validar que quem completa o fluxo é quem o iniciou.
-- **O `code` nunca passa pelo JavaScript do browser.** Chega no servidor do Next e vai direto para o `core-api`.
+- **Quem conclui é um POST da própria página, e não o GET que o Google abriu.** Um GET vindo de fora não muda nada, e o POST passa pela mesma conferência de `Origin` dos outros. O `code` passa pelo JavaScript da página, que o tira do endereço antes de qualquer coisa; sozinho não serve para ninguém, porque a troca exige o verificador do PKCE e o segredo do cliente, que só o servidor tem.
 
 A mesma estrutura serve para `/api/tasks/connect/{provider}/...` — e é por isso que os endpoints foram desenhados como `start` + `complete`, não `start` + `callback` (§7).
 
@@ -1340,6 +1367,14 @@ Caso de uso central: *"preciso estudar Álgebra Linear, a prova é dia 20"*.
 ```
 
 O passo 6 é importante: o assistente nunca entrega um plano que parece completo mas não é.
+
+#### 5.5.1 Séries: aula, e tudo que tem data para acabar
+
+`recurrence` num compromisso é aberta na gravação: um `local_events` por data, no máximo 400 datas ou um ano, ligados por `recurrence_parent_id`. Cada data é um compromisso de verdade, então horário livre, conflito, prova e desfazer funcionam sem saber que ela se repete. Antes disto a regra era guardada e a aula aparecia só na primeira semana.
+
+- Na proposta, a série é **um item**, com quantas vezes, em que dias e até quando. Aprovar cria todas as datas; desfazer tira todas. O choque é procurado em todas.
+- Apagar pergunta até onde: só este dia, deste em diante, ou todas as datas. Editar muda só aquele dia.
+- Série não é rotina (§5.9.4): não tem aderência nem se ajusta. A grade da faculdade é o caso típico, e `propose_class_schedule` propõe todas as aulas lidas de uma foto ou PDF de uma vez. O que não fecha (hora ilegível, dia trocado) volta com o motivo, em vez de sumir.
 
 ### 5.6 Replanejamento: o que pode ser mexido
 
@@ -2038,7 +2073,25 @@ Age:   Antes de qualquer coisa: apareceu uma reunião terça
        Quer que eu remaneje?
 ```
 
-Isso é **reativo, não proativo** — a diferença entre um assistente e um app que te persegue. E é a única forma de "notificação" que o produto tem na v1.
+Isso é **reativo, não proativo** — a diferença entre um assistente e um app que te persegue.
+
+Só entra aqui o que passou a bater com um bloco do Age, ou o que foi apagado na agenda "Age" do Google. A primeira leitura de uma agenda não conta: não é novidade.
+
+### 5.11 Provas
+
+`core.exams`: matéria, peso e o compromisso a que se liga. A data não é guardada de novo: a prova é quando o compromisso é, e arrastá-lo na agenda muda o prazo do estudo da matéria de mesmo nome.
+
+A ordem é calculada (`domain/provas.py`), não opinada pelo modelo: peso × o que falta estudar ÷ dias que restam. É a mesma na tela de Estudo e no que o assistente lê por `get_exams`, com o motivo escrito.
+
+### 5.12 Lembrete antes do compromisso
+
+Notificação do navegador, por aparelho, com antecedência única (5 minutos a 1 dia). Nasce desligada e a permissão só é pedida no toque de "Ligar neste aparelho".
+
+- O `core-worker` olha a cada minuto. Um índice único por compromisso e horário garante um aviso só, mesmo com dois processos. Remarcado, avisa no horário novo.
+- Dia inteiro, apagado e o que foi marcado para daqui a menos que a antecedência não avisam.
+- O título vai cifrado até o aparelho (RFC 8291): quem entrega não lê. A chave de envio sai da `MASTER_KEY`; trocá-la desliga os aparelhos, e a tela pede para ligar de novo.
+- Só os serviços de notificação conhecidos são aceitos como endereço, para a inscrição não virar um jeito de fazer o servidor chamar qualquer lugar.
+- Sair da conta ou encerrar a sessão tira aquele aparelho.
 
 ---
 
@@ -2302,9 +2355,9 @@ Confusão fácil de fazer ao ler o esquema, então vale ser explícito:
 | `local_events` | o calendário nativo do Age (§3.2.1) | **é** a fonte de verdade |
 | `events_shadow` | reflexo dos eventos de provedores externos | **nunca** é autoridade |
 
-`events_shadow` não é só cache de performance. Ela guarda o que um provedor externo não tem onde guardar: a **flexibilidade** de cada evento (§5.6), o vínculo com o plano que o criou e a sessão de estudo correspondente. Sem ela, "o que o Age criou" e "o que pode ser movido" se perderiam a cada sincronização.
+`events_shadow` guarda só compromisso de fora, sempre fixo. O que o Age cria mora em `local_events` e é copiado para o Google (§3.2.5), então nada que é dele depende da cópia.
 
-A regra que evita a classe de bug mais perigosa aqui: **a sombra se corrige contra o provedor, nunca o contrário.** Divergência detectada é sempre resolvida adotando o estado do provedor e descartando o da sombra — exceto nos metadados que só existem localmente (flexibilidade, vínculo com plano), que são preservados por `external_event_id`.
+A regra que evita a classe de bug mais perigosa aqui: **a sombra se corrige contra o provedor, nunca o contrário.** Divergência detectada é sempre resolvida adotando o estado do provedor e descartando o da sombra. O `id` da linha é preservado por agenda e `external_event_id`, porque uma tarefa pode estar ligada a ele.
 
 O `LocalCalendar`, por não ter provedor externo, **não usa sombra**: ele lê e escreve direto em `local_events`. No modo híbrido (§3.2.1) as duas coexistem, e é por isso que o `Scheduler` recebe intervalos ocupados já unificados — ele não sabe nem precisa saber de onde cada um veio.
 
@@ -2313,7 +2366,7 @@ O `LocalCalendar`, por não ter provedor externo, **não usa sombra**: ele lê e
 | `sync_capability` | Como o worker opera |
 |---|---|
 | `PUSH` | webhook renova antes de expirar; `sync()` com cursor ao receber notificação; full resync semanal de segurança |
-| `INCREMENTAL` | `sync()` com cursor a cada 15 min, e sob demanda ao abrir a timeline |
+| `INCREMENTAL` | `sync()` com cursor a cada 5 min, leitura inteira a cada 7 dias, e sob demanda ao apertar "Ler agora" |
 | `POLL_ONLY` | refetch da janela de 4 semanas a cada 15 min |
 
 Cursor inválido ou expirado → `full_resync_required` → refetch completo da janela, preservando metadados locais. É o caminho que **precisa** estar testado, porque é o que acontece depois de qualquer indisponibilidade longa do provedor.
@@ -2365,15 +2418,16 @@ DELETE /api/llm/credentials/{id}
 POST   /api/llm/credentials/{id}/verify
 
 # Calendários
-GET    /api/calendar/providers
-GET    /api/calendar/connections
-GET    /api/calendar/connect/{provider}/start      # → { authorize_url }
-POST   /api/calendar/connect/{provider}/complete   # { code, state } — §4.1.3
-DELETE /api/calendar/connections/{id}
-GET    /api/calendar/connections/{id}/calendars
-PATCH  /api/calendar/selections/{id}
+GET    /api/calendar/connections                   # com as agendas de cada uma
+POST   /api/calendar/connect/google/start          # → { url }
+POST   /api/calendar/connect/google/complete       # { code, state } — §4.1.3
+DELETE /api/calendar/connections/{id}?remove_calendar
+PATCH  /api/calendar/external/{id}                 # { read?, titles? }
 POST   /api/calendar/connections/{id}/sync
-GET    /api/calendar/events?start&end&calendar_ids
+PUT    /api/calendar/connections/{id}/mirror       # { enabled, remove_calendar }
+GET    /api/calendar/events?start&end              # external_ready — §3.2.5
+DELETE /api/calendar/events/{id}?scope             # este | seguintes | todos
+POST   /api/calendar/events/{id}/restore           # o "Desfazer" de apagar
 GET    /api/calendar/events/search?q&limit         # pelo título, em qualquer data
 GET    /api/calendar/workload?start&end            # horas ocupadas por dia
 PATCH  /api/calendar/events/{id}/flexibility
@@ -2417,6 +2471,10 @@ POST   /api/study/subjects
 GET    /api/study/subjects/{id}
 PATCH  /api/study/topics/{id}
 POST   /api/study/sessions/{id}/complete  # feito/pulado + feedback
+GET    /api/study/exams                   # na ordem de estudo — §5.11
+POST   /api/study/exams
+PATCH  /api/study/exams/{id}
+DELETE /api/study/exams/{id}
 
 # Tarefas (§3.3)
 GET    /api/tasks/providers
@@ -2457,6 +2515,13 @@ GET    /api/attachments/{id}/content       # os bytes, para a tela
 GET    /api/preferences
 PUT    /api/preferences
 
+# Lembretes  (§5.12)
+GET    /api/reminders
+PUT    /api/reminders                     # { minutes } — null desliga
+POST   /api/reminders/devices
+DELETE /api/reminders/devices/{id}
+POST   /api/reminders/test
+
 # Operacional
 GET    /api/usage?from&to
 GET    /api/healthz
@@ -2475,6 +2540,8 @@ GET    /oauth/callback/{provider}    # recebe code+state, repassa (§4.1.3)
 POST   /hooks/calendar/{provider}    # push do provedor de calendário
 POST   /hooks/tasks/{provider}       # idem, se o provedor suportar
 ```
+
+**Hoje só a primeira existe.** Nenhum adaptador usa webhook (§3.2.5); o que segue é o desenho para quando houver um servidor público.
 
 **Como um webhook é autenticado, já que não tem sessão:**
 
@@ -2621,6 +2688,7 @@ Consequências que o monolito não teria conseguido tão barato:
 - **Perder o Wi-Fi no meio não perde o turno.** O worker continua, os eventos acumulam, o cliente volta e lê o que faltou.
 - **Reiniciar o `core-api` não mata turno em andamento.** Ele é só relay; o trabalho está no worker.
 - **Fechar a aba não cancela por acidente.** Cancelamento é explícito (abaixo).
+- **Voltar religa.** `GET /conversations/{id}/messages` traz `pending_turn_id` quando a última mensagem ainda não tem resposta, e a tela relê o stream do começo. Vem do servidor, e não do navegador, para valer no F5 e em outro aparelho.
 
 #### Cancelamento explícito, e o que fazer com cliente ausente
 
@@ -2897,7 +2965,7 @@ Navegação completa por teclado, foco visível, ARIA nos cartões de diff e no 
 
 Regra geral: cada adaptador pede o mínimo para funcionar, e documenta o que pede.
 
-- **Google:** `calendar.events` + `calendar.readonly`, nada mais. Sem Gmail, sem Drive, sem contatos.
+- **Google:** `calendar.calendarlist.readonly` + `calendar.events.readonly` para ler, e `calendar.app.created` só se a pessoa ligar o espelho (§3.2.5). Nem com defeito o Age escreve numa agenda que não criou. Sem Gmail, sem Drive, sem contatos.
 - **Microsoft/Outlook:** `Calendars.ReadWrite`, sem `Mail.*` nem `User.Read.All`.
 - **CalDAV:** credencial do próprio servidor; recomendada senha de aplicativo em vez da principal.
 - **LocalCalendar:** nenhuma credencial externa — o caminho de menor exposição, e o default.
@@ -2911,7 +2979,7 @@ Isso merece ser explícito, porque é o ponto de privacidade mais sensível do p
 Mitigações:
 - Tela de conexão diz isso em texto claro, antes de conectar.
 - Opção **"modo privado"**: envia só `ocupado 14:00–15:30` em vez do título. Perde qualidade de raciocínio, ganha privacidade. Configurável globalmente ou por calendário.
-- Opção de marcar calendários como "nunca enviar ao LLM" (contam como ocupado, título nunca sai).
+- **Agenda do Google nasce sem título para o assistente.** Ele vê "Compromisso do Google Agenda" e o horário; a pessoa libera agenda por agenda. A troca é feita no SQL do `core-api` (`para_modelo`), em toda rota que o worker lê, e não no prompt.
 - Suporte a **Ollama local** como provedor: para quem não quer que nada saia da máquina.
 - O snapshot enviado é janelado (2 semanas por padrão), não a agenda inteira.
 
@@ -2924,6 +2992,7 @@ Defesas:
 - **A defesa que realmente importa:** nenhuma escrita acontece sem aprovação humana (§5.1). Uma injeção bem-sucedida consegue, no máximo, propor algo estranho — que o usuário vê no diff e rejeita.
 - Validação de política antes de mostrar o diff: delete em massa, mexer em evento `FIXED` ou mais de N itens de uma vez são sinalizados com alerta destacado.
 - Convites externos nunca são aceitos/recusados pelo assistente.
+- Turno em que o assistente leu título escrito por outra pessoa (convite, agenda compartilhada) vale como o que leu uma página: só propõe.
 
 ### 9.5 Limites do modelo
 
