@@ -1506,9 +1506,9 @@ Branches `integracao/pomodoro`, `integracao/pomodoro-ajustes` e `integracao/cont
 - [x] `pending_sessions` recebe o instante do service: com o `now()` do Postgres,
       `test_a_api_responde_como_antes` falhava desde 23/12/2026
 - [x] O mesmo teste venceria em 12/01/2027 por três módulos fora do relógio parado
-- [ ] A acessibilidade acusa, às vezes, papéis de tabela no mês e na semana: a
-      grade os tira quando nós a redesenhamos, e a biblioteca parece se redesenhar
-      depois. Muda de tela a cada rodada; apareceu com a máquina lenta
+- [x] A acessibilidade acusava, às vezes, papéis de tabela no mês e na semana: a
+      biblioteca se redesenha depois da nossa limpeza. Agora um observador cuida
+      disso, e a área das horas recebe foco pelo teclado
 - [x] Desenvolvimento no projeto `age-dev` e testes no `age-smoke`: antes, os dois
       gravavam no banco da produção
 - [x] Sair da conversa no meio da resposta e voltar: a tela religa no turno, com

@@ -463,18 +463,38 @@ export function CalendarTimeline({
    * A lib marca pedaços da grade como tabela (`row`, `columnheader`,
    * `gridcell`) sem a tabela em volta e com linhas sem célula. O leitor de
    * tela anuncia uma estrutura que não existe; sem os papéis, ele lê os
-   * dias e os compromissos na ordem. Sem dependências: cada visão monta
-   * nós novos.
+   * dias e os compromissos na ordem.
+   *
+   * E a área que rola não recebia foco: sem compromisso nenhum nela, quem
+   * usa teclado não chegava às horas de baixo.
+   *
+   * Por observador, porque a lib também se redesenha sozinha, depois de nós.
    */
   const grade = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    grade.current?.querySelectorAll(PAPEIS_DE_TABELA).forEach((el) => {
-      el.removeAttribute("role");
+    const raiz = grade.current;
+    if (!raiz) return;
+    const arrumar = () => {
+      raiz
+        .querySelectorAll(PAPEIS_DE_TABELA)
+        .forEach((el) => el.removeAttribute("role"));
+      raiz
+        .querySelectorAll("[aria-sort]")
+        .forEach((el) => el.removeAttribute("aria-sort"));
+      raiz
+        .querySelectorAll(".rbc-time-content:not([tabindex])")
+        .forEach((el) => el.setAttribute("tabindex", "0"));
+    };
+    arrumar();
+    const observador = new MutationObserver(arrumar);
+    observador.observe(raiz, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["role", "aria-sort"],
     });
-    grade.current
-      ?.querySelectorAll("[aria-sort]")
-      .forEach((el) => el.removeAttribute("aria-sort"));
-  });
+    return () => observador.disconnect();
+  }, []);
 
   return (
     <Ocupado.Provider value={ocupado}>
