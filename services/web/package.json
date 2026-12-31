@@ -15,7 +15,7 @@
     "acessibilidade": "node scripts/acessibilidade.mjs"
   },
   "dependencies": {
-    "@date-fns/tz": "1.2.0",
+    "@date-fns/tz": "1.5.0",
     "@tanstack/react-query": "5.62.7",
     "date-fns": "4.1.0",
     "next": "15.5.31",
